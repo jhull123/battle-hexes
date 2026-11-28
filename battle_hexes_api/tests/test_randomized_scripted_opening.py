@@ -123,6 +123,27 @@ def test_crossroads_redirects_all_four_overflow_units_next_phase(monkeypatch):
         )
 
 
+@pytest.mark.parametrize(("mode", "probability", "expected_counts"), [
+    ("deterministic", 0.5, (1, 1, 1)),
+    ("randomized", 1, (1, 1, 1)),
+    ("randomized", 0, (2, 0, 1)),
+])
+def test_crossroads_fixed_german_defender_holds_its_own_objective(
+    mode, probability, expected_counts,
+):
+    game = GameCreator.create_sample_game(
+        CROSSROADS, ["human", "scripted"],
+        scripted_openings={1: ScriptedOpening(mode, probability)}, seed=3,
+    )
+    player = game.players[1]
+    defender = "Crossroads Feldwache"
+    assert player.objective_assignments()[defender] == (6, 9)
+    assert tuple(player.objective_assignment_counts().values()) == (
+        expected_counts
+    )
+    assert all(plan.unit.id != defender for plan in player.movement())
+
+
 def test_seeded_factory_reproduces_both_sides_without_using_game_rng(
     monkeypatch,
 ):

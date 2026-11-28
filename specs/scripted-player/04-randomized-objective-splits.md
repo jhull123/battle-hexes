@@ -20,17 +20,23 @@ This increment changes only how initial scripted targets are selected.
 ## 2. Definitions
 
 - **Eligible unit:** A living, deployed unit owned by the scripted side,
-  including units with zero movement. Sort by `str(unit.get_id())` in ascending
-  lexicographic order. Eliminated units and undeployed reinforcements do not count.
+  with positive base movement. Sort by `str(unit.get_id())` in ascending
+  lexicographic order. Eliminated units and undeployed reinforcements do not
+  count. A fixed unit (zero base movement) holds its own hex if it occupies
+  an objective, otherwise it is unassigned.
 - **Objective:** A distinct valid objective hex, regardless of how many
   objective records it holds. Sort by ascending numeric `(row, column)`.
 - **Ordered quota vector:** For `N` eligible units and `M > 0` objectives, an
   `M`-tuple of nonnegative integers that sums to `N`. Entry `i` is the exact
-  number of units targeting objective `i` in objective order. Permutations
-  count as different splits when their vectors differ.
-- **Balanced family:** If `N = q × M + r`, exactly `r` entries are `q + 1`
-  and the others are `q`. The **unbalanced family** is every other valid
-  vector. A zero quota is valid in either family.
+  number of mobile units targeting objective `i`. Permutations count as
+  different splits when their vectors differ.
+- **Balanced family:** The vectors that distribute mobile units as evenly
+  as possible after counting fixed defenders already on objectives. Raise
+  the lowest defended objectives first; any remainder goes to distinct
+  objectives at that level. Equivalently, minimize the sum of squared total
+  counts. With no fixed defenders, exactly `r` entries are `q + 1` and the
+  others are `q` for `N = q × M + r`. The **unbalanced family** is every
+  other valid vector. A zero mobile quota does not displace a fixed defender.
 
 ## 3. Requirements, constraints, and guidelines
 
@@ -65,7 +71,7 @@ This increment changes only how initial scripted targets are selected.
   terrain, or points; do not weight units by strength or movement.
   The existing minimum-cost flow can use each exact quota as an objective's
   sink capacity: sending all `N` units saturates every quota, including
-  leaving zero-quota objectives unused.
+  sending no mobile units to zero-quota objectives.
 - **REQ-005 — Preserve the deterministic baseline.** In deterministic mode,
   use spec 03's global optimum across **all** balanced vectors, with the same
   tie-break and no opening randomness. Randomized mode with `p = 1` is not
@@ -83,9 +89,9 @@ This increment changes only how initial scripted targets are selected.
   arrivals in core deployment order, and within each group in unit order.
   Choose the minimum `(living assigned count, hex distance from actual entry
   hex, row, column)` across every objective, updating the count after each
-  unit. Count only living assigned units of the arriving side, whether or not
-  they are at their targets. An objective with zero starting quota is still
-  eligible; blocked arrivals are handled only when they actually deploy. No
+  mobile unit. Count only living assigned units of the arriving side,
+  including fixed holds and mobile units not yet at their targets. An
+  objective with zero starting quota is still eligible; blocked arrivals are handled only when they actually deploy. No
   objectives means no assignment for arrivals.
 
 ## 4. Interfaces and data contracts
@@ -142,7 +148,9 @@ different balanced probabilities for different randomized seats.
 ### Sampling contract
 
 For `M > 0`, the total number of vectors is `C(N + M - 1, M - 1)` and the
-balanced count is `C(M, r)`, where `C(a, b)` is the binomial coefficient. The
+balanced count without fixed defenders is `C(M, r)`, where `C(a, b)` is
+the binomial coefficient. With fixed defenders, choose the remaining extra
+slots from objectives that reach the common floor after leveling. The
 unbalanced count is the difference. A vector's unconditional probability is
 `p / balanced_count` or `(1 - p) / unbalanced_count` when both families exist.
 If only one exists, each vector in it has probability `1 / family_count`.
@@ -161,15 +169,15 @@ discard vectors from the wrong family.
 
 - **REQ-009 — Save the assignments, not the draw.** Reuse version 1's
   `scripted_objective_assignments`: one `{unit_id, row, column}` record per
-  living, deployed scripted unit when objectives exist, sorted by string
-  `unit_id`. Use `[]` when there are scripted seats but no such assignments;
+  active mobile target or fixed hold, sorted by string `unit_id`. Use `[]`
+  when there are scripted seats but no such assignments;
   omit the field for games without scripted seats. Do not persist the mode,
   seed, generator state, or initial quotas; the saved targets are authoritative.
 - **REQ-010 — Restore or fall back without sampling.** Keep hydration's
   `initialize_players=False` path. After restoring the saved board, units,
-  and reinforcement state, restore a valid present assignment list verbatim.
-  Keep spec 03's validation of IDs and coordinates, not of current balance,
-  distance optimality, or occupancy. Invalid present data (including `null`)
+  and reinforcement state, restore the mobile targets verbatim and derive
+  fixed holds from the restored board. Keep spec 03's validation of IDs and
+  coordinates, not of current balance, distance optimality, or occupancy. Invalid present data (including `null`)
   is incompatible; a valid present `[]` is not a legacy marker. For a legacy
   save with scripted seats and the field **absent**, use the deterministic
   baseline on the fully restored board, regardless of the fresh-game opening
@@ -193,7 +201,7 @@ One-column fixtures below use row numbers as shorthand for `(row, 0)`.
 | AC-002 — Crossroads all-in | Force each of `6/0/0`, `0/6/0`, and `0/0/6` in separate games. | All six units have the selected objective as their target before the first move, and each opening is distinct. Plans obey the scenario's stacking limit of two and normal entry rules, even when the target is full or enemy-held. Units advance legally or hold without switching targets. |
 | AC-003 — Uneven counts and configuration | Use five units and three objectives; exercise default `p`, `p = 0`, and `p = 1`. | `2/2/1`, `2/1/2`, and `1/2/2` each have probability `p/3`; each of the 18 unbalanced vectors has `(1-p)/18`. At the endpoints only the chosen family has support. |
 | AC-004 — One objective or one family | Use one objective with `N > 0` at `p = 0`; separately use one unit and three objectives at `p = 0`. | The sole objective gets all `N` units without a draw. With one unit and three objectives, the three singleton placements are all balanced and equally likely, with no family draw or retry. |
-| AC-005 — No units or no objectives | Use a scripted side with no eligible units and three objectives; separately use a side with deployed units and no objectives. | The first vector is `0/0/0`; the second case has no vector. Neither consumes opening randomness. Both save `[]` and yield no movement orders; with no objectives, later arrivals remain unassigned and normal phase flow continues. |
+| AC-005 — No units or no objectives | Use a scripted side with no eligible units and three objectives; separately use a side with deployed units and no objectives. | The first vector is `0/0/0`; the second case has no vector. Neither consumes opening randomness. Both yield no movement orders; only fixed holds, if any, are saved; with no objectives, later arrivals remain unassigned and normal phase flow continues. |
 | AC-006 — Exact quotas and global optimum | Force `1/2` with objectives at rows `0` and `10` and units `a`, `b`, `c` at rows `4`, `1`, `9`. Separately force `1/2` with objectives at `0` and `4` and starts `4`, `5`, `6`. | First fixture: `a → 10`, `b → 0`, `c → 10`, total distance `8`; greedy assignment in unit order costs `14`. Second fixture: all feasible maps cost `7`; choose `a → 0`, `b → 4`, `c → 4`, even if units and objectives were enumerated in reverse. |
 | AC-007 — Seed and lifecycle | Create the same game twice with an explicit seed (including seed `0`), distinct game IDs, and different shared random states. Exercise two scripted seats, plus a turn-one deployment fixture with a successful arrival, a blocked group, and a future group. | Each corresponding seat has identical quotas and assignments across runs and uses a separate stream; changing the other seat's opening draws does not change its result. Quotas include the successful arrival but exclude both undeployed groups. Opening initialization leaves shared and combat/defensive-fire randomness untouched. |
 | AC-008 — Reload, replay, and loss | Save a forced all-in opening, then displace or eliminate units and block the target. Load saved snapshots with opening draws disabled, and replay a committed creation and a later successful command. | Restored targets match the saved records, with eliminated units omitted. Plans still use surviving targets, and replay returns the existing receipt without resampling, changing the snapshot, or applying arrivals twice. |
@@ -201,6 +209,7 @@ One-column fixtures below use row numbers as shorthand for `(row, 0)`.
 | AC-010 — Baseline and legacy | Five units start at rows `0`, `5`, `5`, `10`, `10` with objectives at `0`, `5`, `10`. Use the direct Python default or explicit deterministic mode; separately force `2/2/1` in randomized mode at `p = 1`. Load a legacy save with those restored positions and no assignment field. | The deterministic runs and legacy load use `1/2/2`, cost zero, without drawing. The randomized run honors `2/2/1` despite its higher cost. A legacy read does not write; its next successful command persists the targets. |
 | AC-011 — Browser creation default | Create Crossroads through `POST /games` with the ordinary browser payload and a scripted Airborne seat. Force the unbalanced family ticket and an all-in rank through the controlled draw source. | The server saves the forced all-in opening using the default randomized distribution without a client opt-in. Repeating the same idempotent request returns the committed opening without a second draw. |
 | AC-012 — Per-seat configuration and game-level seed | Create a game with two scripted seats and one explicit game seed. Try a randomized seat alongside one left at its deterministic default, and two randomized seats configured with different probabilities. | Each seat uses its own mode and probability. Repeat creation with the same seed and configuration to reproduce the targets; changing one seat's configuration does not change the other seat's opening. |
+| AC-013 — Crossroads fixed defender | Give the German side a randomized mobile quota of `2/0/0`. | The Feldwache holds `(6, 9)` without a move order; the two mobile units target `(2, 3)`. In balanced mode the total counts are `1/1/1`. |
 
 ## 6. Test automation strategy
 
@@ -255,7 +264,7 @@ service is required.
 
 ## 10. Validation criteria
 
-The increment is complete when AC-001 through AC-012 and the deterministic
+The increment is complete when AC-001 through AC-013 and the deterministic
 distribution tests pass, along with existing scripted movement, reinforcement,
 and persistence regressions, without changing public contracts.
 

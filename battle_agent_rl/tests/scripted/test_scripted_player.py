@@ -81,7 +81,8 @@ def test_initial_assignment_balances_individuals(starts, expected_rows):
     duplicate = Objective((5, 0), 10, "occupy")
     board.get_hex(5, 0).objectives.append(duplicate)
     for index, row in enumerate(starts):
-        _add(board, player, str(index), (row, 0), move=0)
+        unit = _add(board, player, str(index), (row, 0))
+        unit.current_turn_movement_points_remaining = 0
     _add(board, enemy, "enemy", (5, 1))
 
     Game([player, enemy], board)

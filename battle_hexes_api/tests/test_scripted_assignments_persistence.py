@@ -34,6 +34,7 @@ def setup_game(monkeypatch):
     def setup(
         blue, groups=(), objectives=(0, 8), blocker=(11, 2),
         types=("human", "scripted"), opening=None, stacking_limit=None,
+        fixed=(),
     ):
         hex_units = defaultdict(list)
         units = []
@@ -45,7 +46,8 @@ def setup_game(monkeypatch):
         ]:
             units.append({
                 "id": unit_id, "name": unit_id, "faction": faction,
-                "type": "Infantry", "attack": 1, "defense": 1, "movement": 1,
+                "type": "Infantry", "attack": 1, "defense": 1,
+                "movement": 0 if unit_id in fixed else 1,
             })
             if coords is not None:
                 hex_units[coords].append(unit_id)
@@ -173,6 +175,52 @@ def test_creation_and_reload_keep_independent_targets_after_displacement(
     assert restored.players[1].objective_assignments() == expected
     plans = restored.players[1].movement()
     assert [(p.unit.id, p.path[-1].row) for p in plans] == [("a", 6), ("b", 2)]
+
+
+def test_legacy_fixed_targets_are_repaired_without_changing_mobile_targets(
+    setup_game,
+):
+    game, codec = setup_game(
+        [("guard", (0, 0)), ("bunker", (3, 0)), ("mobile", (1, 0))],
+        fixed=("guard", "bunker"),
+    )
+    expected = {"guard": (0, 0), "mobile": (8, 0)}
+    assert game.players[1].objective_assignments() == expected
+
+    snapshot = _snapshot(game, codec)
+    restored = codec.decode(snapshot)
+    assert restored.players[1].objective_assignments() == expected
+    state = json.loads(snapshot.state)
+    state[FIELD] = [
+        {"unit_id": "guard", "row": 8, "column": 0},
+        {"unit_id": "bunker", "row": 8, "column": 0},
+        {"unit_id": "mobile", "row": 0, "column": 0},
+    ]
+    legacy = replace(snapshot, state=json.dumps(state).encode())
+    restored = codec.decode(legacy)
+    assert restored.players[1].objective_assignments() == {
+        "guard": (0, 0), "mobile": (0, 0),
+    }
+
+
+def test_fixed_reinforcements_hold_at_entry_and_count_toward_balance(
+    setup_game,
+):
+    game, codec = setup_game(
+        [], groups=[
+            ("mixed", 2, (0, 0), ["a-mobile", "z-guard"]),
+            ("bunker", 2, (4, 0), ["fixed-away"]),
+        ],
+        fixed=("z-guard", "fixed-away"),
+    )
+    game.next_player()
+    game.current_phase = "end_turn"
+    _, restored = _end_turn_on_disk(game, codec)
+
+    assert restored.players[1].objective_assignments() == {
+        "z-guard": (0, 0), "a-mobile": (8, 0),
+    }
+    assert restored.board.get_unit_by_id("fixed-away").get_coords() == (4, 0)
 
 
 def test_losses_leave_only_surviving_targets_in_the_save(setup_game):

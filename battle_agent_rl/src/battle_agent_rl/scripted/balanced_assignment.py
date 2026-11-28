@@ -3,6 +3,8 @@
 import heapq
 from dataclasses import dataclass
 
+from .quota_balance import balanced_quota_bounds
+
 
 @dataclass(slots=True)
 class _Arc:
@@ -76,9 +78,11 @@ class _AssignmentFlow:
         )
 
 
-def balanced_target_indices(distances: list[list[int]]) -> list[int]:
+def balanced_target_indices(
+    distances: list[list[int]], fixed_counts: tuple[int, ...] = (),
+) -> list[int]:
     """Return the first minimum-distance balanced solution in lexical order."""
-    return _target_indices(distances, None)
+    return _target_indices(distances, None, fixed_counts)
 
 
 def exact_target_indices(
@@ -96,6 +100,7 @@ def exact_target_indices(
 
 def _target_indices(
     distances: list[list[int]], quotas: tuple[int, ...] | None,
+    fixed_counts: tuple[int, ...] = (),
 ) -> list[int]:
     unit_count = len(distances)
     if not unit_count:
@@ -111,7 +116,14 @@ def _target_indices(
     extras = first_target + target_count
     sink = extras + 1
     flow = _AssignmentFlow(sink + 1)
-    _connect_quotas(flow, range(first_target, extras), unit_count, quotas)
+    if quotas is None:
+        minimum, maximum = balanced_quota_bounds(
+            unit_count, fixed_counts or (0,) * target_count,
+        )
+    else:
+        minimum = maximum = quotas
+    _connect_quotas(flow, range(first_target, extras), unit_count,
+                    minimum, maximum)
 
     # The target index sequence is a base-M number. It is strictly less than
     # the distance multiplier, so no tie-break can outweigh a distance step.
@@ -134,18 +146,11 @@ def _target_indices(
 
 def _connect_quotas(
     flow: _AssignmentFlow, targets: range, unit_count: int,
-    quotas: tuple[int, ...] | None,
+    minimum: tuple[int, ...], maximum: tuple[int, ...],
 ) -> None:
     extras = targets.stop
     sink = extras + 1
-    if quotas is not None:
-        for target, quota in zip(targets, quotas, strict=True):
-            flow.connect(target, sink, quota)
-        return
-
-    # Sending N units fills all base quotas and exactly r extra slots.
-    quota, remainder = divmod(unit_count, len(targets))
-    flow.connect(extras, sink, remainder)
-    for target in targets:
-        flow.connect(target, sink, quota)
-        flow.connect(target, extras, 1)
+    flow.connect(extras, sink, unit_count - sum(minimum))
+    for target, lower, upper in zip(targets, minimum, maximum, strict=True):
+        flow.connect(target, sink, lower)
+        flow.connect(target, extras, upper - lower)

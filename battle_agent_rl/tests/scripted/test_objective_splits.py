@@ -98,6 +98,28 @@ def test_rank_enumeration_includes_unbalanced_prefixes_and_zero_quotas(
     )
 
 
+@pytest.mark.parametrize(("units", "fixed"), [
+    (2, (0, 0, 1)), (3, (0, 4, 1)), (2, (5, 0, 5)), (0, (2, 1, 0)),
+])
+def test_ranked_families_balance_total_defenders_where_possible(units, fixed):
+    vectors = _vectors(units, len(fixed))
+
+    def imbalance(vector):
+        return sum((mobile + hold) ** 2 for mobile, hold in zip(vector, fixed))
+
+    best = min(map(imbalance, vectors))
+    balanced = [vector for vector in vectors if imbalance(vector) == best]
+    unbalanced = [vector for vector in vectors if imbalance(vector) > best]
+    for p, family in [(1, balanced), (0, unbalanced or balanced)]:
+        actual = [
+            sample_objective_quotas(
+                units, len(fixed), p, lambda stop: rank, fixed_counts=fixed,
+            )
+            for rank in range(len(family))
+        ]
+        assert actual == family
+
+
 @pytest.mark.parametrize("options", [
     {"mode": "other"}, {"balanced_probability": True},
     {"balanced_probability": "0.5"}, {"balanced_probability": -0.1},

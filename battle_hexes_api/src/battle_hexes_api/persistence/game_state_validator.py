@@ -188,8 +188,17 @@ class GameStateValidator:
             unit_id for unit_id in context.active_unit_ids
             if objectives and context.owner_by_unit[unit_id] in players
         }
+        required_ids = {
+            unit.id for unit in scenario.units
+            if unit.movement > 0 and unit.id in expected_ids
+        }
         saved_ids = {assignment.unit_id for assignment in assignments}
-        if saved_ids != expected_ids or len(saved_ids) != len(assignments):
+        # Fixed holds are reconstructed from the board. Accept older saves
+        # that stored an objective even for a fixed unit off-objective.
+        if (
+            not required_ids <= saved_ids <= expected_ids
+            or len(saved_ids) != len(assignments)
+        ):
             self._incompatible("scripted_objective_assignments")
         if any((a.row, a.column) not in objectives for a in assignments):
             self._incompatible("scripted_objective_assignments")
