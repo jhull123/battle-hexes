@@ -25,6 +25,7 @@ export class Menu {
   #scenarioVictoryHeading;
   #scenarioVictoryDescription;
   #activeScenarioId;
+  #scenario = null;
   #scenarioDetailsRequestId = 0;
   #autoReloadScheduled = false;
   #onNewGameRequested;
@@ -119,6 +120,7 @@ export class Menu {
   }
 
   #renderScenarioOverview(scenario = null) {
+    this.#scenario = scenario ?? null;
     if (!this.#scenarioOverviewHeading || !this.#scenarioVictoryHeading) {
       return;
     }
@@ -141,13 +143,12 @@ export class Menu {
   }
 
   #loadScenarioDetails(scenarioId) {
+    const requestId = ++this.#scenarioDetailsRequestId;
     if (!scenarioId) {
       this.#renderScenarioOverview();
       return;
     }
 
-    const requestId = this.#scenarioDetailsRequestId + 1;
-    this.#scenarioDetailsRequestId = requestId;
     this.#service.listScenarios()
       .then((scenarios) => {
         if (requestId !== this.#scenarioDetailsRequestId) {
@@ -156,6 +157,8 @@ export class Menu {
         scenarios = Array.isArray(scenarios) ? scenarios : [];
         const scenario = scenarios.find((value) => value?.id === scenarioId);
         this.#renderScenarioOverview(scenario);
+        const selectedHex = this.#game.getBoard().getSelectedHex();
+        this.#selHexObjectivesDiv.innerHTML = this.#formatObjectives(selectedHex);
       })
       .catch((error) => {
         if (requestId !== this.#scenarioDetailsRequestId) {
@@ -284,9 +287,14 @@ export class Menu {
 
     return selectedHex.getObjectives()
       .map((objective) => {
-        const points = objective.points;
-        const pointsLabel = points === 1 ? 'pt/turn' : 'pts/turn';
-        return `🚩 ${objective.displayName} (${points} ${pointsLabel})`;
+        const label = `🚩 ${objective.displayName}`;
+        if (this.#scenario?.victory?.method === 'objective_control') {
+          return `${label} (1 VP at game end)`;
+        }
+        if (this.#scenario && objective.type === 'hold') {
+          return `${label} (${objective.points} VP when held)`;
+        }
+        return label;
       })
       .join('<br/>');
   }

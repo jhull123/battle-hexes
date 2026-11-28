@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import { eventBus } from '../../src/event-bus.js';
 import { BoardUpdater } from '../../src/model/board-updater.js';
+import { Objective } from '../../src/model/objective.js';
 
 jest.mock('../../src/event-bus.js', () => ({
   eventBus: {
@@ -497,9 +498,15 @@ describe('auto new game persistence', () => {
     expect(document.getElementById('selHexTerrainHeading').style.display).toBe('none');
   });
 
-  test('shows objective details when present on selected hex', () => {
+  test.each([
+    ['d_day_crossroads', { method: 'objective_control' }, new Objective('occupy', 1), 'Occupy (1 VP at game end)'],
+    ['objective_control_weighted', { method: 'objective_control' }, new Objective('hold', 3), 'Hold (1 VP at game end)'],
+    ['elim_1', null, new Objective('hold', 3), 'Hold (3 VP when held)'],
+    ['unknown_scenario', null, new Objective('occupy', 1), 'Occupy'],
+  ])('shows the selected objective according to the %s scoring rule', async (scenarioId, victory, objective, label) => {
     buildDom();
     history.replaceState(null, '', '/');
+    mockService.listScenarios.mockResolvedValue([{ id: scenarioId, victory }]);
 
     const selectedHex = {
       row: 4,
@@ -507,15 +514,11 @@ describe('auto new game persistence', () => {
       isEmpty: () => true,
       getTerrain: () => null,
       hasObjectives: () => true,
-      getObjectives: () => [
-        {
-          points: 3,
-          displayName: 'Hold',
-        },
-      ],
+      getObjectives: () => [objective],
     };
 
-    const menu = new Menu(fakeGame({
+    new Menu(fakeGame({
+      getScenarioId: () => scenarioId,
       getBoard: () => ({
         getSelectedHex: () => selectedHex,
         isOwnHexSelected: () => false,
@@ -523,9 +526,10 @@ describe('auto new game persistence', () => {
       }),
     }), { service: mockService });
 
-    menu.updateMenu();
-
-    expect(document.getElementById('selHexObjectives').innerHTML).toBe('🚩 Hold (3 pts/turn)');
+    const objectiveDetails = document.getElementById('selHexObjectives');
+    expect(objectiveDetails.textContent).toBe(`🚩 ${objective.displayName}`);
+    await flushPromises();
+    expect(objectiveDetails.textContent).toBe(`🚩 ${label}`);
   });
 
   test('renders victory points with faction colors and scores on initialization', () => {
