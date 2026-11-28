@@ -46,8 +46,40 @@ class GameStateEncoder:
             "defensive_fire_history": [
                 asdict(event) for event in game.defensive_fire_log
             ],
+            **self._scripted_state(game),
         }
         return Document.model_validate(raw_document)
+
+    def _scripted_state(self, game):
+        scripted = [
+            player
+            for player, type_id in zip(game.players, game.player_type_ids)
+            if type_id == "scripted"
+        ]
+        if not scripted:
+            return {}
+        state = {
+            "scripted_objective_assignments": self._scripted_assignments(
+                scripted
+            ),
+        }
+        if game.current_phase == "movement" and any(
+            game.current_player is player for player in scripted
+        ):
+            state["scripted_overflow_evaluated"] = game.movement_phase_prepared
+        return state
+
+    @staticmethod
+    def _scripted_assignments(players):
+        assignments = (
+            (unit_id, target)
+            for player in players
+            for unit_id, target in player.objective_assignments().items()
+        )
+        return [
+            {"unit_id": unit_id, "row": row, "column": column}
+            for unit_id, (row, column) in sorted(assignments)
+        ]
 
     @staticmethod
     def _players(game):

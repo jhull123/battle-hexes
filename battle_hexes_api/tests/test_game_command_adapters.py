@@ -27,6 +27,7 @@ def command_game(state="in_progress"):
     game.player_type_ids = ["random", "human"]
     game.ppo_state = None
     game.get_game_status.return_value = SimpleNamespace(state=state)
+    game.finalize_completed_movement.return_value = False
     game.is_game_over.return_value = False
     return game
 
@@ -84,6 +85,7 @@ def test_movement_retains_results_and_runs_completion_callbacks_last():
     player.movement.side_effect = lambda: events.append("plans") or ["plan"]
     player.end_game_cb.side_effect = lambda: events.append("callback")
     game = command_game()
+    game.prepare_movement_phase.side_effect = lambda: events.append("prepare")
     game.get_current_player.return_value = player
     resolution = object()
     game.apply_movement_plans.side_effect = (
@@ -95,7 +97,7 @@ def test_movement_retains_results_and_runs_completion_callbacks_last():
     result = MovementAdapter()(game)
 
     assert result == MovementCommandResult(("plan",), resolution)
-    assert events == ["plans", ("apply", ("plan",)), "callback"]
+    assert events == ["prepare", "plans", ("apply", ("plan",)), "callback"]
 
 
 def test_end_movement_preserves_workflow_order():
@@ -109,6 +111,7 @@ def test_end_movement_preserves_workflow_order():
         "score"
     )
     game = command_game()
+    game.prepare_movement_phase.side_effect = lambda: events.append("prepare")
     game.apply_movement_plans.side_effect = (
         lambda plans: events.append("apply") or object()
     )
@@ -116,7 +119,7 @@ def test_end_movement_preserves_workflow_order():
 
     EndMovementAdapter(sparse_board, lambda: scorer)(game)
 
-    assert events == ["convert", "apply", "score", "end"]
+    assert events == ["prepare", "convert", "apply", "score", "end"]
 
 
 def test_combat_resolves_once_and_scores_before_callbacks():
