@@ -1,115 +1,79 @@
-# battle-hexes
+# Battle Hexes
 
-Turn-based strategy game engine.
+**Take the crossroads. Hold it until the clock runs out.**
 
-This repository now contains several packages:
+Battle Hexes is a turn-based strategy game that brings tabletop
+hex-and-counter wargaming to the browser. Terrain shapes your route, defensive
+fire can turn back a move before combat begins, and holding the right hex can
+matter more than eliminating the enemy. Under the hood, the same rules engine
+powers both the browser game and experiments in training computer opponents.
 
-- **battle_hexes_core** – domain models like `Game`, `Board` and `Unit`.
-- **battle_agent_rl** – early reinforcement learning agents. Currently includes an `RLPlayer` that performs no movement.
-- **battle_hexes_api** – a FastAPI service for game lifecycle endpoints.
-- **battle-hexes-web** – a p5.js web-based UI.
-Source code for each project lives inside its own `src` directory (for example `battle_hexes_core/src` or `battle-hexes-web/src`) so the project name is not repeated.
+[**Play the development build**](https://dev.battlehexes.com/index.html) ·
+[Read the rules](HOW_TO_PLAY.md) ·
+[Explore the subprojects](#inside-the-repo)
 
+![Battle Hexes in play: hex map, unit counters, and turn controls](docs/images/battle-hexes-gameplay.png)
 
-From the repository root, start the development server with:
+## Pick a battlefield
 
-```bash
-./battle_hexes_api/dev.sh
-```
+| Scenario | What makes it interesting |
+| --- | --- |
+| **Crossroads on D-Day** | On an 18×18 map, American airborne troops have eight turns to secure three objectives. German defenders score for every objective the Americans don't occupy, and reinforcements are scheduled for turn three. |
+| **East Front: Frozen Roadblock** | Soviet riflemen and ski troops have three turns to clear a German roadblock and occupy a snowbound junction outside Moscow. |
+| **Elimination and Village demos** | Start with a straightforward fight or try a smaller scenario built around a village objective. |
+| **Elimination Demo 3** | Play a 2v2 match against **Trained 9×9 PPO**, the experimental reinforcement-learning opponent. This demo shows the trained model playing a complete game, not how strong it is. |
 
-The launcher makes the sibling packages available without installing them.
+In the regular scenarios, choose a human or computer player for each side. The
+computer options include Random, Q-Learning, and a Scripted Player that moves
+toward objectives and redirects spare units when a friendly objective fills up.
 
-See [HOW_TO_PLAY.md](HOW_TO_PLAY.md) for an overview of the game mechanics.
+## What happens on the board
 
-## Requirements
+- **Movement has consequences.** Terrain changes how far units can travel,
+  friendly stacks can hit a scenario's occupancy limit, and entering a hex
+  next to an enemy stops the move. Eligible defenders can fire immediately
+  and force the moving unit back.
+- **Combat uses a results table.** Compare attack and defense strengths, shift
+  the odds for the defender's terrain, and roll for a result that can include
+  retreats, exchanges, or elimination.
+- **Reinforcements aren't guaranteed to arrive on time.** If their entry hex
+  is enemy-occupied or too crowded, the group waits off-board and tries again
+  on a later turn.
+- **See why the board changed.** The browser shows scenario objectives and scores,
+  animates moves and retreats, and logs combat, defensive fire, and reinforcement
+  events. You can resume from the game URL while the save is available; with
+  DynamoDB configured, a game can survive an API restart.
 
-The targeted Python version for this project is Python 3.12.
+## Inside the repo
 
-## Setting up the API
+| Subproject | What it does |
+| --- | --- |
+| [`battle-hexes-web`](battle-hexes-web/README.md) | The p5.js browser client: pick a scenario, issue orders on the hex map, and watch the turn play out. |
+| [`battle_hexes_api`](battle_hexes_api/README.md) | The FastAPI backend: creates and resumes games, applies commands through core, and stores state in memory or DynamoDB. |
+| [`battle_hexes_core`](battle_hexes_core/README.md) | The dependency-free Python rules engine. It loads [scenario definitions](battle_hexes_core/src/battle_hexes_core/scenarios/) from JSON and decides what's legal, how combat resolves, and who wins. |
+| [`battle_agent_rl`](battle_agent_rl/README.md) | Scripted and learning-based computer players, plus tools to train, inspect, and evaluate PPO policies using the same rules as the game. |
 
-Create a virtual environment and install the API, test, and PPO training
-dependencies to run all Python checks:
+### Setting up the API
 
-```bash
-python3.12 -m venv .venv312
-source .venv312/bin/activate
-pip install 'torch==2.5.1+cpu' --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt -r requirements-test.txt -r requirements-ppo-x86-serving.txt
-```
+The [API guide](battle_hexes_api/README.md) covers running the service. For its
+local Python 3.12 environment (`.venv312`), see **Install dependencies** in the
+[Python CI workflow](.github/workflows/api-test.yml).
 
-You can run unit tests and linting for all Python packages with:
+## On the horizon
 
-```bash
-./server-side-checks.sh
-```
-
-Activate `.venv312` before running this script. It checks that `python3` is
-Python 3.12 and uses that interpreter for all tests and linting; CI also uses
-Python 3.12.
-
-The script runs Flake8, Ruff, and the focused Pylint module-length rule.
-Pylint enforces a 300-line production-module limit; existing oversized
-modules have a file-local `too-many-lines` grandfather directive. Ruff's enabled rules and settings live in
-`pyproject.toml`, which is the source of truth. Run Ruff alone from the
-repository root after installing `requirements-test.txt`:
-
-```bash
-python3 -m ruff check battle_hexes_core/{src,tests} battle_agent_rl/{src,tests} battle_hexes_api/{src,tests}
-```
-
-Ruff checks production source and tests in all three Python packages.
-`./server-side-checks.sh` and CI run this check after Flake8.
-
-For a quick masked-PPO training run followed by a board-level policy trace,
-run `./train-and-inspect-ppo.sh` from the repository root. It uses `.venv312`
-automatically; see [PPO usage](battle_agent_rl/PPO.md#run-locally) for options.
-
-## Checking CloudFormation templates
-
-Keep the pinned infrastructure linter in a separate Python 3.12 environment:
-its SymPy requirement conflicts with the CPU Torch version used for PPO.
-From the repository root:
-
-```bash
-python3.12 -m venv .venv-cfn312
-.venv-cfn312/bin/python -m pip install -r requirements-infrastructure.txt
-```
-
-Run the same CloudFormation checks used by CI:
-
-```bash
-PATH="$PWD/.venv-cfn312/bin:$PATH" ./cloudformation-checks.sh
-```
-
-The script uses AWS's `cfn-lint` to check all API, database, and web
-CloudFormation templates. It reports warnings and fails when it finds a
-template error. The check is local and does not deploy resources or require AWS
-credentials.
-
-### Running the API with Docker
-
-The API project includes a Dockerfile at `battle_hexes_api/Dockerfile`. From the
-repository root build and run the image:
-
-```bash
-docker build -f battle_hexes_api/Dockerfile -t battle-hexes-api .
-docker run -p 8000:8000 battle-hexes-api
-```
-
-The API will be available at <http://localhost:8000>.
-
-## Setting up the Web UI
-
-Use Node.js 26, then install dependencies and run the frontend tests inside
-`battle-hexes-web`:
-
-```bash
-cd battle-hexes-web
-npm install
-npm test
-```
-
+- **A trained opponent for Crossroads.** The scenario-driven training environment
+  works today, but the browser PPO opponent is limited to the 9×9 demo. Next up:
+  train a Crossroads policy, evaluate it against baselines on games it didn't
+  train on, then make it selectable as the German side in the browser.
+  See the [PPO roadmap](specs/ppo-agent/playable-player-schedule.md).
+- **Stronger computer play.** Once the Crossroads opponent is playable, the
+  [longer-term AI goal](specs/ppo-agent/crossroads-strength-schedule.md) is to
+  measure and improve how well it contests objectives against tactical opponents,
+  not just whether it beats Random.
+- **A scenario editor.** Maps, units, and victory conditions already live in
+  JSON. A dedicated editor is a [backlog idea](TODO.md#scenario-editor) for
+  designing new battles without hand-editing those files.
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+[Apache License 2.0](LICENSE).
