@@ -4,7 +4,7 @@ import uuid
 
 from battle_hexes_api.gamecreator import GameCreator
 from battle_hexes_api.scripted_assignment_logging import (
-    attach_reinforcement_logging,
+    attach_scripted_assignment_logging,
 )
 from battle_hexes_core.gamecreator.gamecreator import (
     GameCreator as CoreCreator,
@@ -30,7 +30,7 @@ class GameStateHydrator:
         self._restore_histories(game, document)
         self._reconnect_players(game, players)
         self._restore_scripted_assignments(game, document)
-        attach_reinforcement_logging(game)
+        attach_scripted_assignment_logging(game)
         return game
 
     @staticmethod
@@ -101,6 +101,9 @@ class GameStateHydrator:
             None,
         )
         game.current_phase = document.current_phase
+        game.movement_phase_prepared = (
+            document.scripted_overflow_evaluated is True
+        )
         game.pending_combats = [
             combat.model_dump() for combat in document.pending_combats
         ]

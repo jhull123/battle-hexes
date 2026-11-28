@@ -16,6 +16,16 @@ class MovementCommandResult:
     movement_resolution: object
 
 
+def _prepare_movement(
+    game, agent_integrations, command_kind, sparse_board=None,
+):
+    reject_completed_game(game)
+    integration = agent_integrations.for_game(game)
+    integration.authorize(game, command_kind, sparse_board)
+    game.prepare_movement_phase()
+    return integration
+
+
 def _apply_plans(
     game, plans, integration, command_kind,
 ) -> tuple[MovementCommandResult, bool]:
@@ -35,9 +45,7 @@ class MovementAdapter:
         self._integrations = agent_integrations
 
     def __call__(self, game):
-        reject_completed_game(game)
-        integration = self._integrations.for_game(game)
-        integration.authorize(game, "movement")
+        integration = _prepare_movement(game, self._integrations, "movement")
         plans = game.get_current_player().movement()
         result, _ = _apply_plans(
             game, plans, integration, "movement",
@@ -55,9 +63,9 @@ class HumanMoveAdapter:
         self._integrations = agent_integrations
 
     def __call__(self, game):
-        reject_completed_game(game)
-        integration = self._integrations.for_game(game)
-        integration.authorize(game, "move", self._sparse_board)
+        integration = _prepare_movement(
+            game, self._integrations, "move", self._sparse_board,
+        )
         plans = self._sparse_board.to_movement_plans(game.get_board())
         result, _ = _apply_plans(game, plans, integration, "move")
         integration.capture_rng(game)
@@ -75,9 +83,9 @@ class EndMovementAdapter:
         self._integrations = agent_integrations
 
     def __call__(self, game):
-        reject_completed_game(game)
-        integration = self._integrations.for_game(game)
-        integration.authorize(game, "end-movement", self._sparse_board)
+        integration = _prepare_movement(
+            game, self._integrations, "end-movement", self._sparse_board,
+        )
         plans = self._sparse_board.to_movement_plans(game.get_board())
         result, finalized = _apply_plans(
             game, plans, integration, "end-movement",

@@ -3,7 +3,9 @@
 import json
 import logging
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -24,13 +26,14 @@ from battle_hexes_core.scenario.scenario_loader import ScenarioData
 
 
 FIELD = "scripted_objective_assignments"
+OVERFLOW_FIELD = "scripted_overflow_evaluated"
 
 
 @pytest.fixture
 def setup_game(monkeypatch):
     def setup(
         blue, groups=(), objectives=(0, 8), blocker=(11, 2),
-        types=("human", "scripted"), opening=None,
+        types=("human", "scripted"), opening=None, stacking_limit=None,
     ):
         hex_units = defaultdict(list)
         units = []
@@ -50,6 +53,7 @@ def setup_game(monkeypatch):
             "id": "assignment-fixture", "version": "1", "name": "Assignments",
             "description": "A board for exercising scripted objectives.",
             "board_size": (12, 3),
+            "stacking_limit": stacking_limit,
             "factions": [
                 {"id": "red", "name": "Red", "player": "Player 1",
                  "color": "#ff0000"},
@@ -115,14 +119,18 @@ def _seed(repository, snapshot):
     ))
 
 
-def _command(client, snapshot, command, payload=None):
-    response = client.post(
+def _post_command(client, snapshot, command, payload=None, *, key=None):
+    return client.post(
         f"/games/{snapshot.game_id}/{command}", json=payload,
         headers={
-            "Idempotency-Key": command,
+            "Idempotency-Key": key or command,
             "Expected-Game-Version": str(snapshot.version),
         },
     )
+
+
+def _command(client, snapshot, command, payload=None, *, key=None):
+    response = _post_command(client, snapshot, command, payload, key=key)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -432,3 +440,212 @@ def test_randomized_deployed_side_with_no_objectives_skips_sampling(
     )
     assert game.players[1].movement() == []
     assert json.loads(_snapshot(game, codec).state)[FIELD] == []
+
+
+def _overflow_game(setup_game, *, with_slot=False, two_scripted=False):
+    units = [
+        ("holder1", (0, 0)), ("holder2", (int(with_slot), 0)),
+        ("mover", (3, 0)), ("runner", (5, 0)),
+    ]
+    first_type = "scripted" if two_scripted else "human"
+    game, codec = setup_game(
+        units, stacking_limit=2, types=(first_type, "scripted"),
+    )
+    opening = dict.fromkeys((unit_id for unit_id, _ in units), (0, 0))
+    game.players[1].restore_objective_assignments(opening)
+    if not two_scripted:
+        game.next_player()
+    return game, codec, opening
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_overflow_runs_on_first_command_and_round_trips(setup_game, legacy):
+    game, codec, opening = _overflow_game(setup_game)
+    snapshot = _snapshot(game, codec)
+    raw = json.loads(snapshot.state)
+    assert raw[OVERFLOW_FIELD] is False
+    if legacy:
+        del raw[OVERFLOW_FIELD]
+        snapshot = replace(snapshot, state=json.dumps(raw).encode())
+
+    with TestClient(create_app(codec=codec)) as client:
+        repo = client.app.state.game_repository
+        _seed(repo, snapshot)
+        response = client.get(f"/games/{snapshot.game_id}")
+        assert response.json()["gameVersion"] == snapshot.version
+        assert repo.load_game(snapshot.game_id) == snapshot
+        assert codec.decode(snapshot).players[1].objective_assignments() == (
+            opening
+        )
+
+        result = _command(client, snapshot, "movement")
+        saved = repo.load_game(snapshot.game_id)
+        assert json.loads(saved.state)[OVERFLOW_FIELD] is True
+        assert "scriptedOverflowEvaluated" not in result["game"]
+        destinations = {
+            p["unitId"]: p["path"][-1]["row"] for p in result["plans"]
+        }
+        assert destinations == {"mover": 4, "runner": 6}
+        restored = codec.decode(saved)
+        assert restored.players[1].objective_assignments() == {
+            **opening, "mover": (8, 0), "runner": (8, 0),
+        }
+        assert codec.encode(restored, scenario_version="1") == saved.state
+
+
+def test_overflow_noop_is_saved_and_not_repeated_after_restart(setup_game):
+    game, codec, opening = _overflow_game(setup_game, with_slot=True)
+    start = _snapshot(game, codec)
+    with TestClient(create_app(codec=codec)) as client:
+        repo = client.app.state.game_repository
+        _seed(repo, start)
+        first = _command(client, start, "movement")
+        filled = repo.load_game(start.game_id)
+        restored = codec.decode(filled)
+        assert len(restored.board.get_units_at(0, 0)) == 2
+        assert restored.players[1].objective_assignments() == opening
+        assert json.loads(filled.state)[OVERFLOW_FIELD] is True
+
+    with TestClient(create_app(codec=codec, repository=repo)) as client:
+        assert _command(client, start, "movement") == first
+        assert repo.load_game(start.game_id) == filled
+        _command(client, filled, "movement", key="same-phase")
+        moved = repo.load_game(start.game_id)
+        scripted = codec.decode(moved).players[1]
+        assert scripted.objective_assignments() == opening
+        assert json.loads(moved.state)[OVERFLOW_FIELD] is True
+        _command(client, moved, "end-movement", {"units": []})
+        closing = repo.load_game(start.game_id)
+        _command(client, closing, "end-turn", {"units": []})
+        opponent = repo.load_game(start.game_id)
+        _command(client, opponent, "end-turn", {"units": []}, key="handoff")
+        next_phase = repo.load_game(start.game_id)
+        assert json.loads(next_phase.state)[OVERFLOW_FIELD] is False
+        _command(client, next_phase, "movement", key="next-phase")
+        saved = repo.load_game(start.game_id)
+        assert codec.decode(saved).players[1].objective_assignments() == {
+            **opening, "mover": (8, 0), "runner": (8, 0),
+        }
+
+
+def test_empty_end_movement_saves_redirects_and_replay_is_silent(
+    setup_game, caplog,
+):
+    game, codec, opening = _overflow_game(setup_game)
+    start = _snapshot(game, codec)
+    log_name = "uvicorn.error.scripted_overflow"
+    caplog.set_level(logging.INFO, logger=log_name)
+    with TestClient(create_app(codec=codec)) as client:
+        repo = client.app.state.game_repository
+        _seed(repo, start)
+        first = _command(client, start, "end-movement", {"units": []})
+        saved = repo.load_game(start.game_id)
+        assert saved.version == start.version + 1
+        assert first["plans"] == []
+        document = json.loads(saved.state)
+        assert document["current_phase"] == "end_turn"
+        assert OVERFLOW_FIELD not in document
+        assert document["units"] == json.loads(start.state)["units"]
+        assert codec.decode(saved).players[1].objective_assignments() == {
+            **opening, "mover": (8, 0), "runner": (8, 0),
+        }
+
+    with TestClient(create_app(codec=codec, repository=repo)) as client:
+        assert _command(client, start, "end-movement", {"units": []}) == first
+        assert repo.load_game(start.game_id) == saved
+    records = [record for record in caplog.records if record.name == log_name]
+    assert [record.levelno for record in records] == [logging.INFO] * 2
+    assert all(unit_id in record.getMessage()
+               for unit_id, record in zip(("mover", "runner"), records))
+
+
+def test_handoff_resets_overflow_guard_and_racing_commands_commit_once(
+    setup_game, monkeypatch,
+):
+    game, codec, opening = _overflow_game(setup_game, two_scripted=True)
+    start = _snapshot(game, codec)
+    with TestClient(create_app(codec=codec)) as client:
+        repo = client.app.state.game_repository
+        _seed(repo, start)
+        _command(client, start, "movement")
+        moved = repo.load_game(start.game_id)
+        inactive = codec.decode(moved).players[1]
+        assert inactive.objective_assignments() == opening
+        assert json.loads(moved.state)[OVERFLOW_FIELD] is True
+        _command(client, moved, "end-movement", {"units": []})
+        closed = repo.load_game(start.game_id)
+        _command(client, closed, "end-turn", {"units": []})
+        handed_off = repo.load_game(start.game_id)
+        doc = json.loads(handed_off.state)
+        assert doc["turn_number"] == 1
+        assert doc[OVERFLOW_FIELD] is False
+
+        barrier = Barrier(2, timeout=10)
+        commit = repo.commit_command
+
+        def simultaneous_commit(*args):
+            barrier.wait()
+            return commit(*args)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(repo, "commit_command", simultaneous_commit)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                requests = [
+                    pool.submit(_command, client, handed_off, "movement",
+                                key="matching") for _ in range(2)
+                ]
+                assert requests[0].result() == requests[1].result()
+        saved = repo.load_game(start.game_id)
+        assert saved.version == handed_off.version + 1
+        assert json.loads(saved.state)[OVERFLOW_FIELD] is True
+        assert codec.decode(saved).players[1].objective_assignments() == {
+            **opening, "mover": (8, 0), "runner": (8, 0),
+        }
+        stale = _post_command(client, handed_off, "movement", key="stale")
+        assert stale.status_code == 409
+        assert repo.load_game(start.game_id) == saved
+
+
+@pytest.mark.parametrize(("phase", "scripted_active", "marker"), [
+    ("movement", True, None), ("movement", True, "false"),
+    ("movement", True, 1), ("movement", False, False),
+    ("end_turn", True, True),
+])
+def test_overflow_marker_validates_type_and_active_phase(
+    setup_game, phase, scripted_active, marker,
+):
+    game, codec, _ = _overflow_game(setup_game)
+    if not scripted_active:
+        game.next_player()
+    game.current_phase = phase
+    snapshot = _snapshot(game, codec)
+    raw = json.loads(snapshot.state)
+    if not scripted_active or phase != "movement":
+        assert OVERFLOW_FIELD not in raw
+    raw[OVERFLOW_FIELD] = marker
+    with pytest.raises(SavedGameIncompatibleError):
+        codec.decode(replace(snapshot, state=json.dumps(raw).encode()))
+
+
+@pytest.mark.parametrize(("blue", "objectives", "groups"), [
+    ([("unit", (3, 0))], (), ()),
+    ([], (0, 8), [("future", 2, (4, 0), ["reserve"])]),
+])
+def test_overflow_no_units_or_objectives_preserves_phase_flow(
+    setup_game, blue, objectives, groups,
+):
+    game, codec = setup_game(blue, objectives=objectives, groups=groups,
+                             stacking_limit=2)
+    game.next_player()
+    start = _snapshot(game, codec)
+    with TestClient(create_app(codec=codec)) as client:
+        repo = client.app.state.game_repository
+        _seed(repo, start)
+        assert _command(client, start, "movement")["plans"] == []
+        moved = repo.load_game(start.game_id)
+        assert json.loads(moved.state)[OVERFLOW_FIELD] is True
+        _command(client, moved, "end-movement", {"units": []})
+        raw = json.loads(repo.load_game(start.game_id).state)
+        assert raw[FIELD] == []
+        assert raw["current_phase"] == "end_turn"
+        assert OVERFLOW_FIELD not in raw

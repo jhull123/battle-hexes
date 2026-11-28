@@ -68,6 +68,7 @@ class Game:
             self.defensive_fire_log,
         )
         self.current_phase = "movement"
+        self.movement_phase_prepared = False
         self.pending_combats = []
         self.defensive_fire_resolver = DefensiveFireResolver(board, rng=rng)
         self._refresh_defensive_fire_availability()
@@ -104,12 +105,25 @@ class Game:
     def set_defensive_fire_settings(self, settings) -> None:
         self.defensive_fire_resolver.set_settings(settings)
 
+    def prepare_movement_phase(self) -> None:
+        """Run the active policy's phase-start hook once, before any moves."""
+        if (
+            self.current_phase != "movement" or self.movement_phase_prepared
+            or self._terminal or not self.players
+            or self.current_player is None
+            or self.get_game_status().state != "in_progress"
+        ):
+            return
+        self.current_player.prepare_movement_cb()
+        self.movement_phase_prepared = True
+
     def apply_movement_plans(
         self,
         plans: List["UnitMovementPlan"],
     ) -> MovementResolutionResult:
         """Apply movement plans incrementally and resolve defensive fire."""
         self._require_in_progress()
+        self.prepare_movement_phase()
         movement = MovementCalculator(self.get_board())
         resolution = MovementResolutionResult()
         for plan in plans:
@@ -192,6 +206,7 @@ class Game:
         if next_idx == 0:
             self.turn_number += 1
         self.current_player = self.players[next_idx]
+        self.movement_phase_prepared = False
         if next_idx == 0:
             self._deploy_turn_reinforcements()
         self._reset_movement_for_new_turn(self.current_player)
@@ -217,10 +232,7 @@ class Game:
         previous_player = self.get_current_player() if self.players else None
         status = self.update_game_status(turn_ended=True, finalize=True)
         if status.state == "completed":
-            self._terminal = True
-            self.current_player = None
-            self.current_phase = None
-            self.pending_combats = []
+            self.finalize_completed_phase()
             return EndTurnResult(
                 previous_player=previous_player,
                 current_player=None,
@@ -238,6 +250,7 @@ class Game:
     def end_movement(self) -> None:
         """Finish movement and persist the combats that must be resolved."""
         self._require_in_progress()
+        self.prepare_movement_phase()
         from battle_hexes_core.combat.combat import Combat
 
         self.pending_combats = [
@@ -254,12 +267,14 @@ class Game:
         self.current_phase = (
             "combat" if self.pending_combats else "end_turn"
         )
+        self.movement_phase_prepared = False
 
     def end_combat(self) -> None:
         """Record that all pending combat has been resolved."""
         self._require_in_progress()
         self.pending_combats = []
         self.current_phase = "end_turn"
+        self.movement_phase_prepared = False
 
     def update_game_status(
         self,
@@ -283,6 +298,7 @@ class Game:
             and self.game_status.state == "completed"
         ):
             self._terminal = True
+            self.movement_phase_prepared = False
         return self.game_status
 
     def get_game_status(self):
@@ -312,6 +328,7 @@ class Game:
         self._terminal = True
         self.current_player = None
         self.current_phase = None
+        self.movement_phase_prepared = False
         self.pending_combats = []
         return True
 

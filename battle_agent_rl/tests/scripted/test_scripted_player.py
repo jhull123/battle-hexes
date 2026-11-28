@@ -2,45 +2,19 @@ import random
 
 import pytest
 
-from battle_agent_rl.scripted import ScriptedPlayer
 from battle_hexes_core.combat.combatresults import CombatResults
 from battle_hexes_core.defensivefire.defensive_fire import (
     DefensiveFireSettings,
 )
-from battle_hexes_core.game.board import Board
 from battle_hexes_core.game.game import Game
 from battle_hexes_core.game.objective import Objective
-from battle_hexes_core.game.player import Player, PlayerType
+from battle_hexes_core.game.player import PlayerType
 from battle_hexes_core.game.terrain import Terrain
-from battle_hexes_core.unit.faction import Faction
-from battle_hexes_core.unit.unit import Unit
 
-
-def _setup(rows, columns, objectives=(), limit=None):
-    board = Board(rows, columns)
-    board.set_stacking_limit(limit)
-    for coords in objectives:
-        board.get_hex(*coords).objectives.append(Objective(coords, 1, "hold"))
-    red = Faction("red", "Red", "#C81010")
-    blue = Faction("blue", "Blue", "#1010C8")
-    scripted = ScriptedPlayer("Scripted", factions=[red], board=board)
-    opponent = Player("Opponent", PlayerType.HUMAN, [blue])
-    return board, scripted, opponent
-
-
-def _add(board, player, unit_id, coords, move=1):
-    unit = Unit(unit_id, unit_id, player.factions[0], player, "Infantry",
-                2, 2, move)
-    board.add_unit(unit, *coords)
-    return unit
-
-
-def _coords(hex_):
-    return hex_.row, hex_.column
-
-
-def _destinations(plans):
-    return [(plan.unit.get_id(), _coords(plan.path[-1])) for plan in plans]
+from .board_helpers import add_unit as _add
+from .board_helpers import destinations as _destinations
+from .board_helpers import hex_coords as _coords
+from .board_helpers import setup_board as _setup
 
 
 def _next_scripted_turn(game):

@@ -165,6 +165,15 @@ class GameStateValidator:
                 valid = False
         if not valid:
             self._incompatible("terminal_state")
+        if "scripted_overflow_evaluated" in document.model_fields_set and (
+            document.scripted_overflow_evaluated is None
+            or document.current_phase != "movement"
+            or not any(
+                p.name == document.current_player_name
+                and p.type_id == "scripted" for p in document.players
+            )
+        ):
+            self._incompatible("scripted_overflow_evaluated")
 
     def _validate_scripted_assignments(self, document, scenario, context):
         if "scripted_objective_assignments" not in document.model_fields_set:
