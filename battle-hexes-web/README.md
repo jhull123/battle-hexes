@@ -1,124 +1,114 @@
 # Battle Hexes Web
 
-Web based UI for the Battle Hexes game.
+**The battlefield you see and play.** This is the p5.js browser client for
+[Battle Hexes](../README.md). Pick a scenario and who commands each side, issue
+orders on the hex map, and follow the battle through animations, scores, and
+the game log.
 
-## Requirements
+[Play the hosted dev build](https://dev.battlehexes.com/index.html) ·
+[Read the game rules](../HOW_TO_PLAY.md)
 
-Use Node.js 26 to install dependencies and run the commands below.
+## Run it locally
 
-## Commands
+Use **Node.js 26** (pinned in [`.nvmrc`](../.nvmrc)). The local static server
+and Playwright also need Python 3. From the repository root:
 
-### Linting
+```sh
+cd battle-hexes-web
+npm ci
+```
 
-    npm run lint
+### Preview the UI without a backend
 
-### Running Tests
+```sh
+npm run build:mock
+npm run serve
+```
 
-    npm test
+Open <http://localhost:4173> and click **Enter Battle**. The mock service
+uses bundled fixtures instead of calling the API. Use it for UI work,
+screenshots, and browser smoke tests; it is not an offline game engine.
 
-### Running Integration Tests (Playwright E2E)
+`npm run serve` serves the built `dist/` directory and calls `python`.
+If your system only has `python3`, run
+`python3 -m http.server 4173 --directory dist` instead. Rebuild to see source
+changes; the static server does not watch or compile files.
 
-Playwright tests live in `battle-hexes-web/e2e` and run against the built frontend in **mock-service mode**.
+### Play a full game against the local API
 
-`npm run test:e2e` uses `playwright.config.js` to:
-- build the app with `npm run build:mock`, and
-- serve `dist/` over `http://127.0.0.1:4173`.
+Start the [FastAPI backend](../battle_hexes_api/README.md#run-locally) in a
+separate terminal and leave it running at <http://localhost:8000>. Then, from
+`battle-hexes-web/`, run:
 
-This means e2e tests do **not** require `battle_hexes_api` / `uvicorn`.
+```sh
+npm run build
+npm run serve
+```
 
-    # Install Playwright browser binaries
-    npx playwright install
+Open <http://localhost:4173> to play the real scenarios. If the static server
+is already running, just rebuild and refresh the page.
 
-    # Run e2e tests (build + local HTTP server are handled by Playwright config)
-    npm run test:e2e
+## How the pieces fit
 
-If the browser install succeeds but test launch fails on Linux with missing system libraries, run:
+The browser handles input, rendering, animation, and the board state shown on
+screen. In HTTP mode it sends commands to the [API](../battle_hexes_api/README.md)
+and applies the returned state. The API stores games;
+[core](../battle_hexes_core/README.md) decides legality, combat, scoring, and
+victory. Computer opponents make their decisions on the server, not in the
+browser. For training and evaluation, see the [agent project](../battle_agent_rl/README.md).
 
-    npx playwright install-deps
+| Start here | Responsibility |
+| --- | --- |
+| [`src/title-screen.js`](src/title-screen.js) | Loads the scenario and player picks, creates the game, and opens `battle.html?gameId=…`. |
+| [`src/battle-draw.js`](src/battle-draw.js), [`src/menu.js`](src/menu.js) | Load or resume the match, render the p5.js board, and handle player input and phase controls. |
+| [`src/model/`](src/model/), [`src/player/`](src/player/) | Keep the browser's view of the game up to date and coordinate human and computer turns. |
+| [`src/service/`](src/service/) | Choose HTTP or mock mode. The HTTP service queues commands per game, tracks game versions, and reloads server state on a version conflict. |
+| [`src/drawer/`](src/drawer/), [`src/animation/`](src/animation/), [`src/game-log/`](src/game-log/) | Draw map layers and unit counters, animate movement, and show combat, defensive fire, and reinforcement events. |
 
-Or install the required packages with apt (example):
+## Build targets and debugging
 
-    apt-get install libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 \
-      libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libxkbcommon0 \
-      libasound2t64
+All three builds write static pages, bundles, and sounds to `dist/`. The API
+target and service mode are set at build time by
+[`webpack.config.js`](webpack.config.js).
 
-### Building the App
+| Command | What the browser connects to |
+| --- | --- |
+| `npm run build` | Local API at `http://localhost:8000`. |
+| `npm run build:mock` | No API; uses the local fixture service. |
+| `npm run build:dev` | Hosted development API at `https://api-dev.battlehexes.com`. Builds the files but does not deploy them. |
 
-Build for a locally running API:
+For a different API URL, use `npx webpack --env API_URL=http://localhost:9000`.
+To log successful HTTP responses in the browser console, build with
+`npm run build -- --env LOG_SERVER_RESPONSES=true`.
 
-    npm run build
+## Checks and browser tests
 
-Build for the dev API deployment:
+| Command | What it runs |
+| --- | --- |
+| `npm run lint` | ESLint on `src/`. |
+| `npm test` | Jest tests in [`tests/`](tests/). |
+| `npm run test-and-build` | Lint, unit tests, and the standard Webpack build. No running backend needed. |
+| `npm run test:e2e` | Playwright smoke test for creating a mock game from the title screen and opening the battle view. |
 
-    npm run build:dev
+For Playwright, install Chromium once, then run the suite:
 
-### Serving the Built App
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
 
-    npm run serve
-
-Starts an HTTP server on port 4173 serving the `dist/` directory.
-
-Access the game via http://localhost:4173.
-
-### Service Modes (HTTP vs Mock)
-
-The frontend supports two backend service modes:
-
-- `http` (default): uses `HttpBattleHexesService` and calls the backend API.
-- `mock`: uses `MockBattleHexesService` and returns local placeholder payloads
-  so you can run the UI without a backend.
-
-`API_URL` is used by `http` mode. It can still be set in `mock` mode for
-convenience, but mock mode does not call the backend.
-
-Run with the real backend (http://localhost:8000):
-
-    npm run build
-
-Run offline with the mock service:
-
-    npm run build:mock
-
-Or:
-
-    npm run build -- --env BATTLE_HEXES_SERVICE_MODE=mock
-
-### Optional HTTP Response Logging Mode
-
-When using `HttpBattleHexesService`, you can enable console logging for server
-responses at build time:
-
-    npm run build -- --env LOG_SERVER_RESPONSES=true
-
-When enabled, the service logs each successful JSON response in this format:
-
-    server response for [methodName]: [json as text]
-
-### Lint, Test, and Build
-
-    npm run test-and-build
+[`playwright.config.js`](playwright.config.js) builds in mock mode and starts
+a static server at `http://127.0.0.1:4173`. Stop any manual preview on that port
+first: Playwright can reuse a running server locally instead of rebuilding.
+The test server needs Python 3 available as `python`. If Chromium reports
+missing system libraries on Linux, run `npx playwright install-deps chromium`.
+These tests do not verify the real API or game rules.
 
 ## Deployment
 
-The `cloudformation-template.yml` provisions an S3 bucket, CloudFront
-distribution, and Route 53 record for a custom domain. You will need:
-
-- `BucketName` – S3 bucket for static assets
-- `AcmCertificateArn` – ACM certificate ARN in `us-east-1`
-- `HostedZoneId` – Route 53 hosted zone ID for `battlehexes.com`
-- `WebDomainName` – (optional) fully qualified domain name, defaults to
-  `dev.battlehexes.com`
-
-Deploy using AWS CLI:
-
-```
-aws cloudformation deploy \
-  --template-file cloudformation-template.yml \
-  --stack-name battle-hexes-web \
-  --parameter-overrides BucketName=YOUR_BUCKET \
-    AcmCertificateArn=YOUR_CERT_ARN HostedZoneId=YOUR_ZONE_ID \
-    WebDomainName=dev.battlehexes.com
-```
-
-After the stack completes, the site will be served from your specified
-domain using HTTPS.
+The manually triggered [Deploy Web Project workflow](../.github/workflows/web-deploy.yml)
+builds against the hosted dev API, provisions the static site with
+[`cloudformation-template.yml`](cloudformation-template.yml), uploads `dist/`
+to S3, and invalidates the two HTML entry points in CloudFront. The template
+also configures the `dev.battlehexes.com` DNS alias in Route 53. The web
+deployment does not deploy the API.
