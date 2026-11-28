@@ -27,7 +27,7 @@ This sequence is a proposal, not a record of agreement or completion:
 | Chunk | Deliverable | Observable acceptance gate |
 | --- | --- | --- |
 | **09a — Live benchmark controllers** | Integrate random, hold and a live-order form of `ScriptedPlayer` with 08's environment. | Seeded openings and live action/event traces repeat. Controlled cases show the phase-start hook before selection, a second order using the board after fire/retreat, explicit legal holds and a scripted seat receiving an arriving group only on successful deployment. Existing batch and 08 regressions pass. |
-| **09b — Reusable campaign workflow** | Add post-update snapshots, validation selection, freezing and paired reporting around the existing trainer and loader. | The same command trains, selects, reloads and reports on an unregistered JSON variant (§6). Tests catch split overlap, incomplete pair matrices, corrupt or incompatible artifacts and held-out use before freezing. A capped fixture reports cutoffs separately; known inputs verify selection ties and interval arithmetic. |
+| **09b — Reusable campaign workflow** | Add post-update snapshots, validation selection, freezing and paired reporting around the existing trainer and loader. | The same command trains, selects, reloads and reports on an unregistered JSON variant (§6). Tests catch split overlap, incomplete pair matrices, corrupt or incompatible artifacts held-out use before freezing and reselection after held-out starts. A capped fixture reports cutoffs separately; known inputs verify selection ties and interval arithmetic. |
 | **09c — Run and publish the Crossroads benchmark** | Run the fixed campaign below and retain the evaluated artifact and evidence. | Record legal live multi-unit rollouts and real optimizer updates; validate all four candidates and freeze one before held-out play. Fresh-process reload reproduces fixed audit traces without changing weights. Publish all held-out matchups, objective scores, endings, paired estimates and uncertainty, regardless of result. |
 
 No changes to core rules, observation/action contract, reward, or existing
@@ -166,8 +166,13 @@ selection; do not drop a game or candidate to complete it.
 Before any held-out reset, copy the chosen artifact pair byte-for-byte into
 `selected/` in the run and write a freeze record with the resolved plan digest,
 candidate path, selected path, accepted step count, manifest digest, checkpoint
-SHA-256 and validation ranking. Check these bindings on every held-out
-invocation; reload from `selected/` through
+SHA-256 and validation ranking. Once written, the freeze record and selected
+artifact pair are immutable for that run. A repeated `validate` must either
+reject reselection or return the existing freeze unchanged. Test this after
+held-out evaluation has started: a reselection attempt must leave the freeze
+record and both selected files byte-for-byte unchanged.
+
+Check these bindings on every held-out invocation; reload from `selected/` through
 `playable_artifact.load_model(..., digest, task=task)` and predict via
 `ScenarioPolicy` with live masks. Held-out replay must not need unselected ZIPs.
 No training or parameter/optimizer changes in validation or held-out play.
