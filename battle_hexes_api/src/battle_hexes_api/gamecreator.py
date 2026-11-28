@@ -9,7 +9,7 @@ from battle_agent_rl.scripted import (
 )
 from battle_agent_rl.scripted.opening import OpeningSampler
 from battle_hexes_api.scripted_assignment_logging import (
-    attach_reinforcement_logging,
+    attach_scripted_assignment_logging,
     log_scripted_openings,
 )
 from battle_hexes_core.game.board import Board
@@ -97,7 +97,7 @@ class GameCreator:
         game.scenario_id = scenario_id
         game.player_type_ids = list(player_type_ids)
         log_scripted_openings(game, openings)
-        attach_reinforcement_logging(game)
+        attach_scripted_assignment_logging(game)
         integration.initial_state(game)
         return game
 

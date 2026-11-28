@@ -27,6 +27,7 @@ class GamePlayer:
 
             current_player = self.game.get_current_player()
 
+            self.game.prepare_movement_phase()
             plans = current_player.movement()
             self.game.apply_movement_plans(plans)
 

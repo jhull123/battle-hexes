@@ -1,5 +1,6 @@
 """Scripted CPU policy for ordinary core turns."""
 
+import logging
 from collections import Counter
 from collections.abc import Callable
 
@@ -15,11 +16,14 @@ from battle_hexes_core.unit.unit import Unit
 from .balanced_assignment import balanced_target_indices, exact_target_indices
 from .movement_projection import MovementProjection
 from .opening import OpeningSampler
+from .overflow_assignment import overflow_redirects
 
 Coords = tuple[int, int]
 ReinforcementAssignmentObserver = Callable[
     [Coords, dict[str, Coords]], None
 ]
+OverflowAssignmentObserver = Callable[[str, Coords, Coords], None]
+logger = logging.getLogger(__name__)
 
 
 class ScriptedPlayer(Player):
@@ -40,6 +44,9 @@ class ScriptedPlayer(Player):
         self.on_reinforcement_assignments: (
             ReinforcementAssignmentObserver | None
         ) = None
+        self.on_overflow_assignment: OverflowAssignmentObserver = (
+            self._log_overflow_assignment
+        )
 
     def game_started_cb(self, board: Board) -> None:
         self._board = board
@@ -116,6 +123,24 @@ class ScriptedPlayer(Player):
 
         if assigned and self.on_reinforcement_assignments is not None:
             self.on_reinforcement_assignments(coords, assigned)
+
+    def prepare_movement_cb(self) -> None:
+        if self._board is None:
+            return
+        for unit_id, old, new in overflow_redirects(
+            self._board, self, self._objective_hexes(),
+            self._deployed_units(), self._assignments,
+        ):
+            self._assignments[unit_id] = new
+            self.on_overflow_assignment(unit_id, old, new)
+
+    def _log_overflow_assignment(
+        self, unit_id: str, old: Coords, new: Coords,
+    ) -> None:
+        logger.info(
+            "Scripted overflow reassignment: player=%s unit=%s from=%s to=%s",
+            self.name, unit_id, old, new,
+        )
 
     def movement(self) -> list[UnitMovementPlan]:
         board = self._board

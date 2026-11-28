@@ -51,6 +51,9 @@ class Player:
     ) -> None:
         """Notify the owner of a later group that successfully deployed."""
 
+    def prepare_movement_cb(self) -> None:
+        """Prepare policy state before the first movement action this phase."""
+
     def movement_cb(self) -> None:
         """
         Called after the player's unit plan has been applied to the board.

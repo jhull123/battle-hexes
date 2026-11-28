@@ -14,6 +14,7 @@ opening_logger = logging.getLogger("uvicorn.error.scripted_opening")
 reinforcement_logger = logging.getLogger(
     "uvicorn.error.scripted_reinforcements"
 )
+overflow_logger = logging.getLogger("uvicorn.error.scripted_overflow")
 
 
 def log_scripted_openings(
@@ -32,12 +33,15 @@ def log_scripted_openings(
             )
 
 
-def attach_reinforcement_logging(game: Game) -> None:
+def attach_scripted_assignment_logging(game: Game) -> None:
     """Observe new assignments on fresh games and on hydrated commands."""
     for player in game.players:
         if isinstance(player, ScriptedPlayer):
             player.on_reinforcement_assignments = partial(
                 _log_reinforcement_assignments, game.id, player.name,
+            )
+            player.on_overflow_assignment = partial(
+                _log_overflow_assignment, game.id, player.name,
             )
 
 
@@ -49,4 +53,15 @@ def _log_reinforcement_assignments(
         "Scripted reinforcement assignments: game=%s player=%s entry=%s "
         "assignments=%s",
         game_id, player_name, entry, assignments,
+    )
+
+
+def _log_overflow_assignment(
+    game_id: UUID, player_name: str, unit_id: str,
+    old: tuple[int, int], new: tuple[int, int],
+) -> None:
+    overflow_logger.info(
+        "Scripted overflow reassignment: game=%s player=%s unit=%s "
+        "from=%s to=%s",
+        game_id, player_name, unit_id, old, new,
     )

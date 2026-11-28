@@ -39,7 +39,7 @@ def _force_crossroads_split(monkeypatch, quotas):
 @pytest.mark.parametrize(("quotas", "target"), list(zip(
     [(6, 0, 0), (0, 6, 0), (0, 0, 6)], OBJECTIVES,
 )))
-def test_crossroads_all_in_splits_keep_movement_legal(
+def test_crossroads_all_in_preview_keeps_targets_and_movement_legal(
     monkeypatch, quotas, target,
 ):
     _force_crossroads_split(monkeypatch, quotas)
@@ -71,9 +71,56 @@ def test_crossroads_all_in_splits_keep_movement_legal(
         < Board.hex_distance(plan.path[0], target_hex)
         for plan in plans
     )
-    game.apply_movement_plans(plans)
-    assert len(game.board.get_units_at(*target)) <= 2
     assert player.objective_assignments() == expected
+
+
+def test_crossroads_redirects_all_four_overflow_units_next_phase(monkeypatch):
+    _force_crossroads_split(monkeypatch, (6, 0, 0))
+    game = GameCreator.create_sample_game(
+        CROSSROADS, ["scripted", "human"],
+        scripted_openings={0: ScriptedOpening(mode="randomized")}, seed=0,
+    )
+    player = game.current_player
+    board = game.board
+    units = sorted(board.get_units_for_player(player), key=lambda u: u.id)
+    target, *alternatives = OBJECTIVES
+    units[0].set_coords(*target)
+    units[1].set_coords(2, 2)
+    opening = dict.fromkeys((unit.id for unit in units), target)
+
+    game.prepare_movement_phase()
+    game.apply_movement_plans(player.movement())
+    assert {unit.id for unit in board.get_units_at(*target)} == {
+        unit.id for unit in units[:2]
+    }
+    assert player.objective_assignments() == opening
+
+    game.next_player()
+    game.next_player()
+    assert player.objective_assignments() == opening
+    target_hex = board.get_hex(*target)
+    assert any(
+        Board.hex_distance(target_hex, board.get_hex(*unit.get_coords())) > 1
+        for unit in units[2:]
+    )
+    game.prepare_movement_phase()
+    assignments = player.objective_assignments()
+    assert [assignments[unit.id] for unit in units[:2]] == [target, target]
+    assert all(assignments[unit.id] in alternatives for unit in units[2:])
+    assert tuple(player.objective_assignment_counts().values()) == (2, 2, 2)
+
+    plans = player.movement()
+    assert plans
+    for plan in plans:
+        assert plan.unit not in units[:2]
+        destination = board.get_hex(*assignments[plan.unit.id])
+        assert Board.hex_distance(plan.path[-1], destination) < (
+            Board.hex_distance(plan.path[0], destination)
+        )
+        assert all(
+            player.owns(occupant) for hex_ in plan.path
+            for occupant in board.get_units_at(hex_.row, hex_.column)
+        )
 
 
 def test_seeded_factory_reproduces_both_sides_without_using_game_rng(

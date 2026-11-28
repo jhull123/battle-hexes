@@ -81,3 +81,6 @@ class Document(Model):
     scripted_objective_assignments: list[
         ScriptedObjectiveAssignment
     ] | None = Field(default=None, exclude_if=lambda value: value is None)
+    scripted_overflow_evaluated: StrictBool | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
