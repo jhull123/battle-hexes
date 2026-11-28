@@ -63,16 +63,18 @@ class ScriptedPlayer(Player):
             return
 
         targets = list(objectives)
-        units = self._deployed_units()
+        units = self._mobile_units()
+        fixed = Counter(self._fixed_assignments(objectives).values())
+        fixed_counts = tuple(fixed[target] for target in targets)
         distances = [
             [Board.hex_distance(start, hex_) for hex_ in objectives.values()]
             for _, start in units
         ]
         if sample is None:
-            indices = balanced_target_indices(distances)
+            indices = balanced_target_indices(distances, fixed_counts)
         else:
             indices = exact_target_indices(
-                distances, sample(len(units), len(objectives)),
+                distances, sample(len(units), len(targets), fixed_counts),
             )
         self._assignments = {
             _unit_id(unit): targets[index]
@@ -81,11 +83,12 @@ class ScriptedPlayer(Player):
 
     def objective_assignments(self) -> dict[str, Coords]:
         """Return the targets of living, deployed units for persistence."""
-        return {
+        mobile = {
             unit_id: self._assignments[unit_id]
-            for unit, _ in self._deployed_units()
+            for unit, _ in self._mobile_units()
             if (unit_id := _unit_id(unit)) in self._assignments
         }
+        return {**mobile, **self._fixed_assignments(self._objective_hexes())}
 
     def objective_assignment_counts(self) -> dict[Coords, int]:
         """Count living assignments in objective order, including zeros."""
@@ -95,7 +98,13 @@ class ScriptedPlayer(Player):
     def restore_objective_assignments(
         self, assignments: dict[str, Coords],
     ) -> None:
-        self._assignments = assignments.copy()
+        # Old saves may contain unreachable fixed-unit targets. Their valid
+        # hold assignments are derived from the board, not restored targets.
+        self._assignments = {
+            unit_id: assignments[unit_id]
+            for unit, _ in self._mobile_units()
+            if (unit_id := _unit_id(unit)) in assignments
+        }
 
     def reinforcements_arrived_cb(
         self, units: tuple[Unit, ...], coords: Coords,
@@ -113,13 +122,18 @@ class ScriptedPlayer(Player):
         assigned = {}
         for unit in sorted(units, key=_unit_id):
             unit_id = _unit_id(unit)
-            if unit_id not in self._assignments:
-                target = min(
-                    objectives, key=lambda c: (counts[c], distances[c], c),
-                )
-                self._assignments[unit_id] = target
-                assigned[unit_id] = target
-                counts[target] += 1
+            if unit.move == 0:
+                if coords in objectives:
+                    assigned[unit_id] = coords
+                continue
+            if unit_id in self._assignments:
+                continue
+            target = min(
+                objectives, key=lambda c: (counts[c], distances[c], c),
+            )
+            self._assignments[unit_id] = target
+            assigned[unit_id] = target
+            counts[target] += 1
 
         if assigned and self.on_reinforcement_assignments is not None:
             self.on_reinforcement_assignments(coords, assigned)
@@ -129,7 +143,7 @@ class ScriptedPlayer(Player):
             return
         for unit_id, old, new in overflow_redirects(
             self._board, self, self._objective_hexes(),
-            self._deployed_units(), self._assignments,
+            self._deployed_units(), self.objective_assignments(),
         ):
             self._assignments[unit_id] = new
             self.on_overflow_assignment(unit_id, old, new)
@@ -149,7 +163,7 @@ class ScriptedPlayer(Player):
 
         projection = MovementProjection(board)
         plans = []
-        for unit, start in self._deployed_units():
+        for unit, start in self._mobile_units():
             target_coords = self._assignments.get(_unit_id(unit))
             target = objectives.get(target_coords)
             if target is None:
@@ -162,6 +176,20 @@ class ScriptedPlayer(Player):
                 projection.accept(plan)
                 plans.append(plan)
         return plans
+
+    def _mobile_units(self) -> list[tuple[Unit, Hex]]:
+        return [(unit, start) for unit, start in self._deployed_units()
+                if unit.move > 0]
+
+    def _fixed_assignments(
+        self, objectives: dict[Coords, Hex],
+    ) -> dict[str, Coords]:
+        return {
+            _unit_id(unit): coords
+            for unit, start in self._deployed_units()
+            if unit.move == 0
+            and (coords := (start.row, start.column)) in objectives
+        }
 
     def _deployed_units(self) -> list[tuple[Unit, Hex]]:
         board = self._board

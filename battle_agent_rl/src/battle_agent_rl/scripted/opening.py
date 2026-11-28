@@ -10,7 +10,7 @@ from typing import Literal
 
 from .objective_splits import QuotaVector, sample_objective_quotas
 
-OpeningSampler = Callable[[int, int], QuotaVector]
+OpeningSampler = Callable[[int, int, tuple[int, ...]], QuotaVector]
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class ScriptedGameOpening:
 
     def _sample(
         self, seat: int, probability: int | float, unit_count: int,
-        objective_count: int,
+        objective_count: int, fixed_counts: tuple[int, ...] = (),
     ) -> QuotaVector:
         rng = None
 
@@ -62,6 +62,7 @@ class ScriptedGameOpening:
 
         return sample_objective_quotas(
             unit_count, objective_count, probability, draw,
+            fixed_counts=fixed_counts,
         )
 
     def _seat_rng(self, seat: int) -> Random:

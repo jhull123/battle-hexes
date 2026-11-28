@@ -27,8 +27,9 @@ of scope.
   ascending numeric column.
 - **Living, deployed unit:** A unit currently on the board and owned by the
   scripted player, as returned by `Board.get_units_for_player`. This includes
-  units with zero movement. Eliminated units and off-board reinforcements do
-  not count. Unit order is ascending lexicographic `str(unit.get_id())`.
+  fixed units (zero base movement). Eliminated units and off-board
+  reinforcements do not count. Unit order is ascending lexicographic
+  `str(unit.get_id())`.
 - **Hex distance:** The unweighted grid distance from `Board.hex_distance`,
   not the cost or length of a legal route.
 - **Full objective:** Its finite friendly stacking capacity is exhausted in
@@ -42,20 +43,23 @@ of scope.
 
 1. **REQ-001 — Initialize each scripted side independently.** After core has
    placed the scenario's initial units and objectives and processed its
-   turn-one reinforcement deployment, assign every living, deployed unit on
-   each scripted side. Complete initialization before the new game is returned
+   turn-one reinforcement deployment, assign each living, deployed mobile
+   unit and count fixed units as defenders only at objectives they occupy. Complete initialization before the new game is returned
    or first saved. Reinforcements already on the board at creation are part of
    this initial batch; blocked or future groups are not. A side with no units
    or a board with no objectives receives an empty assignment.
 2. **REQ-002 — Balance by count before minimizing distance.** For `N` eligible
    units and `M > 0` objective hexes, assign each unit to exactly one hex.
    If `N = q × M + r` with `0 ≤ r < M`, exactly `r` objectives get `q + 1`
-   units and the rest get `q`. The optimization chooses which objectives get
-   the extra units. Among all balanced assignments, minimize the sum of the
+   units and the rest get `q` when there are no fixed defenders. Otherwise,
+   count fixed defenders first and use mobile units to raise the least
+   defended objectives as evenly as possible. The optimization chooses which
+   objectives get the extra units. Among all balanced assignments, minimize
+   the sum of the
    distances from each unit's starting hex to its target. Use a global optimum,
    not greedy nearest-available selection. Do not weight unit strength,
    objective points or type, terrain, roads, current occupancy, stacking
-   capacity, or route feasibility. Even a unit starting on an objective can
+   capacity, or route feasibility. Even a mobile unit starting on an objective can
    be assigned elsewhere.
 3. **REQ-003 — Break global ties deterministically.** In unit order, form the
    sequence of assigned objective coordinates. Of the balanced assignments
@@ -68,7 +72,8 @@ of scope.
 
 4. **REQ-004 — Keep surviving assignments fixed.** Movement, displacement,
    objective control changes, congestion, and losses must not change any
-   surviving unit's target. Eliminated units stop counting immediately.
+   surviving mobile unit's target. Eliminated units stop counting immediately.
+   Fixed holds reflect the current board, including after a forced retreat.
    Compute reinforcement counts from living assigned units on the arriving
    unit's side, including units that are not at their target. Count every
    objective, including any with zero assigned units. Ignore the other side's
@@ -76,8 +81,9 @@ of scope.
 5. **REQ-005 — Assign only successful arrivals, one unit at a time.** After
    creation, process successful groups in the core deployment order (scenario
    declaration order within a deployment pass), and process their units in
-   unit order after the whole group has legally deployed. For each arriving
-   scripted unit, choose the objective with the smallest ascending tuple
+   unit order after the whole group has legally deployed. Include any
+   arriving fixed defenders in the count before assigning mobile arrivals.
+   For each arriving mobile scripted unit, choose the objective with the smallest ascending tuple
    `(living assigned count, hex distance from arrival hex, row, column)`. Add
    the assignment to the count before processing the next arrival. If there
    are no objectives, leave arrivals unassigned. Blocked attempts do not add
@@ -139,19 +145,21 @@ of scope.
   one scripted seat. Encode a list of records in unit order, each containing
   string `unit_id` and integer `row` and `column` of the target. Unit IDs are
   unique across the scenario, so derive ownership from existing unit/player
-  data. Save one record per active scripted unit if there are objectives, or
-  `[]` if there are no objectives or no active scripted units. Do not write
+  data. Save active mobile targets and fixed holds, or `[]` if there are
+  no assignments. Do not write
   eliminated units, pending reinforcements, or records for other player types.
   Omit this field entirely for games without scripted seats.
 - **REQ-008 — Restore rather than recalculate.** When the field is present,
-  validate that it is a list with exactly the required active unit IDs, no
-  duplicates, and only valid objective coordinates. Reject invalid or
+  validate that it contains every required active mobile ID, no IDs for units
+  other than active scripted units, no duplicates, and only valid objective
+  coordinates. Fixed IDs are optional for backward compatibility. Reject invalid or
   incomplete data, including this field on a game without a scripted seat,
   via `SavedGameIncompatibleError`, not by reseeding. Do not validate current
   balance, distance optimality, or target occupancy; these may legitimately
-  have changed since assignment. Restore the targets verbatim after
+  have changed since assignment. Restore mobile targets verbatim after
   `GameStateHydrator` has restored the saved board, units, and reinforcement
-  state. Baseline construction must not supply or overwrite those targets.
+  state. Derive fixed holds from the restored board instead of old targets.
+  Baseline construction must not supply or overwrite mobile targets.
 - **REQ-009 — Load legacy documents deterministically.** If a version-1
   document has a scripted seat and the field is absent, initialize that seat
   once on the detached, fully restored board with REQ-002 and REQ-003. Use
@@ -225,8 +233,9 @@ machine-learning dependency is required.
 
 ## 9. Additional edge cases
 
-- A unit with zero movement still counts toward balance and reinforcement
-  selection. It holds when it has no legal progress.
+- A unit with zero base movement never receives a movement target. It counts
+  only at an objective it already occupies. A mobile unit temporarily out of
+  movement remains eligible for assignments.
 - A scripted side can start with no deployed units. Its first successful later
   arrival sees zero counts at all objectives and chooses by arrival distance,
   then objective order.

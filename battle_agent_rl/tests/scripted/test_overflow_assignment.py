@@ -95,12 +95,13 @@ def test_runner_redirects_before_planning_and_keeps_targets_when_slot_opens():
     player.restore_objective_assignments(opening)
 
     assert player.movement() == []  # Preview does not consume the pass.
-    assert player.objective_assignments() == opening
+    holds = {"holder": (0, 0), "visitor": (0, 0)}
+    assert player.objective_assignments() == {**holds, "mobile": (0, 0)}
     GamePlayer(game).play(max_turns=1)
 
     assert mobile.get_coords() == (2, 0)
     assert board.get_unit_by_id("immobile").get_coords() == (3, 0)
-    expected = {**opening, "mobile": (4, 0), "immobile": (4, 0)}
+    expected = {**holds, "mobile": (4, 0)}
     assert player.objective_assignments() == expected
     board.remove_units([visitor])
     game.next_player()
