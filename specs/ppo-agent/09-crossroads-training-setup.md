@@ -37,10 +37,9 @@ API/UI work are **12**. The 09 artifact is not a serving checkpoint.
 
 ## 2. Current main: reuse and concrete gaps
 
-Baseline source is `main` at `ff04321c81956ad420ca158f17748fbe400ab399`,
-including scripted-player [#418](https://github.com/jhull123/battle-hexes/pull/418)
-and its fixed-defender follow-up [#420](https://github.com/jhull123/battle-hexes/pull/420).
-Record the later implementation commit separately in the run.
+This spec assumes `ScriptedPlayer` from
+[#418](https://github.com/jhull123/battle-hexes/pull/418), including the
+fixed-defender follow-up [#420](https://github.com/jhull123/battle-hexes/pull/420).
 
 | Path (under `battle_agent_rl/src/battle_agent_rl/` unless noted) | Current behavior and 09 change |
 | --- | --- |
@@ -114,7 +113,8 @@ Keep these streams separate from fire/combat and from random move sampling.
 ## 4. Crossroads campaign protocol
 
 Pin the checked-in `battle_hexes_core/src/battle_hexes_core/scenarios/d_day_crossroads.json`
-from the main revision in §2: ID `d_day_crossroads`, version `"1"`, raw file
+at commit `ff04321c81956ad420ca158f17748fbe400ab399`: ID `d_day_crossroads`,
+version `"1"`, raw file
 SHA-256 `325d4c799884b1b15251b2ea167a32868e82d5d2627dd7d08fb5793b0b5bfe68`.
 Persist the original JSON and normalized task snapshot/digest. Use learner
 seat `1` (Wehrmacht); core seat `0` (Airborne) still opens. Load the full
@@ -239,8 +239,10 @@ humans or on other scenarios.
   data. `held-out` requires and consumes that freeze, with exact replay
   available without changing any selection inputs. Use JSON policy IDs/settings
   and seed ranges/lists, never scenario-name checks or serialized callbacks.
-- **Rerun record:** Preserve the commands, code revision, original and normalized
-  scenario with their digests, seats/core order, contract, slots, exact spaces,
+- **Rerun record:** Record the Git commit of the code actually used to train
+  and evaluate, separately from the scenario revision pinned in §4. Preserve
+  the commands, original and normalized scenario with their digests,
+  seats/core order, contract, slots, exact spaces,
   reward/horizon, requested and actual training configuration/cadence, separated
   declared seeds and actual reset log, policy and RNG settings, stage timings,
   platform/CPU, exact Python and dependency versions/builds, and thread/
