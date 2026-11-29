@@ -98,6 +98,18 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def policy_digest(model):
+    """Hash policy tensors independently of checkpoint serialization."""
+    result = hashlib.sha256()
+    for name, tensor in sorted(model.policy.named_parameters()):
+        values = tensor.detach().cpu().contiguous().numpy()
+        header = json.dumps([name, values.dtype.str, values.shape],
+                            separators=(",", ":"))
+        result.update(header.encode() + b"\n")
+        result.update(values.tobytes())
+    return result.hexdigest()
+
+
 def load_checkpoint(run_dir, entry, manifest, step_limit=None):
     if step_limit is not None and step_limit != manifest["step_limit"]:
         raise ValueError("Checkpoint step limit mismatch")

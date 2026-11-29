@@ -198,8 +198,38 @@ An explicit integer game seed is required for scripted play. The opening
 settings and realized assignments appear in the reset trace, and orders are
 recorded as they execute. Seat-local opening streams do not consume game RNG.
 See [09a evidence](../specs/ppo-agent/evidence/09a-live-benchmark-controllers.md).
-Checkpoint selection, campaign training and held-out evaluation are not
-delivered yet.
+
+## Reusable scenario campaign (09b complete)
+
+The [09 campaign workflow](../specs/ppo-agent/09-crossroads-training-setup.md)
+trains one CPU model, saves checkpoints after completed updates, and selects
+using only validation games. `validate` copies the chosen artifact into
+`selected/` and writes `freeze.json`; it refuses to run again in that directory.
+`held-out` requires this freeze and can replay the audit without any unselected
+ZIPs. The original scenario JSON and resolved plan are saved with the run.
+
+From the repository root, use the Python/PPO environment above and set
+`PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1` before starting the CLI.
+Commands share the same config and a fresh, non-serving run directory:
+
+```sh
+python -m battle_agent_rl.ppo.scenario_campaign train --config "$config" --run-dir "$run"
+python -m battle_agent_rl.ppo.scenario_campaign validate --config "$config" --run-dir "$run"
+python -m battle_agent_rl.ppo.scenario_campaign held-out --config "$config" --run-dir "$run"
+python -m battle_agent_rl.ppo.scenario_campaign held-out --config "$config" --run-dir "$run" --replay-audit
+```
+
+`plan.json` records the resolved settings and runtime, `training.json` records
+the legal orders and reset log, and `validation/` records the candidate games
+and ranking. Under `held-out/`, `games.json` and `report.json` contain score,
+ending and paired uncertainty data; `report.txt` is the readable summary.
+`audit.json` holds the first three held-out seed blocks for replay. The
+`scenario_dir` in a config, if supplied, is relative to the config file.
+
+The [unregistered river-map smoke](../specs/ppo-agent/evidence/09b-scenario-campaign.md)
+exercises these exact commands. The [pinned Crossroads configuration](campaigns/ppo/09-crossroads/campaign.json)
+is available, but the Crossroads training run, selected checkpoint and report
+remain **09c**. No serving artifacts changed.
 
 ## Experimental trained 9×9 game (increment 07 complete)
 

@@ -3,7 +3,7 @@
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
 [foundation schedule](implementation-schedule.md). Increments 07 and 08 are
-complete. Chunk 09a is complete; the rest of 09 and increments 10–12 are
+complete. Chunks 09a–09b are complete; 09c and increments 10–12 are
 planned. Mark completion only after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
@@ -143,12 +143,15 @@ PPO side and human opponent can use the same game semantics.
 
 **Specification:** [09-crossroads-training-setup.md](09-crossroads-training-setup.md).
 
-**Status:** 09a (live benchmark controllers) is complete. `scripted-live`
+**Status:** 09a (live benchmark controllers) and 09b (campaign workflow) are
+complete. `scripted-live`
 works on either seat with seeded openings and normal core callbacks, alongside
 unchanged random and hold controllers. [09a evidence](evidence/09a-live-benchmark-controllers.md)
 covers repeated Crossroads traces, selection after fire/retreat, explicit holds,
-and blocked/placed reinforcements. 09b (campaign workflow) and 09c (Crossroads
-campaign and report) remain planned.
+and blocked/placed reinforcements. [09b evidence](evidence/09b-scenario-campaign.md)
+covers 32 legal training orders on an unregistered map, post-update snapshots,
+an immutable selection and a complete held-out report with exact replay.
+09c (Crossroads training run, frozen artifact and report) remains planned.
 
 **Objective:** Produce a trained Crossroads checkpoint with an honest,
 reproducible baseline comparison for the supported side.
