@@ -18,15 +18,19 @@ from .decision_contract import DecisionSpec
 from .playable_scenario import LocalPlayer
 
 
-def build_scenario_game(scenario):
+def build_scenario_game(scenario, *, player_factory=None):
     """Core creates configuration and identities; never advance or score it."""
     validate_dimensions(scenario.board_size, scenario.turn_limit)
     ScenarioValidator().validate(scenario.to_core())
     ids = tuple(u.id for u in scenario.units)
     if len(set(ids)) != len(ids):
         raise ValueError("Decision roster requires unique unit identities")
-    players = [LocalPlayer(name, PlayerType.HUMAN, [])
-               for name in ("Player 1", "Player 2")]
+    players = []
+    for seat, name in enumerate(("Player 1", "Player 2")):
+        player = (player_factory(seat, name)
+                  if player_factory is not None else None)
+        players.append(player if player is not None else
+                       LocalPlayer(name, PlayerType.HUMAN, []))
     try:
         game = GameCreator().build_game_components(
             scenario.to_core(), players)[-1]
@@ -94,9 +98,11 @@ class ScenarioTask:
     def scenario_version(self):
         return self.scenario.version
 
-    def create_game(self, rng):
-        """Return a binding over raw core state, not an environment reset."""
-        game = build_scenario_game(self.scenario)
+    def create_game(self, rng, *, player_factory=None):
+        """Bind raw core state with optional players by seat and name."""
+        game = build_scenario_game(
+            self.scenario, player_factory=player_factory,
+        )
         game.scenario_version = self.scenario_version
         game.defensive_fire_resolver.rng = rng
         return self.bind_game(game)
