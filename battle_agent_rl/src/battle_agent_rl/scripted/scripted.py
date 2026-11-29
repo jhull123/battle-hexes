@@ -15,6 +15,7 @@ from battle_hexes_core.unit.unit import Unit
 
 from .balanced_assignment import balanced_target_indices, exact_target_indices
 from .movement_projection import MovementProjection
+from .objective_movement import objective_destination, objective_path
 from .opening import OpeningSampler
 from .overflow_assignment import overflow_redirects
 
@@ -168,14 +169,31 @@ class ScriptedPlayer(Player):
             target = objectives.get(target_coords)
             if target is None:
                 continue
-            path = _path_toward_objective(
-                projection.board, unit, start, target,
-            )
+            path = objective_path(projection.board, unit, start, target)
             if path:
                 plan = UnitMovementPlan(unit, path)
                 projection.accept(plan)
                 plans.append(plan)
         return plans
+
+    def live_destination(self, unit: Unit) -> Coords:
+        """Choose on the actual board after core has prepared this phase."""
+        board = self._board
+        coords = unit.get_coords()
+        if (board is None or coords is None or not self.owns(unit)
+                or unit not in board.get_units()):
+            raise ValueError("Expected a deployed friendly unit")
+        if unit.move == 0:
+            return coords
+        target_coords = self._assignments.get(_unit_id(unit))
+        target = self._objective_hexes().get(target_coords)
+        if target is None:
+            return coords
+        start = board.get_hex(*coords)
+        destination = objective_destination(
+            MovementCalculator(board), unit, start, target,
+        )
+        return destination.row, destination.column
 
     def _mobile_units(self) -> list[tuple[Unit, Hex]]:
         return [(unit, start) for unit, start in self._deployed_units()
@@ -219,29 +237,3 @@ class ScriptedPlayer(Player):
 
 def _unit_id(unit: Unit) -> str:
     return str(unit.get_id())
-
-
-def _path_toward_objective(
-    board: Board, unit: Unit, start: Hex, target: Hex,
-) -> list[Hex]:
-    if start == target:
-        return []
-
-    movement = MovementCalculator(board)
-    costs = movement.get_reachable_hex_costs(
-        unit, start, unit.current_turn_movement_points_remaining,
-    )
-    destination = min(costs, key=lambda hex_: (
-        Board.hex_distance(target, hex_), costs[hex_], hex_.row, hex_.column,
-    ))
-    # A reachable target wins at distance zero. When it is blocked, distance
-    # one prefers a neighbor; strict progress prevents shuffling among them.
-    if (
-        Board.hex_distance(target, destination)
-        >= Board.hex_distance(target, start)
-    ):
-        return []
-
-    # This is a least-cost path on the same occupancy. Reachability above
-    # already proves its cost fits the remaining (at most full) allowance.
-    return movement.shortest_path(unit, start, destination)

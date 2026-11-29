@@ -179,6 +179,28 @@ gate coverage: [08c evidence](../specs/ppo-agent/evidence/08-policy-integration.
 There is no campaign-trained Crossroads serving checkpoint or selectable API/UI
 player yet; those remain later increments.
 
+## Live scripted benchmark (09a complete)
+
+The [non-learning inspector](#non-learning-inspection-08b) also accepts
+`scripted-live` on either seat:
+
+```sh
+python -m battle_agent_rl.ppo.scenario_inspection --scenario d_day_crossroads --learner-seat 1 --seed 17 --policy scripted-live --opponent-policy scripted-live --expect-ending completed
+```
+
+`ScenarioEnvironment.reset(seed, learner_policy=..., opponent_policy=...)`
+can choose controllers for one game without changing subsequent defaults.
+Scripted seats are fresh core `ScriptedPlayer`s. Core supplies the starting
+board, phase preparation and arrival callbacks. The controller chooses one
+pending unit's destination from the resolved board; it never replays an
+ordinary batch plan. The same mask and live-order validation apply.
+An explicit integer game seed is required for scripted play. The opening
+settings and realized assignments appear in the reset trace, and orders are
+recorded as they execute. Seat-local opening streams do not consume game RNG.
+See [09a evidence](../specs/ppo-agent/evidence/09a-live-benchmark-controllers.md).
+Checkpoint selection, campaign training and held-out evaluation are not
+delivered yet.
+
 ## Experimental trained 9×9 game (increment 07 complete)
 
 One Git-tracked model per architecture lives in

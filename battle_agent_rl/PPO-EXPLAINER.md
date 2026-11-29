@@ -7,13 +7,14 @@ not a separate set of rules.
 
 **Current status:** Data-driven scenario loading/binding, permanent slots,
 observations, legal-action masks and action-to-core-plan conversion are
-implemented, including Crossroads. The non-learning environment and seeded
-random/hold inspector now run complete games, resolving each order before the
-next choice. Increment 08 is complete: the thin Gym adapter, task-bound policy/
-artifact integration and local explicit-human-order driver are verified. Only
-bounded temporary smoke training has run; there is no campaign-trained or
-serving Crossroads checkpoint. The playable 9×9 demo from 07 is different:
-it uses two PPO units, 162 actions, and PPO in the first seat. Its existing
+implemented, including Crossroads. The non-learning environment and inspector
+run complete games with seeded random, hold or live scripted controllers,
+resolving each order before the next choice. Increment 08's Gym adapter,
+checkpoint loading and local human-order driver are verified. Increment 09a
+adds live ScriptedPlayer support; campaign training and held-out evaluation
+remain planned. Only bounded temporary smoke training has run. There is no
+campaign-trained or serving Crossroads checkpoint. The 9×9 demo from 07 uses
+two PPO units, 162 actions, and PPO in the first seat. Its existing
 trainer uses `[32, 32]` hidden layers. Do not confuse those artifacts with the
 Crossroads baseline.
 
@@ -74,11 +75,18 @@ no older Crossroads weights to migrate.
 ## Who plays whom?
 
 For Crossroads, **PPO plays Player 2 / Wehrmacht**. The human plays
-**Player 1 / Airborne**, and Airborne still moves first. Seeded random or hold
-controllers stand in for the human in environment checks. The local
+**Player 1 / Airborne**, and Airborne still moves first. Random, hold, or
+scripted controllers can stand in for the human in environment checks. The local
 `scenario_human` driver instead waits for each explicit human command, then uses
 the very same conversion and core execution. PPO waits until its movement turn;
 an empty turn advances without a prediction. Browser integration remains later work.
+
+ScriptedPlayer can play either seat in an inspection game. It assigns units to
+objectives at the start and assigns reinforcements when they arrive. The game
+seed makes its opening repeatable without using up any fire or combat rolls.
+Unlike the ordinary batch player, this version chooses one move at a time: if
+defensive fire forces the first unit back, the next unit chooses from the board
+as it really is, not where the first unit expected to end up.
 
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.
@@ -298,8 +306,9 @@ quickly core can run them.
 ## Turns, rewards, and endings (shared environment and local driver)
 
 The following now runs through `ScenarioEnvironment.reset()` and `step()`.
-Random and hold controllers exercise it without a neural network. The thin Gym
-adapter and local human/PPO driver reuse these transitions; they do not copy rules.
+Random, hold and live scripted controllers exercise it without a neural network.
+The thin Gym adapter and local human/PPO driver reuse these transitions; they do
+not copy rules.
 
 The non-learning environment resolves the opening Airborne turn before returning
 its first Wehrmacht decision. Each step applies one German order. After the

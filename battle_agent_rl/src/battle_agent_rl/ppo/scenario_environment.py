@@ -9,10 +9,14 @@ from .decision_actions import (
     action_mask, action_plan, pending_at_movement_start,
 )
 from .decision_binding import bind_decision
-from .decision_controller import choose_action
 from .decision_observation import observation
 from .live_turn import apply_live_plan, finish_side
 from .multi_unit_environment import Transition
+from .scenario_controllers import (
+    DEFAULT_SCRIPTED_OPENING, controller_action, scripted_openings,
+    scripted_player_factory,
+    validate_controller,
+)
 
 
 class ScenarioEnvironment:
@@ -20,7 +24,7 @@ class ScenarioEnvironment:
 
     Every active return is a learner movement decision. Internal empty turns
     use the same phase workflow as ordered turns, without a synthetic action.
-    One seeded RNG is shared by core and opponent, never by the learner.
+    One seeded RNG is shared by core and a random opponent, never the learner.
     An optional opponent controller(binding, pending_ids) supplies one explicit
     order at a time; waiting for human input preserves execution semantics.
     """
@@ -31,21 +35,19 @@ class ScenarioEnvironment:
             cycle_limit = horizon
         if type(cycle_limit) is not int or not 1 <= cycle_limit <= horizon:
             raise ValueError(f"cycle_limit must be between 1 and {horizon}")
-        if not callable(opponent_policy) and opponent_policy not in (
-                "random", "hold"):
-            raise ValueError(
-                "opponent_policy must be random, hold or a controller")
+        validate_controller(opponent_policy)
         self.task = task
         self.cycle_limit = cycle_limit
         self.opponent_policy = opponent_policy
         self.game = None
         self.done = False
 
-    def reset(self, seed=None):
-        self.seed = seed
-        self.rng = random.Random(seed)
-        self.binding = self.task.create_game(self.rng)
-        self.game = self.binding.game
+    def reset(self, seed=None, *, opponent_policy=None, learner_policy=None,
+              scripted_opening=DEFAULT_SCRIPTED_OPENING):
+        """Start an episode, optionally selecting its live controllers."""
+        self._create_episode(seed, learner_policy, opponent_policy,
+                             scripted_opening)
+        opening = scripted_openings(self.game, seed, scripted_opening)
         self.learner = self.binding.learner
         spec = self.task.spec
         self.opponent_binding = bind_decision(self.game, replace(
@@ -59,7 +61,34 @@ class ScenarioEnvironment:
         orders = []
         self._advance(orders)
         # Opening fire/combat and any initial deployment belong to reset.
-        return self._transition((0, 0, 0), orders)
+        transition = self._transition((0, 0, 0), orders)
+        if opening:
+            transition.info["scripted_openings"] = opening
+        return transition
+
+    def _create_episode(self, seed, learner_policy, opponent_policy, opening):
+        opponent = (self.opponent_policy if opponent_policy is None
+                    else opponent_policy)
+        validate_controller(opponent)
+        if learner_policy is not None:
+            validate_controller(learner_policy)
+        factory = scripted_player_factory(
+            self.task.learner_seat, learner_policy, opponent, seed, opening,
+        )
+        self._opponent_override = opponent_policy
+        self.learner_policy = learner_policy
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.binding = self.task.create_game(self.rng, player_factory=factory)
+        self.game = self.binding.game
+
+    def choose_learner_action(self, rng=None):
+        """Ask the episode's learner controller; apply only through step."""
+        if self.game is None or self.done or self.learner_policy is None:
+            raise RuntimeError("No active learner controller")
+        return controller_action(
+            self.binding, self.pending, self.learner_policy, rng,
+        )
 
     def step(self, action):
         if self.game is None or self.done:
@@ -107,10 +136,9 @@ class ScenarioEnvironment:
     def _opponent_order(self, binding, orders):
         # An explicit-order controller may block awaiting human input. It uses
         # exactly the substitute controller's conversion/execution path.
-        action = (self.opponent_policy(binding, frozenset(self.pending))
-                  if callable(self.opponent_policy) else
-                  choose_action(binding, self.pending,
-                                self.opponent_policy, self.rng))
+        policy = (self.opponent_policy if self._opponent_override is None
+                  else self._opponent_override)
+        action = controller_action(binding, self.pending, policy, self.rng)
         _, plan = action_plan(binding, self.pending, action)
         orders.append(self._order_record(binding, action, plan))
         apply_live_plan(self.game, plan, self.pending, self.rng,
