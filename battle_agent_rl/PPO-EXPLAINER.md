@@ -11,8 +11,10 @@ implemented, including Crossroads. The non-learning environment and inspector
 run complete games with seeded random, hold or live scripted controllers,
 resolving each order before the next choice. Increment 08's Gym adapter,
 checkpoint loading and local human-order driver are verified. Increment 09a
-adds live ScriptedPlayer support; campaign training and held-out evaluation
-remain planned. Only bounded temporary smoke training has run. There is no
+adds live ScriptedPlayer support. Increment 09b adds the campaign workflow:
+save several checkpoints, choose one on validation games, then reload the
+frozen choice for a fair comparison on separate seeds. The workflow has run
+on a small test map, not the full Crossroads campaign. There is no
 campaign-trained or serving Crossroads checkpoint. The 9×9 demo from 07 uses
 two PPO units, 162 actions, and PPO in the first seat. Its existing
 trainer uses `[32, 32]` hidden layers. Do not confuse those artifacts with the
@@ -62,8 +64,9 @@ data-driven loading is **not** a generalized trained policy. A differently named
 5×7 JSON file with four units and two reinforcement groups is tested through
 the production loading, binding, observation, mask and order-conversion path for
 either learner seat. It now also runs through the non-learning environment,
-including both groups' arrivals and core completion. That does not prove trained
-policy compatibility. There is no multi-scenario training;
+including both groups' arrivals and core completion. The campaign smoke trains
+fresh weights for this map; it does not reuse Crossroads weights or prove a
+model can play another map. There is no multi-scenario training;
 the fixed 06/07 demo contracts and weights remain unchanged. For today's
 Crossroads file, the inputs and action numbers below remain the same. The
 interface label remains

@@ -232,7 +232,7 @@ humans or on other scenarios.
 ## 6. Interfaces, evidence and verification
 
 - **Entry point:** Provide one task-driven CLI, proposed as
-  `python -m battle_agent_rl.ppo.scenario_campaign {train,validate,held-out}
+  `python -m battle_agent_rl.experiments.ppo.cli {train,validate,held-out}
   --config <campaign.json> --run-dir <directory>`. `train` requires a new
   non-serving run directory and records the resolved plan before play.
   `validate` reloads the recorded candidates and writes ranking and freeze

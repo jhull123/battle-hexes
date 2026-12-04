@@ -1,0 +1,233 @@
+"""Run the campaign CLI on a fresh, unregistered scenario."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import pytest
+
+from battle_agent_rl.ppo.artifacts import policy_digest
+from battle_agent_rl.experiments.ppo.config import (
+    ALGORITHM, PPO, CampaignConfig,
+)
+from battle_agent_rl.experiments.ppo.games import play_game
+from battle_agent_rl.experiments.ppo import store
+from battle_agent_rl.experiments.ppo.store import CampaignRun
+from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
+from battle_agent_rl.ppo.multi_unit_train import fit
+from battle_agent_rl.ppo.playable_artifact import read_manifest
+from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
+from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
+from battle_agent_rl.scripted import ScriptedOpening
+
+
+ROOT = Path(__file__).resolve().parents[4]
+CONFIG = (ROOT / "battle_agent_rl/campaigns/ppo/09-crossroads/campaign.json")
+
+
+@pytest.fixture
+def river_campaign(small_scenario, tmp_path):
+    name = "editor-created-river-map"
+    raw = small_scenario.model_copy(update={"id": name}).model_dump_json()
+    (tmp_path / f"{name}.json").write_text(raw, encoding="utf-8")
+    config = json.loads(CONFIG.read_text())
+    config.update(
+        scenario_id=name, scenario_revision=None, scenario_dir=".",
+        scenario_sha256=sha256(raw.encode()).hexdigest(), learner_seat=0,
+        total_timesteps=32, n_steps=16, batch_size=8, checkpoint_interval=1,
+        training_seeds="50000:50033", validation_seeds="50100:50102",
+        held_out_seeds="50200:50202",
+    )
+    path = tmp_path / "campaign.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    return path, tmp_path / "run", config
+
+
+def _cli(path, directory, stage, *flags, error=None):
+    pythonpath = os.pathsep.join(str(ROOT / p) for p in (
+        "battle_agent_rl/src", "battle_hexes_core/src"))
+    env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHONPATH": pythonpath,
+           "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+    result = subprocess.run(
+        [sys.executable, "-m", "battle_agent_rl.experiments.ppo.cli", stage,
+         "--config", str(path), "--run-dir", str(directory), *flags],
+        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+    )
+    if error:
+        assert result.returncode != 0 and error in result.stderr, result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def _read(root, name):
+    return json.loads((root / name).read_text())
+
+
+def _check_editor_training(directory):
+    plan = _read(directory, "plan.json")
+    assert plan["interface"]["action_space"]["n"] == 70
+    assert plan["interface"]["turn_limit"] == 4
+    assert plan["interface"]["slot_ids"] == [
+        "Scout", "Support", "Guard", "Reserve"]
+    training = _read(directory, "training.json")
+    assert training["accepted_orders"] == training["collected_steps"] == 32
+    candidates = training["candidates"]
+    assert [c["steps"] for c in candidates] == [16, 32]
+    assert [c["optimizer_steps"] for c in candidates] == [20, 40]
+    assert all(c["policy_sha256"] != training["initial_policy_sha256"]
+               for c in candidates)
+    assert sum(e["decisions"] for e in training["episodes"]) == 32
+    for i, episode in enumerate(training["episodes"]):
+        assert episode["seed"] == 50000 + i
+        assert episode["opponent"] == ("random", "scripted-live")[i % 2]
+
+    return candidates
+
+
+def _assert_bad_archive_refused(path, directory, archive, original):
+    archive.write_bytes(b"not a checkpoint")
+    _cli(path, directory, "held-out", error="digest mismatch")
+    assert not (directory / "held-out").exists()
+    archive.write_bytes(original)
+
+
+def test_editor_workflow_and_immutable_freeze(river_campaign):
+    path, directory, _ = river_campaign
+    _cli(path, directory, "validate", error="training is not complete")
+    assert not (directory / "validation").exists()
+    _cli(path, directory, "train")
+    _cli(path, directory, "held-out", error="requires a frozen selection")
+    assert not (directory / "held-out").exists()
+    _cli(path, directory, "validate")
+    candidates = _check_editor_training(directory)
+
+    files = ("freeze.json", "selected/manifest.json",
+             "selected/checkpoint.zip")
+    frozen = [(directory / name).read_bytes() for name in files]
+    _assert_bad_archive_refused(path, directory, directory / files[-1],
+                                frozen[-1])
+    # Neither the original scenario path nor candidate archives are needed.
+    path.with_name("editor-created-river-map.json").unlink()
+    for candidate in candidates:
+        (directory / candidate["path"] / "checkpoint.zip").unlink()
+
+    _cli(path, directory, "held-out")
+    assert "Replayed 24" in _cli(
+        path, directory, "held-out", "--replay-audit")
+    assert (directory / "held-out/started.json").is_file()
+    _cli(path, directory, "validate", error="cannot replace")
+    assert [(directory / name).read_bytes() for name in files] == frozen
+    rows = _read(directory, "held-out/games.json")
+    report = _read(directory, "held-out/report.json")
+    assert len(rows) == 24
+    assert all(row["core_status"] == "completed" for row in rows)
+    assert report["valid"] and report["primary"]["paired_count"] == 2
+    assert report["evaluated_seat"] == 0
+    assert len(_read(directory, "validation/report.json")["ranking"]) == 2
+
+
+@pytest.mark.parametrize(("field", "value", "message"), [
+    ("training_seeds", "50100:50133", "overlap"),
+    ("held_out_seeds", "50100:50102", "overlap"),
+    ("validation_seeds", [1, 1], "distinct"),
+    ("validation_seeds", [True], "valid integer"),
+    ("held_out_seeds", "5:5", "distinct"),
+    ("n_steps", 12, "whole rollouts"),
+    ("training_seeds", "50000:50032", "possible reset"),
+])
+def test_campaign_plan_validation(river_campaign, field, value, message):
+    _, _, config = river_campaign
+    with pytest.raises(ValueError, match=message):
+        CampaignConfig.model_validate({**config, field: value})
+
+
+def test_exact_scenario_pin_precedes_training(river_campaign):
+    path, directory, _ = river_campaign
+    source = path.with_name("editor-created-river-map.json")
+    source.write_bytes(source.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="Pinned scenario file digest"):
+        CampaignRun.start(directory, path, {})
+    assert not directory.exists()
+
+
+def test_symlinked_serving_archive_is_excluded(tmp_path, monkeypatch):
+    storage = tmp_path / "serving-storage"
+    storage.mkdir()
+    archive = tmp_path / "archive" / "ppo"
+    archive.parent.mkdir()
+    archive.symlink_to(storage, target_is_directory=True)
+    monkeypatch.setattr(store, "_SERVING", archive)
+
+    for path in (archive, archive / "run", storage, storage / "run"):
+        with pytest.raises(ValueError, match="cannot use the serving archive"):
+            store.non_serving_path(path)
+    assert not list(storage.iterdir())
+    other_run = tmp_path / "experiment-run"
+    assert store.non_serving_path(other_run) == other_run
+
+
+def test_gym_seed_cannot_restart_schedule(river_campaign):
+    path, directory, _ = river_campaign
+    run = CampaignRun.start(directory, path, {})
+    env = MaskedScenarioEnv(run.task, episode_plan=run.config.episode)
+    _, first = env.reset(seed=123)
+    _, second = env.reset(seed=456)
+    assert [first["episode_seed"], second["episode_seed"]] == [50000, 50001]
+    assert not first.get("scripted_openings")
+    assert second["scripted_openings"][0]["seed"] == 50001
+
+
+def test_campaign_descriptor_validated_in_checkpoint(river_campaign):
+    # Use the CLI to write a real format-3 artifact, then damage its schedule.
+    path, directory, _ = river_campaign
+    _cli(path, directory, "train")
+    run = CampaignRun.open(directory, path)
+    snapshot = directory / "candidates/step-000000016"
+    manifest = _read(snapshot, "manifest.json")
+    assert manifest["learner_seat"] == 0
+    manifest["training"]["opponent_policy"]["version"] = 2
+    (snapshot / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError):
+        read_manifest(snapshot, task=run.task)
+
+
+def test_repeat_training_and_replay_snapshot_in_memory(river_campaign):
+    path, directory, _ = river_campaign
+    checks = []
+    for trial in (directory, directory.with_name("repeat")):
+        run = CampaignRun.start(trial, path, {})
+        config = run.config
+        writer = CampaignSnapshots(run)
+        model, env, recorder, _ = fit(
+            config.model_seed, config.total_timesteps, config.n_steps,
+            config.batch_size, task=run.task, episode_plan=config.episode,
+            after_update=writer, algorithm_kwargs=ALGORITHM,
+        )
+        final = writer.entries[-1]
+        reloaded, _ = run.load_checkpoint(final, final["path"])
+        traces = [
+            play_game(run.task, config.validation_seeds[0], PPO, "hold",
+                      ScriptedOpening(), policy=ScenarioPolicy(m, run.task),
+                      checkpoint=final["checkpoint_sha256"], audit=True)
+            for m in (model, reloaded)
+        ]
+        assert traces[0] == traces[1]
+        assert policy_digest(reloaded) == final["policy_sha256"]
+        checks.append((recorder.actions, env.episodes,
+                       [c["policy_sha256"] for c in writer.entries]))
+    assert checks[0] == checks[1]
+
+
+def test_crossroads_plan_matches_pinned_protocol():
+    config = CampaignConfig.model_validate_json(CONFIG.read_bytes())
+    source = (ROOT / "battle_hexes_core/src/battle_hexes_core/scenarios"
+              / "d_day_crossroads.json")
+    assert sha256(source.read_bytes()).hexdigest() == config.scenario_sha256
+    assert config.checkpoints() == [2048, 4096, 6144, 8192]
+    assert config.learner_seat == 1
+    assert len(config.validation_seeds) == 24
+    assert len(config.held_out_seeds) == 64

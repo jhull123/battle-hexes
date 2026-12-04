@@ -8,6 +8,7 @@ from sb3_contrib import MaskablePPO
 import torch
 
 from .artifacts import digest, versions, write_json
+from .episode_schedule import OpponentSchedule
 from .scenario_manifest import (
     POLICY_KWARGS, interface_record, provenance_record,
 )
@@ -22,6 +23,7 @@ def _algorithm_record(model):
         "ent_coef": model.ent_coef, "vf_coef": model.vf_coef,
         "max_grad_norm": model.max_grad_norm,
         "normalize_advantage": model.normalize_advantage,
+        "target_kl": model.target_kl,
     }
 
 
@@ -66,6 +68,11 @@ def _validate_manifest(manifest, task):
     # Provenance is self-consistent evidence, NOT an exact-gameplay gate.
     snapshot_digest = hashlib.sha256(json.dumps(
         provenance["scenario_data"], sort_keys=True).encode()).hexdigest()
+    opponent = training["opponent_policy"]
+    if isinstance(opponent, dict):
+        OpponentSchedule.model_validate(opponent)
+    elif opponent not in ("random", "hold"):
+        raise ValueError("Incompatible scenario PPO opponent schedule")
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
             manifest["device"] != "cpu" or
@@ -75,7 +82,6 @@ def _validate_manifest(manifest, task):
             not training["parameters_changed"] or
             training["optimizer_updates"] < 1 or
             not 1 <= training["cycle_limit"] <= task.spec.turn_limit or
-            training["opponent_policy"] not in ("random", "hold") or
             entry["path"] != "checkpoint.zip" or
             not isinstance(entry["sha256"], str) or
             len(entry["sha256"]) != 64 or

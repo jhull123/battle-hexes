@@ -2,10 +2,10 @@
 
 from collections import Counter
 
-from sb3_contrib import MaskablePPO
 from stable_baselines3.common.callbacks import BaseCallback
 
 from .gym_env import MaskedBattleHexesEnv
+from .snapshot_ppo import SnapshotPPO
 
 
 class EpisodeRecorder(BaseCallback):
@@ -22,18 +22,6 @@ class EpisodeRecorder(BaseCallback):
             if "ppo_episode" in info:
                 self.episodes.append(info["ppo_episode"])
         return True
-
-
-class SnapshotPPO(MaskablePPO):
-    """Notify the artifact writer only after an optimizer update completes."""
-
-    def train(self):
-        super().train()
-        if self.snapshot_hook is not None:
-            self.snapshot_hook(self)
-
-    def _excluded_save_params(self):
-        return super()._excluded_save_params() + ["snapshot_hook"]
 
 
 def train(seed=0, step_limit=50, total_timesteps=256, n_steps=64,
