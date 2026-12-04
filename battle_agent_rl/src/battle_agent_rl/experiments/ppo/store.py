@@ -157,6 +157,6 @@ class CampaignRun:
 
 def non_serving_path(path):
     root = path.resolve()
-    if root.is_relative_to(_SERVING):
+    if root.is_relative_to(_SERVING.resolve()):
         raise ValueError("Campaign outputs cannot use the serving archive")
     return root

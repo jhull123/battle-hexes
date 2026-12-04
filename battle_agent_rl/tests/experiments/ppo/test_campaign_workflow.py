@@ -14,6 +14,7 @@ from battle_agent_rl.experiments.ppo.config import (
     ALGORITHM, PPO, CampaignConfig,
 )
 from battle_agent_rl.experiments.ppo.games import play_game
+from battle_agent_rl.experiments.ppo import store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
 from battle_agent_rl.ppo.multi_unit_train import fit
@@ -151,6 +152,22 @@ def test_exact_scenario_pin_precedes_training(river_campaign):
     with pytest.raises(ValueError, match="Pinned scenario file digest"):
         CampaignRun.start(directory, path, {})
     assert not directory.exists()
+
+
+def test_symlinked_serving_archive_is_excluded(tmp_path, monkeypatch):
+    storage = tmp_path / "serving-storage"
+    storage.mkdir()
+    archive = tmp_path / "archive" / "ppo"
+    archive.parent.mkdir()
+    archive.symlink_to(storage, target_is_directory=True)
+    monkeypatch.setattr(store, "_SERVING", archive)
+
+    for path in (archive, archive / "run", storage, storage / "run"):
+        with pytest.raises(ValueError, match="cannot use the serving archive"):
+            store.non_serving_path(path)
+    assert not list(storage.iterdir())
+    other_run = tmp_path / "experiment-run"
+    assert store.non_serving_path(other_run) == other_run
 
 
 def test_gym_seed_cannot_restart_schedule(river_campaign):
