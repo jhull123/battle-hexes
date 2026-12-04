@@ -4,19 +4,19 @@ from itertools import product
 import json
 from time import perf_counter
 
-from .artifacts import digest, policy_digest, write_json
-from .campaign_config import (
+from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
+from .config import (
     AUDIT_SEED_COUNT, HELD_OUT_OPPONENTS, HELD_OUT_POLICIES, PPO,
     VALIDATION_OPPONENTS,
 )
-from .campaign_games import play_game
-from .campaign_metrics import (
+from .games import play_game
+from .metrics import (
     held_out_report, rank_validation, validation_result,
 )
-from .campaign_report import held_out_text
-from .campaign_store import SELECTED
-from .campaign_training import check_checkpoint_resets, read_training
-from .scenario_policy import ScenarioPolicy
+from .report import held_out_text
+from .store import SELECTED
+from .training import check_checkpoint_resets, read_training
+from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 
 
 def _evaluate(run, model, identity, seeds, opponents, policies, *,

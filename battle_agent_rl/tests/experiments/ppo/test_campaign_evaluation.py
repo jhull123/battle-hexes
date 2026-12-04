@@ -5,11 +5,11 @@ import random
 
 import pytest
 
-from battle_agent_rl.ppo.campaign_config import (
+from battle_agent_rl.experiments.ppo.config import (
     HELD_OUT_OPPONENTS, HELD_OUT_POLICIES, PPO, VALIDATION_OPPONENTS,
 )
-from battle_agent_rl.ppo.campaign_games import play_game
-from battle_agent_rl.ppo.campaign_metrics import (
+from battle_agent_rl.experiments.ppo.games import play_game
+from battle_agent_rl.experiments.ppo.metrics import (
     held_out_report, paired_difference, rank_validation, validation_result,
 )
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv

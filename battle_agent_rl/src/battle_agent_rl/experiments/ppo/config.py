@@ -6,9 +6,11 @@ from pydantic import (
     BaseModel, ConfigDict, Field, field_validator, model_validator,
 )
 
-from .episode_schedule import OpponentSchedule
-from .scenario_controllers import CONTROLLER_IDS, SCRIPTED_LIVE
-from .scenario_manifest import POLICY_KWARGS
+from battle_agent_rl.ppo.episode_schedule import OpponentSchedule
+from battle_agent_rl.ppo.scenario_controllers import (
+    CONTROLLER_IDS, SCRIPTED_LIVE,
+)
+from battle_agent_rl.ppo.scenario_manifest import POLICY_KWARGS
 
 
 PPO = "ppo"

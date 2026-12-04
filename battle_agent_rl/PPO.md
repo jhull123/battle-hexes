@@ -213,10 +213,10 @@ From the repository root, use the Python/PPO environment above and set
 Commands share the same config and a fresh, non-serving run directory:
 
 ```sh
-python -m battle_agent_rl.ppo.scenario_campaign train --config "$config" --run-dir "$run"
-python -m battle_agent_rl.ppo.scenario_campaign validate --config "$config" --run-dir "$run"
-python -m battle_agent_rl.ppo.scenario_campaign held-out --config "$config" --run-dir "$run"
-python -m battle_agent_rl.ppo.scenario_campaign held-out --config "$config" --run-dir "$run" --replay-audit
+python -m battle_agent_rl.experiments.ppo.cli train --config "$config" --run-dir "$run"
+python -m battle_agent_rl.experiments.ppo.cli validate --config "$config" --run-dir "$run"
+python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "$run"
+python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "$run" --replay-audit
 ```
 
 `plan.json` records the resolved settings and runtime, `training.json` records

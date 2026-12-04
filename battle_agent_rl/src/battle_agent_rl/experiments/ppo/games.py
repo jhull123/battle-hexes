@@ -6,9 +6,9 @@ import random
 
 import numpy as np
 
-from .campaign_config import PPO, RANDOM_SEED_DOMAIN
-from .decision_audit import audit_decision
-from .scenario_environment import ScenarioEnvironment
+from .config import PPO, RANDOM_SEED_DOMAIN
+from battle_agent_rl.ppo.decision_audit import audit_decision
+from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 
 
 _EVENTS = ("defensive_fire", "combats", "reinforcements")

@@ -4,10 +4,10 @@ import argparse
 from pathlib import Path
 import sys
 
-from .campaign_evaluation import held_out_campaign, validate_campaign
-from .campaign_runtime import configure_cpu, runtime_record
-from .campaign_store import CampaignRun, non_serving_path
-from .campaign_training import train_campaign
+from .evaluation import held_out_campaign, validate_campaign
+from .runtime import configure_cpu, runtime_record
+from .store import CampaignRun, non_serving_path
+from .training import train_campaign
 
 
 def main(argv=None):
@@ -30,7 +30,7 @@ def _run(args, argv):
     configure_cpu()
     root = non_serving_path(args.run_dir)
     runtime = runtime_record([
-        sys.executable, "-m", "battle_agent_rl.ppo.scenario_campaign", *argv,
+        sys.executable, "-m", "battle_agent_rl.experiments.ppo.cli", *argv,
     ])
     if args.stage == "train":
         run = CampaignRun.start(root, args.config, runtime)

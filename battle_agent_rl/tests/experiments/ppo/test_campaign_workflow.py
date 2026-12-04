@@ -10,10 +10,12 @@ import sys
 import pytest
 
 from battle_agent_rl.ppo.artifacts import policy_digest
-from battle_agent_rl.ppo.campaign_config import ALGORITHM, PPO, CampaignConfig
-from battle_agent_rl.ppo.campaign_games import play_game
-from battle_agent_rl.ppo.campaign_store import CampaignRun
-from battle_agent_rl.ppo.campaign_training import CampaignSnapshots
+from battle_agent_rl.experiments.ppo.config import (
+    ALGORITHM, PPO, CampaignConfig,
+)
+from battle_agent_rl.experiments.ppo.games import play_game
+from battle_agent_rl.experiments.ppo.store import CampaignRun
+from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
 from battle_agent_rl.ppo.multi_unit_train import fit
 from battle_agent_rl.ppo.playable_artifact import read_manifest
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
@@ -21,7 +23,7 @@ from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from battle_agent_rl.scripted import ScriptedOpening
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 CONFIG = (ROOT / "battle_agent_rl/campaigns/ppo/09-crossroads/campaign.json")
 
 
@@ -49,7 +51,7 @@ def _cli(path, directory, stage, *flags, error=None):
     env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHONPATH": pythonpath,
            "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
     result = subprocess.run(
-        [sys.executable, "-m", "battle_agent_rl.ppo.scenario_campaign", stage,
+        [sys.executable, "-m", "battle_agent_rl.experiments.ppo.cli", stage,
          "--config", str(path), "--run-dir", str(directory), *flags],
         cwd=ROOT, env=env, capture_output=True, text=True, check=False,
     )

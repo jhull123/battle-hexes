@@ -5,8 +5,8 @@ from itertools import product
 import random
 from statistics import mean
 
-from .campaign_config import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED, PPO
-from .scenario_controllers import SCRIPTED_LIVE
+from .config import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED, PPO
+from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
 
 _POINTS = {"win": 2, "draw": 1, "loss": 0}  # Twice the match points.

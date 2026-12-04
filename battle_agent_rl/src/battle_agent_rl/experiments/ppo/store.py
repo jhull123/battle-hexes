@@ -10,14 +10,16 @@ from battle_hexes_core.scenario.scenario_loader import (
     ScenarioData, ScenarioPaths,
 )
 
-from .artifacts import digest, policy_digest, write_json
-from .campaign_config import ALGORITHM, CampaignConfig, PROTOCOL
-from .playable_artifact import load_model
-from .scenario_manifest import interface_record, provenance_record
-from .scenario_task import ScenarioTask
+from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
+from .config import ALGORITHM, CampaignConfig, PROTOCOL
+from battle_agent_rl.ppo.playable_artifact import load_model
+from battle_agent_rl.ppo.scenario_manifest import (
+    interface_record, provenance_record,
+)
+from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
 
-_SERVING = Path(__file__).resolve().parents[3] / "archive" / "ppo"
+_SERVING = Path(__file__).resolve().parents[4] / "archive" / "ppo"
 SELECTED = "selected"
 
 

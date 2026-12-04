@@ -8,7 +8,7 @@ No serving assets changed.
 ## Workflow smoke
 
 The test exports 08's 5×7, four-unit fixture to
-`editor-created-river-map.json` and runs `scenario_campaign train`, `validate`,
+`editor-created-river-map.json` and runs the experiment CLI’s `train`, `validate`,
 `held-out`, and `held-out --replay-audit` in separate processes. It passes the
 scenario directory in JSON with no registry or code changes for the map.
 Reproduce from the repository root with Python 3.12 and PPO dependencies:
@@ -17,8 +17,8 @@ Reproduce from the repository root with Python 3.12 and PPO dependencies:
 source .venv312/bin/activate
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-python -m pytest -q battle_agent_rl/tests/ppo/test_campaign_workflow.py \
-  battle_agent_rl/tests/ppo/test_campaign_evaluation.py
+python -m pytest -q battle_agent_rl/tests/experiments/ppo/test_campaign_workflow.py \
+  battle_agent_rl/tests/experiments/ppo/test_campaign_evaluation.py
 ./server-side-checks.sh
 ```
 

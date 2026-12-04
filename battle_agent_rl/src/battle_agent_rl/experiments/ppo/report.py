@@ -1,6 +1,6 @@
 """Human-readable companion to the per-game and statistical JSON reports."""
 
-from .campaign_config import PROTOCOL
+from .config import PROTOCOL
 
 
 def _estimate(metric):

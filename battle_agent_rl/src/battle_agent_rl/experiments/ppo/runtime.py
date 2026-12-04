@@ -9,7 +9,7 @@ import sys
 
 import torch
 
-from .artifacts import versions
+from battle_agent_rl.ppo.artifacts import versions
 
 
 def configure_cpu():
