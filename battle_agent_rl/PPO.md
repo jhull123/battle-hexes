@@ -17,12 +17,13 @@ combat retreat, and a displayed core-completed result. See the
 The [active schedule](../specs/ppo-agent/playable-player-schedule.md)
 continues toward a Crossroads opponent; these 9×9 weights do not transfer to it.
 Core remains authoritative for rules and results. Training uses SB3-Contrib
-`MaskablePPO`; smoke training does not establish playing strength.
+`MaskablePPO`. The [Crossroads benchmark](#crossroads-benchmark-increment-09-complete)
+is complete; frozen core-player parity and selectable play remain later work.
 
 ## Data-driven environment (increment 08 complete)
 
 **08 is complete.** AC-001–AC-006 and the bounded policy-integration smoke are
-verified; campaign training remains increment 09. Delivered under `battle_agent_rl.ppo`:
+verified. Delivered under `battle_agent_rl.ppo`:
 
 - `scenario_task.ScenarioTask(scenario_data, learner_seat)`, or
   `ScenarioTask.load(scenario_id, learner_seat=..., scenario_dir=...)`: accepts
@@ -96,7 +97,7 @@ and 1,620 action indices. The interface label remains
 fixed to eight turns. Variations may change spaces and slot/action mappings;
 this does not authorize policy reuse. The old Crossroads forwarding modules and
 `scenario_binding` have been removed; callers use the cohesive task interface.
-No production Crossroads weights exist; 06/07 are unchanged.
+No Crossroads checkpoint is bundled for serving; 06/07 are unchanged.
 
 Supported decision inputs need two nonempty complete rosters, unique IDs,
 positive dimensions and a finite positive turn limit. Objective inputs require
@@ -176,8 +177,7 @@ updates, and saved/reloaded only temporary artifacts. Seed-1000 scripted replay
 completed turn 8 in 36 legal learner orders with unchanged weights; repeat runs
 matched. This proves plumbing, **not strength**. Commands, configuration and
 gate coverage: [08c evidence](../specs/ppo-agent/evidence/08-policy-integration.md).
-There is no campaign-trained Crossroads serving checkpoint or selectable API/UI
-player yet; those remain later increments.
+The serving checkpoint and selectable Crossroads opponent remain later work.
 
 ## Live scripted benchmark (09a complete)
 
@@ -227,9 +227,21 @@ ending and paired uncertainty data; `report.txt` is the readable summary.
 `scenario_dir` in a config, if supplied, is relative to the config file.
 
 The [unregistered river-map smoke](../specs/ppo-agent/evidence/09b-scenario-campaign.md)
-exercises these exact commands. The [pinned Crossroads configuration](campaigns/ppo/09-crossroads/campaign.json)
-is available, but the Crossroads training run, selected checkpoint and report
-remain **09c**. No serving artifacts changed.
+exercises these exact commands.
+
+## Crossroads benchmark (increment 09 complete)
+
+The [official campaign](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md)
+trained Wehrmacht for 8,192 legal orders and selected the 2,048-order snapshot
+using validation only. All 768 held-out games reached core completion with
+zero external cutoffs; 36 audit games replayed exactly in a fresh process.
+Against scripted Airborne, PPO scored −0.500 match points per game relative
+to scripted Wehrmacht (paired 95% interval [−0.625, −0.375]): weakness supported.
+
+The [campaign configuration and evidence](campaigns/ppo/09-crossroads) include
+the reloadable checkpoint under `selected/`. It is a benchmark artifact and
+does not replace a serving checkpoint. Increment 10 addresses frozen core-player
+parity; selectable Crossroads play remains increment 12.
 
 ## Experimental trained 9×9 game (increment 07 complete)
 
