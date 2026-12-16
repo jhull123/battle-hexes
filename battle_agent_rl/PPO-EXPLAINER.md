@@ -11,14 +11,18 @@ implemented, including Crossroads. The non-learning environment and inspector
 run complete games with seeded random, hold or live scripted controllers,
 resolving each order before the next choice. Increment 08's Gym adapter,
 checkpoint loading and local human-order driver are verified. Increment 09a
-adds live ScriptedPlayer support. Increment 09b adds the campaign workflow:
-save several checkpoints, choose one on validation games, then reload the
-frozen choice for a fair comparison on separate seeds. The workflow has run
-on a small test map, not the full Crossroads campaign. There is no
-campaign-trained or serving Crossroads checkpoint. The 9×9 demo from 07 uses
-two PPO units, 162 actions, and PPO in the first seat. Its existing
-trainer uses `[32, 32]` hidden layers. Do not confuse those artifacts with the
-Crossroads baseline.
+adds live ScriptedPlayer support. Increment 09 is complete: the Crossroads
+campaign trained several checkpoints, chose one on validation games, then
+reloaded it for a comparison on separate game seeds. The selected Wehrmacht
+checkpoint lost all 64 games against scripted Airborne; scripted Wehrmacht
+won 32 of the same 64 games. See the
+[benchmark report](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md).
+The checkpoint is available for evaluation. It is not yet a selectable game
+opponent. The 9×9 demo from 07 uses two PPO units, 162 actions, and PPO in
+the first seat. Its existing
+trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
+SB3 2.8.0 release as new training runs. The historical Crossroads benchmark
+records its own 2.7.0 runtime.
 
 ## The basic loop
 
@@ -72,8 +76,7 @@ Crossroads file, the inputs and action numbers below remain the same. The
 interface label remains
 `battle-hexes-unit-destination-live-v2`, reflecting scenario-derived configuration
 rather than a fixed eight-turn task. Matching that label alone does not make a
-model compatible with another roster, board or set of input bounds. There are
-no older Crossroads weights to migrate.
+model compatible with another roster, board or set of input bounds.
 
 ## Who plays whom?
 

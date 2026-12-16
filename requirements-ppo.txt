@@ -1,5 +1,6 @@
-sb3-contrib==2.7.0
-stable-baselines3==2.7.0
+# Shared PPO dependencies. Use the platform-specific serving files for pinned CPU Torch.
+sb3-contrib==2.8.0
+stable-baselines3==2.8.0
 gymnasium==1.2.3
 torch>=2.3,<3
 numpy==2.5.4

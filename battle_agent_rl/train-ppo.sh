@@ -37,13 +37,18 @@ else
     exit 1
   fi
   export PYTHONPATH="$REPO_ROOT/battle_hexes_core/src:$REPO_ROOT/battle_agent_rl/src${PYTHONPATH:+:$PYTHONPATH}"
+  requirements=requirements-ppo-x86-serving.txt
   if [[ "$ARCH" == arm64 ]]; then
-    if ! python - "$REPO_ROOT/requirements-ppo-serving.txt" <<'PY'
+    requirements=requirements-ppo-serving.txt
+  fi
+  python - "$REPO_ROOT/$requirements" "$ARCH" <<'PY'
 import sys
 from pathlib import Path
 
+requirements = Path(sys.argv[1])
+architecture = {"arm64": "ARM64", "x86_64": "x86_64"}[sys.argv[2]]
 if sys.version_info[:2] != (3, 12):
-    sys.exit('Native ARM64 training requires Python 3.12.')
+    sys.exit(f'Native {architecture} training requires Python 3.12.')
 
 from battle_agent_rl.ppo.artifacts import versions
 
@@ -59,15 +64,12 @@ def pinned_versions(path):
     return expected
 
 
-expected = pinned_versions(Path(sys.argv[1]))
+expected = pinned_versions(requirements)
 actual = versions()
 if any(actual.get(name) != version for name, version in expected.items()):
-    sys.exit('Native ARM64 training requires the pinned PPO serving libraries.')
+    sys.exit(f'Native {architecture} training requires the pinned PPO serving '
+             f'libraries. Install them with: python -m pip install -r {requirements}')
 PY
-    then
-      exit 1
-    fi
-  fi
   python -c 'import battle_agent_rl.ppo.multi_unit_train'  # check dependencies first
   train=(python -m battle_agent_rl.ppo.multi_unit_train)
   model_path="$RUN_DIR"

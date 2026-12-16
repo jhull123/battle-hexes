@@ -17,12 +17,13 @@ combat retreat, and a displayed core-completed result. See the
 The [active schedule](../specs/ppo-agent/playable-player-schedule.md)
 continues toward a Crossroads opponent; these 9×9 weights do not transfer to it.
 Core remains authoritative for rules and results. Training uses SB3-Contrib
-`MaskablePPO`; smoke training does not establish playing strength.
+`MaskablePPO`. The [Crossroads benchmark](#crossroads-benchmark-increment-09-complete)
+is complete; frozen core-player parity and selectable play remain later work.
 
 ## Data-driven environment (increment 08 complete)
 
 **08 is complete.** AC-001–AC-006 and the bounded policy-integration smoke are
-verified; campaign training remains increment 09. Delivered under `battle_agent_rl.ppo`:
+verified. Delivered under `battle_agent_rl.ppo`:
 
 - `scenario_task.ScenarioTask(scenario_data, learner_seat)`, or
   `ScenarioTask.load(scenario_id, learner_seat=..., scenario_dir=...)`: accepts
@@ -96,7 +97,7 @@ and 1,620 action indices. The interface label remains
 fixed to eight turns. Variations may change spaces and slot/action mappings;
 this does not authorize policy reuse. The old Crossroads forwarding modules and
 `scenario_binding` have been removed; callers use the cohesive task interface.
-No production Crossroads weights exist; 06/07 are unchanged.
+No Crossroads checkpoint is bundled for serving; 06/07 are unchanged.
 
 Supported decision inputs need two nonempty complete rosters, unique IDs,
 positive dimensions and a finite positive turn limit. Objective inputs require
@@ -141,8 +142,8 @@ mask to a rollout collector. Structural inspection still supports such endings.
 The existing `multi_unit_train` trainer accepts an explicit `--scenario` plus
 `--learner-seat`; `--scenario-dir` loads editor JSON without registration. Without
 task selection its 9×9 defaults and `[32,32]` architecture remain unchanged.
-Scenario training uses `MultiInputPolicy`, separate `pi`/`vf` `[64,64]` networks,
-default Tanh and the standard flatten/concatenate extractor.
+The initial scenario baseline uses `MultiInputPolicy`, separate `pi`/`vf`
+`[64,64]` networks, default Tanh and the standard flatten/concatenate extractor.
 
 The existing `playable_artifact` save/read/validate/load entry points accept
 `task=task`. Scenario manifests record the interface, scenario identity/version,
@@ -176,8 +177,7 @@ updates, and saved/reloaded only temporary artifacts. Seed-1000 scripted replay
 completed turn 8 in 36 legal learner orders with unchanged weights; repeat runs
 matched. This proves plumbing, **not strength**. Commands, configuration and
 gate coverage: [08c evidence](../specs/ppo-agent/evidence/08-policy-integration.md).
-There is no campaign-trained Crossroads serving checkpoint or selectable API/UI
-player yet; those remain later increments.
+The serving checkpoint and selectable Crossroads opponent remain later work.
 
 ## Live scripted benchmark (09a complete)
 
@@ -208,8 +208,23 @@ using only validation games. `validate` copies the chosen artifact into
 `held-out` requires this freeze and can replay the audit without any unselected
 ZIPs. The original scenario JSON and resolved plan are saved with the run.
 
-From the repository root, use the Python/PPO environment above and set
-`PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1` before starting the CLI.
+New training runs and the bundled 9×9 serving checkpoints use the same
+[`requirements-ppo.txt`](../requirements-ppo.txt) pins for Stable-Baselines3 and
+SB3-Contrib. Version 2.8.0 fixes the masked-categorical `Simplex` error that can
+interrupt training with large action spaces. For exact replay of the historical
+09c benchmark, use the checkout and SB3/SB3-Contrib 2.7.0 runtime recorded in
+the [09c evidence](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md#reproduce-and-inspect).
+
+From the repository root, with Python 3.12 available (x86_64 CPU example):
+
+```sh
+python3.12 -m venv .venv312
+source .venv312/bin/activate
+python -m pip install -r requirements.txt -r requirements-test.txt -r requirements-ppo-x86-serving.txt
+export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
+export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+```
+
 Commands share the same config and a fresh, non-serving run directory:
 
 ```sh
@@ -227,16 +242,28 @@ ending and paired uncertainty data; `report.txt` is the readable summary.
 `scenario_dir` in a config, if supplied, is relative to the config file.
 
 The [unregistered river-map smoke](../specs/ppo-agent/evidence/09b-scenario-campaign.md)
-exercises these exact commands. The [pinned Crossroads configuration](campaigns/ppo/09-crossroads/campaign.json)
-is available, but the Crossroads training run, selected checkpoint and report
-remain **09c**. No serving artifacts changed.
+exercises these exact commands.
+
+## Crossroads benchmark (increment 09 complete)
+
+The [official campaign](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md)
+trained Wehrmacht for 8,192 legal orders and selected the 2,048-order snapshot
+using validation only. All 768 held-out games reached core completion with
+zero external cutoffs; 36 audit games replayed exactly in a fresh process.
+Against scripted Airborne, PPO scored −0.500 match points per game relative
+to scripted Wehrmacht (paired 95% interval [−0.625, −0.375]): weakness supported.
+
+The [campaign configuration and evidence](campaigns/ppo/09-crossroads) include
+the reloadable checkpoint under `selected/`. It is a benchmark artifact and
+does not replace a serving checkpoint. Increment 10 addresses frozen core-player
+parity; selectable Crossroads play remains increment 12.
 
 ## Experimental trained 9×9 game (increment 07 complete)
 
 One Git-tracked model per architecture lives in
 `battle_agent_rl/archive/ppo/{x86_64,arm64}/`, each with `manifest.json` and
 `checkpoint.zip`. From the repository root, with the Python 3.12 environment
-from the [root README](../README.md#setting-up-the-api) activated:
+using the [pinned serving libraries](#checkpoint-evidence-and-replay) activated:
 
 ```sh
 ./battle_agent_rl/train-ppo.sh          # replace the host architecture's model
@@ -246,15 +273,25 @@ from the [root README](../README.md#setting-up-the-api) activated:
 
 The trainer requests 16 steps (seed 0, rollout 16, batch 8), requires legal
 masked actions and updated weights, and replaces **only** the selected model.
-On ARM64 hardware, training is native and requires Python 3.12 with the exact
-serving library versions; a different Python patch version is allowed. The
-x86-to-ARM64 command uses the pinned training image. To play, run
+Native training requires Python 3.12 with the exact serving library versions;
+a different Python patch version is allowed. The x86-to-ARM64 command uses the
+pinned training image. To play, run
 `npm run build && npm run serve` in `battle-hexes-web`, open
 `http://localhost:4173`, and select **Elimination Demo 3 → Trained 9×9 PPO**.
 PPO takes the first seat; Human, Random, Q-Learning or Scripted takes the second.
 
-`dev.sh` selects by host architecture; `BATTLE_HEXES_PPO_RUN_DIR` can override
-it. The deployment image instead bundles the committed ARM64 model and **never
+To train and serve a local candidate without replacing the bundled model:
+
+```sh
+run="$(mktemp -d)/run"
+export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m battle_agent_rl.ppo.multi_unit_train \
+  --seed 0 --total-timesteps 16 --n-steps 16 --batch-size 8 --run-dir "$run"
+BATTLE_HEXES_PPO_RUN_DIR="$run" ./battle_hexes_api/dev.sh
+```
+
+`dev.sh` selects the bundled model by host architecture when there is no
+override. The deployment image bundles the committed ARM64 model and **never
 trains during build or deployment**. The manifest checks scenario, policy
 contract, spaces, SHA-256, Python major/minor and exact library versions before
 loading on CPU. The full training Python version stays in the manifest; a

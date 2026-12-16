@@ -1,0 +1,1340 @@
+{
+  "checkpoint": {
+    "checkpoint_sha256": "68484eab457270f08c36deef991fb410ddfb9d87d4aa60f612505dd900fb3f4c",
+    "manifest_sha256": "681a92d6145630f5cb7eb298108ee58cddf6cad56c4e24a6d722b6938f66b13a",
+    "optimizer_steps": 320,
+    "path": "candidates/step-000002048",
+    "policy_sha256": "3b3437e82e88d66466b6f274dde9ab4372130448056bcd15f2dd3b318e2be24f",
+    "reset_count": 68,
+    "rollouts": 16,
+    "steps": 2048
+  },
+  "contrasts": [
+    {
+      "baseline": "random",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0
+        ],
+        "mean": 0
+      },
+      "opponent": "random",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "hold",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0
+        ],
+        "mean": 0
+      },
+      "opponent": "random",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "scripted-live",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0.09375
+        ],
+        "mean": 0.03125
+      },
+      "opponent": "random",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "random",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0
+        ],
+        "mean": 0
+      },
+      "opponent": "hold",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "hold",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0
+        ],
+        "mean": 0
+      },
+      "opponent": "hold",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "scripted-live",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          0,
+          0
+        ],
+        "mean": 0
+      },
+      "opponent": "hold",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "random",
+      "match_points": {
+        "interval_95": [
+          -0.046875,
+          0.0
+        ],
+        "mean": -0.015625
+      },
+      "objective_margin": {
+        "interval_95": [
+          -0.53125,
+          -0.09375
+        ],
+        "mean": -0.3125
+      },
+      "opponent": "scripted-live",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "hold",
+      "match_points": {
+        "interval_95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      },
+      "objective_margin": {
+        "interval_95": [
+          -0.8125,
+          -0.28125
+        ],
+        "mean": -0.5625
+      },
+      "opponent": "scripted-live",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    },
+    {
+      "baseline": "scripted-live",
+      "match_points": {
+        "interval_95": [
+          -0.625,
+          -0.375
+        ],
+        "mean": -0.5
+      },
+      "objective_margin": {
+        "interval_95": [
+          -3.125,
+          -2.46875
+        ],
+        "mean": -2.8125
+      },
+      "opponent": "scripted-live",
+      "paired_count": 64,
+      "paired_seeds": [
+        40000,
+        40001,
+        40002,
+        40003,
+        40004,
+        40005,
+        40006,
+        40007,
+        40008,
+        40009,
+        40010,
+        40011,
+        40012,
+        40013,
+        40014,
+        40015,
+        40016,
+        40017,
+        40018,
+        40019,
+        40020,
+        40021,
+        40022,
+        40023,
+        40024,
+        40025,
+        40026,
+        40027,
+        40028,
+        40029,
+        40030,
+        40031,
+        40032,
+        40033,
+        40034,
+        40035,
+        40036,
+        40037,
+        40038,
+        40039,
+        40040,
+        40041,
+        40042,
+        40043,
+        40044,
+        40045,
+        40046,
+        40047,
+        40048,
+        40049,
+        40050,
+        40051,
+        40052,
+        40053,
+        40054,
+        40055,
+        40056,
+        40057,
+        40058,
+        40059,
+        40060,
+        40061,
+        40062,
+        40063
+      ]
+    }
+  ],
+  "error": null,
+  "evaluated_seat": 1,
+  "freeze_sha256": "81ab79429a8d4466c7c9b31c4cdf2a944c86c734ab7b92a07c2b17a08e4f7458",
+  "matchups": [
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "random",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "ppo",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "random",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "random",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "random",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "hold",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 1,
+          "scores": [
+            2,
+            1
+          ]
+        },
+        {
+          "count": 63,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 2.96875,
+      "mean_final_scores": [
+        2.984375,
+        0.015625
+      ],
+      "opponent": "random",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "scripted-live",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "hold",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "ppo",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "hold",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "random",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "hold",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "hold",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 64,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": 3,
+      "mean_final_scores": [
+        3,
+        0
+      ],
+      "opponent": "hold",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.0,
+        "win": 1.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 0,
+        "win": 64
+      },
+      "policy": "scripted-live",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 61,
+          "scores": [
+            0,
+            3
+          ]
+        },
+        {
+          "count": 3,
+          "scores": [
+            1,
+            2
+          ]
+        }
+      ],
+      "mean_final_margin": -2.90625,
+      "mean_final_scores": [
+        0.046875,
+        2.953125
+      ],
+      "opponent": "scripted-live",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 1.0,
+        "win": 0.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 64,
+        "win": 0
+      },
+      "policy": "ppo",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 52,
+          "scores": [
+            0,
+            3
+          ]
+        },
+        {
+          "count": 11,
+          "scores": [
+            1,
+            2
+          ]
+        },
+        {
+          "count": 1,
+          "scores": [
+            2,
+            1
+          ]
+        }
+      ],
+      "mean_final_margin": -2.59375,
+      "mean_final_scores": [
+        0.203125,
+        2.796875
+      ],
+      "opponent": "scripted-live",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.984375,
+        "win": 0.015625
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 63,
+        "win": 1
+      },
+      "policy": "random",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 43,
+          "scores": [
+            0,
+            3
+          ]
+        },
+        {
+          "count": 21,
+          "scores": [
+            1,
+            2
+          ]
+        }
+      ],
+      "mean_final_margin": -2.34375,
+      "mean_final_scores": [
+        0.328125,
+        2.671875
+      ],
+      "opponent": "scripted-live",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 1.0,
+        "win": 0.0
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 64,
+        "win": 0
+      },
+      "policy": "hold",
+      "recorded": 64,
+      "scheduled": 64
+    },
+    {
+      "completed": 64,
+      "cutoff_count": 0,
+      "cutoff_rate": 0.0,
+      "cutoffs": [],
+      "final_score_histogram": [
+        {
+          "count": 5,
+          "scores": [
+            0,
+            3
+          ]
+        },
+        {
+          "count": 27,
+          "scores": [
+            1,
+            2
+          ]
+        },
+        {
+          "count": 30,
+          "scores": [
+            2,
+            1
+          ]
+        },
+        {
+          "count": 2,
+          "scores": [
+            3,
+            0
+          ]
+        }
+      ],
+      "mean_final_margin": -0.09375,
+      "mean_final_scores": [
+        1.453125,
+        1.546875
+      ],
+      "opponent": "scripted-live",
+      "outcome_rates": {
+        "draw": 0.0,
+        "loss": 0.5,
+        "win": 0.5
+      },
+      "outcomes": {
+        "draw": 0,
+        "loss": 32,
+        "win": 32
+      },
+      "policy": "scripted-live",
+      "recorded": 64,
+      "scheduled": 64
+    }
+  ],
+  "missing": [],
+  "opening_check_applicable": true,
+  "opening_mismatches": [],
+  "plan_sha256": "6ff8d422fd70ae39bbec77c60616f3adc07a3d4df9bd499d540b16c6649a2976",
+  "primary": {
+    "baseline": "scripted-live",
+    "match_points": {
+      "interval_95": [
+        -0.625,
+        -0.375
+      ],
+      "mean": -0.5
+    },
+    "objective_margin": {
+      "interval_95": [
+        -3.125,
+        -2.46875
+      ],
+      "mean": -2.8125
+    },
+    "opponent": "scripted-live",
+    "paired_count": 64,
+    "paired_seeds": [
+      40000,
+      40001,
+      40002,
+      40003,
+      40004,
+      40005,
+      40006,
+      40007,
+      40008,
+      40009,
+      40010,
+      40011,
+      40012,
+      40013,
+      40014,
+      40015,
+      40016,
+      40017,
+      40018,
+      40019,
+      40020,
+      40021,
+      40022,
+      40023,
+      40024,
+      40025,
+      40026,
+      40027,
+      40028,
+      40029,
+      40030,
+      40031,
+      40032,
+      40033,
+      40034,
+      40035,
+      40036,
+      40037,
+      40038,
+      40039,
+      40040,
+      40041,
+      40042,
+      40043,
+      40044,
+      40045,
+      40046,
+      40047,
+      40048,
+      40049,
+      40050,
+      40051,
+      40052,
+      40053,
+      40054,
+      40055,
+      40056,
+      40057,
+      40058,
+      40059,
+      40060,
+      40061,
+      40062,
+      40063
+    ]
+  },
+  "seconds": 286.07419135300006,
+  "valid": true,
+  "verdict": "weakness supported"
+}

@@ -93,17 +93,17 @@ permissions, and rollout or rollback procedures, use the
 ## Serve the experimental PPO opponent
 
 Ordinary games don't need the PPO runtime. For **Trained 9×9 PPO** and the full
-Python test suite, install the platform-specific dependencies in `.venv312`.
+Python test suite, install the platform-specific dependencies in your Python
+3.12 environment. The same environment can train and serve PPO checkpoints.
 On **x86_64**:
 
 ```sh
-python -m pip install 'torch==2.5.1+cpu' --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements-ppo-x86-serving.txt
+python -m pip install -r requirements.txt -r requirements-test.txt -r requirements-ppo-x86-serving.txt
 ```
 
-On **ARM64**, use `python -m pip install -r requirements-ppo-serving.txt`
-instead. Start or restart `dev.sh`, then select **Elimination Demo 3** in the
-browser. The launcher defaults to the committed checkpoint for the host
+On **ARM64**, substitute `requirements-ppo-serving.txt` for
+`requirements-ppo-x86-serving.txt`. Start or restart `dev.sh`, then select
+**Elimination Demo 3** in the browser. The launcher defaults to the committed checkpoint for the host
 architecture; `BATTLE_HEXES_PPO_RUN_DIR` overrides it with a compatible
 artifact directory. A saved PPO game is tied to its checkpoint digest and
 can't silently resume against different weights.
