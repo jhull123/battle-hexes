@@ -154,9 +154,9 @@ an immutable selection and a complete held-out report with exact replay.
 [09c evidence](evidence/09c-crossroads-benchmark.md) records 8,192 legal
 Crossroads training orders, validation-only selection of step 2,048, 768
 core-completed held-out games with zero cutoffs, and 36 exactly reproduced
-audit games with unchanged weights. The primary comparison showed weakness
-against scripted Wehrmacht (−0.500 match points, 95% interval
-[−0.625, −0.375]). The evaluated checkpoint is retained as a non-serving artifact.
+audit games with unchanged weights. The retained SB3/SB3-Contrib 2.8.0 run
+showed weakness against scripted Wehrmacht (−0.406 match points, 95% interval
+[−0.531, −0.281]). The evaluated checkpoint is retained as a non-serving artifact.
 
 **Objective:** Produce a trained Crossroads checkpoint with an honest,
 reproducible baseline comparison for the supported side.
@@ -180,6 +180,8 @@ held-out results to select or tune the policy. Passing does not require wins
 over every baseline or imply generalization beyond the declared task.
 
 ## 10 — Frozen-policy Crossroads inference parity
+
+**Specification:** [10-frozen-policy-crossroads-inference-parity.md](10-frozen-policy-crossroads-inference-parity.md).
 
 **Objective:** Use the evaluated checkpoint as a frozen Crossroads core player
 against a human-controlled opponent through 07's live execution path.

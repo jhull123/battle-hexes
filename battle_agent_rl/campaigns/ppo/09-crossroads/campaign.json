@@ -10,10 +10,16 @@
   "checkpoint_interval": 16,
   "training_seeds": "20000:28193",
   "validation_seeds": "30000:30024",
-  "held_out_seeds": "40000:40064",
+  "held_out_seeds": "190000:190064",
   "opponent_schedule": {
     "version": 1,
-    "cycle": ["random", "scripted-live"],
-    "scripted_opening": {"mode": "randomized", "balanced_probability": 0.5}
+    "cycle": [
+      "random",
+      "scripted-live"
+    ],
+    "scripted_opening": {
+      "mode": "randomized",
+      "balanced_probability": 0.5
+    }
   }
 }

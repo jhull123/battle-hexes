@@ -15,14 +15,14 @@ adds live ScriptedPlayer support. Increment 09 is complete: the Crossroads
 campaign trained several checkpoints, chose one on validation games, then
 reloaded it for a comparison on separate game seeds. The selected Wehrmacht
 checkpoint lost all 64 games against scripted Airborne; scripted Wehrmacht
-won 32 of the same 64 games. See the
+won 26 of the same 64 games. See the
 [benchmark report](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md).
 The checkpoint is available for evaluation. It is not yet a selectable game
 opponent. The 9×9 demo from 07 uses two PPO units, 162 actions, and PPO in
 the first seat. Its existing
 trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
-SB3 2.8.0 release as new training runs. The historical Crossroads benchmark
-records its own 2.7.0 runtime.
+SB3 2.8.0 release as new training runs. The retained Crossroads checkpoint also
+uses SB3 2.8.0 and was evaluated with the x86_64 CPU runtime.
 
 ## The basic loop
 

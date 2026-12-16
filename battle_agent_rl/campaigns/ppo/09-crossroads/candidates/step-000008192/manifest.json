@@ -8,7 +8,7 @@
   },
   "checkpoint": {
     "path": "checkpoint.zip",
-    "sha256": "c04eb1b62c23cbb8a85e30e15bbb773a6f6128059d28679103390e353da44b54"
+    "sha256": "8ccdb914dd5d315b06fb1833b289524bd133e8ae537db5fecff26c9cc2361f86"
   },
   "contract": "battle-hexes-unit-destination-live-v2",
   "core_player_order": [
@@ -1504,8 +1504,8 @@
     "gymnasium": "1.2.3",
     "numpy": "2.5.4",
     "python": "3.12.16",
-    "sb3_contrib": "2.7.0",
-    "stable_baselines3": "2.7.0",
+    "sb3_contrib": "2.8.0",
+    "stable_baselines3": "2.8.0",
     "torch": "2.5.1+cpu"
   }
 }

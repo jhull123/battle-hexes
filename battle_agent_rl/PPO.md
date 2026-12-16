@@ -211,8 +211,8 @@ ZIPs. The original scenario JSON and resolved plan are saved with the run.
 New training runs and the bundled 9×9 serving checkpoints use the same
 [`requirements-ppo.txt`](../requirements-ppo.txt) pins for Stable-Baselines3 and
 SB3-Contrib. Version 2.8.0 fixes the masked-categorical `Simplex` error that can
-interrupt training with large action spaces. For exact replay of the historical
-09c benchmark, use the checkout and SB3/SB3-Contrib 2.7.0 runtime recorded in
+interrupt training with large action spaces. The retained 09c benchmark uses
+2.8.0 on x86_64. For exact replay, use the runtime and commands recorded in
 the [09c evidence](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md#reproduce-and-inspect).
 
 From the repository root, with Python 3.12 available (x86_64 CPU example):
@@ -250,8 +250,8 @@ The [official campaign](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md)
 trained Wehrmacht for 8,192 legal orders and selected the 2,048-order snapshot
 using validation only. All 768 held-out games reached core completion with
 zero external cutoffs; 36 audit games replayed exactly in a fresh process.
-Against scripted Airborne, PPO scored −0.500 match points per game relative
-to scripted Wehrmacht (paired 95% interval [−0.625, −0.375]): weakness supported.
+Against scripted Airborne, PPO scored −0.406 match points per game relative
+to scripted Wehrmacht (paired 95% interval [−0.531, −0.281]): weakness supported.
 
 The [campaign configuration and evidence](campaigns/ppo/09-crossroads) include
 the reloadable checkpoint under `selected/`. It is a benchmark artifact and
