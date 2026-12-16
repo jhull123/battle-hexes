@@ -179,6 +179,12 @@ inconclusive evidence, or weakness without using
 held-out results to select or tune the policy. Passing does not require wins
 over every baseline or imply generalization beyond the declared task.
 
+**Closeout:** Increment 09 is closed. Its evidence records point-in-time
+validation; later increments do not need to rerun the campaign, repeat its
+training smoke, or refresh its evidence. Increment 10 consumes the retained
+compatible frozen checkpoint and verifies its own ordinary-game inference
+and resume parity. New training or benchmark work belongs in a separate increment.
+
 ## 10 — Frozen-policy Crossroads inference parity
 
 **Specification:** [10-frozen-policy-crossroads-inference-parity.md](10-frozen-policy-crossroads-inference-parity.md).

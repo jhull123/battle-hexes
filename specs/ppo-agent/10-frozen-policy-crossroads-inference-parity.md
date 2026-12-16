@@ -77,7 +77,7 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
   turn 8. Ordinary play has no external cap.
 - **REQ-005 — Save and restore one continuation.** Reuse 07's authoritative
   snapshot and agent-extension boundary. Save validated checkpoint identity,
-  pending IDs and the shared game RNG state in the same snapshot as the
+  the active side’s pending IDs (Airborne or Wehrmacht), and the shared game RNG state in the same snapshot as the
   resolved core state. Capture RNG progress from either side's orders and
   combat. On reload, validate against the saved game and game-bound artifact
   before using the extension; restore the RNG for both defensive fire and
@@ -102,7 +102,7 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
 | Construct / restore | Use a trusted selected artifact and validated `ScenarioTask`. Core creates the seats and their ownership; the game-bound seat is Wehrmacht. Checkpoints and runtime objects are never read from a client request. |
 | Human order / PPO order | The human submits an Airborne unit/destination through the local driver; the PPO operation takes no action argument. Both resolve through core. Make the applied unit/path, new fire/combat/arrival events, next actor/phase and authoritative status available for the trace. |
 | Policy input | 08's `battle-hexes-unit-destination-live-v2`: all thirteen observation arrays unchanged; `bool[1620]` mask with `True` for legal. `action = slot * 324 + row * 18 + column` on the 18×18 board. Permanent Wehrmacht slots include the two undeployed reserves. Scores are Wehrmacht then Airborne, while objective-control bits describe Airborne occupation. In active play `remaining_cycles = 9 - game.turn_number`. |
-| Agent extension | Use the 07 JSON fields `contract`, `checkpoint_digest` (SHA-256), `checkpoint_path` (`checkpoint.zip`), `pending_unit_ids` (unique, deployed Wehrmacht IDs with an unspent order, in slot order), and `rng_state` (JSON lists restorable via `random.Random.setstate`). Validate active pending IDs against ownership, deployment and movement allowance; full allowance alone cannot establish that an order is unspent. Pending is empty outside PPO movement and at completion; an empty PPO turn advances before another decision is offered. Reject malformed or inconsistent extension data. |
+| Agent extension | Reuse the 07 JSON fields `contract`, `checkpoint_digest` (SHA-256), `checkpoint_path` (`checkpoint.zip`), `pending_unit_ids`, and `rng_state` (JSON lists restorable via `random.Random.setstate`). For Crossroads, pending IDs belong to the authoritative current player, including Airborne, and are unique, deployed units with an unspent order, in that side's stable slot order. Validate against the saved phase, ownership, deployment and movement allowance; full allowance alone cannot establish that an order is unspent. Pending is empty outside movement and at completion. An empty movement phase advances through the driver, never during hydration. Reject malformed or inconsistent extension data. Keep the existing 9×9 semantics unchanged. |
 | Replay trace | Record artifact/scenario identity, runtime, seed and opponent protocol. At each PPO decision capture actual observation keys, shapes, dtypes and values, mask, selected action, unit/path and scores. Compare both sides' ordered plans and core fire, combat and reinforcement histories, plus final turn, both scores, status, reason and winner. Use stable data; omit game UUIDs and wall times. |
 
 ## 5. Acceptance Criteria
@@ -131,8 +131,11 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
   order with another still pending. Hydrate a detached game from the serialized
   snapshot and finish both the resumed run and the uninterrupted control.
   Pending IDs, next inputs/mask/action, subsequent events and scores, RNG
-  continuation and final core result agree. Also verify a save after an
-  accepted human command that consumed RNG. Missing/replaced checkpoints and
+  continuation and final core result agree. Also compare resumed and uninterrupted runs after a
+  mid-Airborne save: submit a hold, save with another Airborne order pending,
+  and verify the spent hold is not offered again despite unchanged movement
+  points. Cover a save after an accepted human order that consumed RNG and
+  verify the subsequent RNG continuation. Missing/replaced checkpoints and
   malformed pending/RNG state are rejected without advancing the game.
 
 ## 6. Test Automation Strategy
