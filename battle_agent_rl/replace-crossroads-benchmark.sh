@@ -7,12 +7,16 @@ usage() {
 Usage:
   replace-crossroads-benchmark.sh run WORK_DIR [HELD_OUT_SEED_START]
   replace-crossroads-benchmark.sh replace WORK_DIR
+  replace-crossroads-benchmark.sh inspect [WORK_DIR] [--report]
 
 run      Create a fresh workspace and Python 3.12 venv. Train, validate,
          evaluate 64 held-out seeds (default start: 190000), and replay the
          audit using the host architecture's pinned PPO dependencies.
 replace  Install the verified run as the canonical 09-crossroads bundle
          and keep the previous bundle in WORK_DIR/previous-bundle.
+inspect  Show progress, saved results, and integrity checks without running
+         games. Omit WORK_DIR to inspect the canonical bundle. Use --report
+         to include the full held-out table.
 EOF
 }
 
@@ -140,8 +144,18 @@ replace_bundle() {
     printf 'Previous bundle saved at %s. Review the replacement with git status.\n' "$backup"
 }
 
+script_path=$(realpath -- "${BASH_SOURCE[0]}")
+repo_root=$(dirname -- "$(dirname -- "$script_path")")
+bundle="$repo_root/battle_agent_rl/campaigns/ppo/09-crossroads"
+
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
+    inspect)
+        shift
+        PYTHONPATH="$repo_root/battle_agent_rl/src" exec python3.12 -B \
+            -m battle_agent_rl.experiments.ppo.inspect_benchmark \
+            --bundle "$bundle" "$@"
+        ;;
     run)
         (( $# == 2 || $# == 3 )) || die "Usage: run WORK_DIR [HELD_OUT_SEED_START]"
         first_seed=${3:-190000}
@@ -154,9 +168,6 @@ case "${1:-}" in
     *) usage >&2; exit 2 ;;
 esac
 
-script_path=$(realpath -- "${BASH_SOURCE[0]}")
-repo_root=$(dirname -- "$(dirname -- "$script_path")")
-bundle="$repo_root/battle_agent_rl/campaigns/ppo/09-crossroads"
 work_dir=$(realpath -m -- "$2")
 case "$work_dir/" in
     "$bundle/"*|"$repo_root/battle_agent_rl/archive/ppo/"*)
