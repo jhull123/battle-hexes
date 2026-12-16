@@ -2,7 +2,7 @@
   "action_space": "Discrete(162)",
   "checkpoint": {
     "path": "checkpoint.zip",
-    "sha256": "33ff1599483c8f4a7b5cb3bf4940bb3e2dd7b3c4038ab79cbe99b06f19d6ea68"
+    "sha256": "e349b28707059063f9bf7f62d1fc9f781852014d1006f220dba2d6888c209353"
   },
   "contract": "battle-hexes-9x9-2slot-unit-destination-live-turnlimit10-v3",
   "device": "cpu",
@@ -39,9 +39,9 @@
   "versions": {
     "gymnasium": "1.2.3",
     "numpy": "2.5.4",
-    "python": "3.12.3",
-    "sb3_contrib": "2.7.0",
-    "stable_baselines3": "2.7.0",
+    "python": "3.12.16",
+    "sb3_contrib": "2.8.0",
+    "stable_baselines3": "2.8.0",
     "torch": "2.5.1+cpu"
   }
 }

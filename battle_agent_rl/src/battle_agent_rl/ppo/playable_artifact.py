@@ -112,6 +112,14 @@ def read_manifest(run_dir, *, task=None):
                 "Regenerate the artifact manifest/checkpoint for this "
                 "fingerprint."
             )
+        recorded = manifest["versions"]
+        current = versions()
+        if not _compatible_versions(recorded, current):
+            raise ValueError(
+                "Incompatible PPO artifact runtime versions: "
+                f"checkpoint recorded {recorded}; installed {current}. "
+                "Use the checkpoint's runtime or train a replacement."
+            )
         expected = (manifest["format_version"] == 2
                     and manifest["contract"] == CONTRACT
                     and manifest["scenario_id"] == SCENARIO_ID
@@ -123,9 +131,7 @@ def read_manifest(run_dir, *, task=None):
                     and manifest["observation_space"] ==
                     repr(multi_unit_observation_space(TURN_LIMIT))
                     and manifest["action_space"] == "Discrete(162)"
-                    and manifest["device"] == "cpu"
-                    and _compatible_versions(manifest["versions"],
-                                             versions()))
+                    and manifest["device"] == "cpu")
         entry = manifest["checkpoint"]
         path = Path(entry["path"])
         if (not expected or path.is_absolute() or path.parts !=
@@ -134,8 +140,7 @@ def read_manifest(run_dir, *, task=None):
                 manifest["training"]["optimizer_updates"] < 1):
             raise ValueError(
                 "Incompatible PPO artifact manifest: contract, scenario "
-                "version, slots, player types, policy spaces, runtime "
-                "versions (Python major/minor or other exact packages), "
+                "version, slots, player types, policy spaces, device, "
                 "or training evidence did not match"
             )
         return manifest

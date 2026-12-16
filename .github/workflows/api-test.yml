@@ -8,8 +8,10 @@ on:
       - 'battle_agent_rl/**'
       - 'server-side-checks.sh'
       - 'pyproject.toml'
+      - 'requirements.txt'
       - 'requirements-test.txt'
       - 'requirements-ppo.txt'
+      - 'requirements-ppo-serving.txt'
       - 'requirements-ppo-x86-serving.txt'
       - '.github/workflows/api-test.yml'
   workflow_dispatch:
@@ -30,10 +32,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-test.txt
-          pip install 'torch==2.5.1+cpu' --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements-ppo-x86-serving.txt
+          python -m pip install -r requirements.txt -r requirements-test.txt -r requirements-ppo-x86-serving.txt
 
       - name: Verify committed x86 PPO checkpoint loads
         run: |

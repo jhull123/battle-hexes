@@ -20,8 +20,9 @@ won 32 of the same 64 games. See the
 The checkpoint is available for evaluation. It is not yet a selectable game
 opponent. The 9×9 demo from 07 uses two PPO units, 162 actions, and PPO in
 the first seat. Its existing
-trainer uses `[32, 32]` hidden layers. Do not confuse those artifacts with the
-Crossroads baseline.
+trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
+SB3 2.8.0 release as new training runs. The historical Crossroads benchmark
+records its own 2.7.0 runtime.
 
 ## The basic loop
 

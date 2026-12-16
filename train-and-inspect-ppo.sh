@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")" && pwd)"
-PYTHON_BIN="$REPO_ROOT/.venv312/bin/python"
+PYTHON_BIN="${VIRTUAL_ENV:-$REPO_ROOT/.venv312}/bin/python"
 if [[ ! -x "$PYTHON_BIN" ]]; then
   PYTHON_BIN="$(command -v python3)"
 fi
