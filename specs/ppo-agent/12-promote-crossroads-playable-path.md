@@ -75,7 +75,9 @@ scenario changes, and a new game service or browser flow are outside scope.
   order against the authoritative board, including core path validation.
   Consume its ID even if fire interrupts it. Airborne may explicitly end
   movement, leaving all remaining units in place and clearing their pending
-  orders. Keep the existing combat and end-turn controls; splitting the
+  orders. The last Airborne `/move` spends its order but does not advance
+  the phase, resolve combat or hand off unless core has already ended the
+  game. Keep the explicit end-movement, combat and end-turn controls; splitting the
   human turn into requests must preserve 10's core scoring and transition
   timing. A submitted board cannot move another unit, reissue a spent order
   or rewrite the resolved board during phase transitions. For this matchup
@@ -132,7 +134,11 @@ scenario changes, and a new game service or browser flow are outside scope.
   required. Ordinary Crossroads and another ordinary batch-player game still
   work.
 - **AC-002 — Frozen serving:** The deployed image and supported local runtime
-  load the same 09 archive and policy tensors. A substituted checkpoint,
+  load the same 09 archive and policy tensors. Compare the serving manifest,
+  archive and loaded policy tensor SHA-256 digests to the values recorded in
+  the [09c benchmark evidence](evidence/09c-crossroads-benchmark.md), not just
+  to the serving bundle's own `freeze.json`. This is a release check; the
+  reusable loader need not pin historical digests. A substituted checkpoint,
   mismatched runtime, or scenario edit that preserves spaces is rejected.
   Compare release-target predictions on the 10 parity fixtures against the
   recorded x86_64 runtime; log actual identities and show the policy tensors
@@ -143,7 +149,9 @@ scenario changes, and a new game service or browser flow are outside scope.
   and another order pending. Compare resumed and uninterrupted branches for
   next order, RNG continuation, events, scores and ending. Cover exact
   receipt replay, stale version, invalid input/prediction, post-fire state,
-  once-per-side combat, an empty PPO phase and early core completion.
+  once-per-side combat, an empty PPO phase and early core completion. Verify
+  that spending the last Airborne order leaves the game in Airborne movement
+  if core is still active.
 - **AC-004 — Browser completion:** In a browser using the deployed release
   backend and its configured durable repository, select the matchup, play
   alternating turns and reload during play. Demonstrate pending PPO resume
