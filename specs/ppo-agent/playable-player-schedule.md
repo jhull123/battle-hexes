@@ -3,7 +3,7 @@
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
 [foundation schedule](implementation-schedule.md). Increments 07 and 08 are
-complete. Increment 09 is complete; increments 10–12 are planned. Mark
+complete. Increments 09 and 10 are complete; increments 11–12 are planned. Mark
 completion only after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
@@ -154,9 +154,9 @@ an immutable selection and a complete held-out report with exact replay.
 [09c evidence](evidence/09c-crossroads-benchmark.md) records 8,192 legal
 Crossroads training orders, validation-only selection of step 2,048, 768
 core-completed held-out games with zero cutoffs, and 36 exactly reproduced
-audit games with unchanged weights. The primary comparison showed weakness
-against scripted Wehrmacht (−0.500 match points, 95% interval
-[−0.625, −0.375]). The evaluated checkpoint is retained as a non-serving artifact.
+audit games with unchanged weights. The retained SB3/SB3-Contrib 2.8.0 run
+showed weakness against scripted Wehrmacht (−0.406 match points, 95% interval
+[−0.531, −0.281]). The evaluated checkpoint is retained as a non-serving artifact.
 
 **Objective:** Produce a trained Crossroads checkpoint with an honest,
 reproducible baseline comparison for the supported side.
@@ -179,7 +179,24 @@ inconclusive evidence, or weakness without using
 held-out results to select or tune the policy. Passing does not require wins
 over every baseline or imply generalization beyond the declared task.
 
+**Closeout:** Increment 09 is closed. Its evidence records point-in-time
+validation; later increments do not need to rerun the campaign, repeat its
+training smoke, or refresh its evidence. Increment 10 consumes the retained
+compatible frozen checkpoint and verifies its own ordinary-game inference
+and resume parity. New training or benchmark work belongs in a separate increment.
+
 ## 10 — Frozen-policy Crossroads inference parity
+
+**Specification:** [10-frozen-policy-crossroads-inference-parity.md](10-frozen-policy-crossroads-inference-parity.md).
+
+**Status: complete (2026-12-16).** The local Human Airborne vs. frozen PPO
+Wehrmacht game uses the retained 2,048-order selection and the existing
+version-1 codec. All nine evaluator/core replay pairs matched the actual
+model inputs, legal masks, orders, events and core results, with unchanged
+weights and exact agreement with the retained audit fields. Verified detached
+resumes after a PPO order, an Airborne hold, and an Airborne order that used
+game RNG. See [parity and resume evidence](evidence/10-crossroads-inference-parity.md)
+and [local commands](../../battle_agent_rl/PPO.md#local-crossroads-play-and-resume-increment-10-complete).
 
 **Objective:** Use the evaluated checkpoint as a frozen Crossroads core player
 against a human-controlled opponent through 07's live execution path.

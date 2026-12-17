@@ -1,6 +1,16 @@
 # How to Train PPO
 
-Here is an example!
+To check a Crossroads benchmark's progress, results and saved checksums:
+
+```bash
+./battle_agent_rl/replace-crossroads-benchmark.sh inspect /tmp/crossroads-ppo28
+./battle_agent_rl/replace-crossroads-benchmark.sh inspect --report
+```
+
+Omit the workspace to inspect the canonical bundle. `--report` adds the
+full held-out table. Inspection does not run games or load model weights.
+
+To run the campaign stages directly:
 
 ```bash
 source .venv312-ppo/bin/activate

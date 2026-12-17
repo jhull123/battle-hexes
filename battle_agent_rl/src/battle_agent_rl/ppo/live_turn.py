@@ -11,11 +11,12 @@ def finish_side(game, rng, *, score_objectives=False):
     request ordinary-game scoring; no encoder owns scoring or completion.
     """
     scorer = ObjectiveScorer() if score_objectives else None
-    if scorer:
+    if scorer and game.current_phase == "movement":
         scorer.award_hold_objectives(game)
     if game.finalize_completed_phase():
         return
-    game.end_movement()
+    if game.current_phase == "movement":
+        game.end_movement()
     if game.current_phase == "combat":
         results = Combat(game, rng=rng).resolve_combat()
         game.end_combat()

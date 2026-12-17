@@ -57,7 +57,7 @@ def initial_state(game):
         manifest["checkpoint"]["sha256"],
         "checkpoint_path": manifest["checkpoint"]["path"],
         "pending_unit_ids": list(SLOT_IDS[:2]),
-        "rng_state": json.loads(json.dumps(rng.getstate())),
+        "rng_state": encode_rng(rng),
     }
 
 
@@ -84,7 +84,7 @@ def validate_state(state, game_or_document):
     if state is None:
         raise SavedGameIncompatibleError("ppo_state_missing")
     _validate_turn_state(state, game_or_document)
-    return _restore_rng(state)
+    return restore_rng(state)
 
 
 def _validate_turn_state(state, game_or_document):
@@ -137,7 +137,11 @@ def _pending_ready(value, pending):
                units[unit_id].move for unit_id in pending)
 
 
-def _restore_rng(state):
+def encode_rng(rng):
+    return json.loads(json.dumps(rng.getstate()))
+
+
+def restore_rng(state):
     try:
         if not isinstance(state["rng_state"], list):
             raise ValueError("RNG state must be a JSON list")
@@ -168,5 +172,4 @@ def restore_state(game, state):
 
 def capture_rng(game):
     if is_ppo_game(game):
-        game.ppo_state["rng_state"] = json.loads(
-            json.dumps(game.ppo_rng.getstate()))
+        game.ppo_state["rng_state"] = encode_rng(game.ppo_rng)

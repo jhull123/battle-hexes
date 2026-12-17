@@ -18,7 +18,8 @@ The [active schedule](../specs/ppo-agent/playable-player-schedule.md)
 continues toward a Crossroads opponent; these 9×9 weights do not transfer to it.
 Core remains authoritative for rules and results. Training uses SB3-Contrib
 `MaskablePPO`. The [Crossroads benchmark](#crossroads-benchmark-increment-09-complete)
-is complete; frozen core-player parity and selectable play remain later work.
+and [local frozen-player parity](#local-crossroads-play-and-resume-increment-10-complete)
+are complete. Selectable Crossroads play remains increment 12.
 
 ## Data-driven environment (increment 08 complete)
 
@@ -211,8 +212,8 @@ ZIPs. The original scenario JSON and resolved plan are saved with the run.
 New training runs and the bundled 9×9 serving checkpoints use the same
 [`requirements-ppo.txt`](../requirements-ppo.txt) pins for Stable-Baselines3 and
 SB3-Contrib. Version 2.8.0 fixes the masked-categorical `Simplex` error that can
-interrupt training with large action spaces. For exact replay of the historical
-09c benchmark, use the checkout and SB3/SB3-Contrib 2.7.0 runtime recorded in
+interrupt training with large action spaces. The retained 09c benchmark uses
+2.8.0 on x86_64. For exact replay, use the runtime and commands recorded in
 the [09c evidence](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md#reproduce-and-inspect).
 
 From the repository root, with Python 3.12 available (x86_64 CPU example):
@@ -250,13 +251,47 @@ The [official campaign](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md)
 trained Wehrmacht for 8,192 legal orders and selected the 2,048-order snapshot
 using validation only. All 768 held-out games reached core completion with
 zero external cutoffs; 36 audit games replayed exactly in a fresh process.
-Against scripted Airborne, PPO scored −0.500 match points per game relative
-to scripted Wehrmacht (paired 95% interval [−0.625, −0.375]): weakness supported.
+Against scripted Airborne, PPO scored −0.406 match points per game relative
+to scripted Wehrmacht (paired 95% interval [−0.531, −0.281]): weakness supported.
 
 The [campaign configuration and evidence](campaigns/ppo/09-crossroads) include
-the reloadable checkpoint under `selected/`. It is a benchmark artifact and
-does not replace a serving checkpoint. Increment 10 addresses frozen core-player
-parity; selectable Crossroads play remains increment 12.
+the reloadable checkpoint under `selected/`. The same artifact powers the
+local frozen Crossroads player.
+
+## Local Crossroads play and resume (increment 10 complete)
+
+Airborne (Player 1) takes explicit console orders. The frozen 2,048-order
+checkpoint plays Wehrmacht (Player 2) directly in a core game. One input
+chooses one pending unit and destination. The prompt lists the current unit
+slots, positions, and legal indices. Invalid input can be retried; EOF or
+Ctrl+C stops play. The trace records orders, fire, combat, reinforcements,
+scores and the core result. A full game has the scenario's eight-turn limit.
+
+From the repository root, activate the Python 3.12 environment with the
+[recorded x86 CPU dependencies](#reusable-scenario-campaign-09b-complete):
+
+```sh
+export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src:$PWD/battle_hexes_api/src"
+export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m battle_hexes_api.crossroads_local --seed 190000 --save /tmp/crossroads.json
+python -m battle_hexes_api.crossroads_local --resume /tmp/crossroads.json
+python -m battle_hexes_api.crossroads_parity
+```
+
+`--save` writes a version-1 snapshot after each resolved order or empty phase.
+`--resume` updates that file unless given a different `--save` path. The saved
+pending orders and RNG belong to the same resolved board; a spent hold stays
+spent even if movement points did not change. Reload validates the bound
+checkpoint and exact evaluated scenario. It restores the core game without
+advancing it and loads the policy when Wehrmacht next needs a prediction.
+
+The parity command independently runs the evaluator and ordinary game
+on three seeds for each of random, hold and `scripted-live` Airborne. All nine
+pairs matched their inputs, orders, events and endings, and reproduced the
+retained 09 audit fields. Use `--trace PATH` to write the full trace, including
+the actual observation arrays and masks. See the
+[increment 10 evidence](../specs/ppo-agent/evidence/10-crossroads-inference-parity.md)
+for the replay and save/resume checks.
 
 ## Experimental trained 9×9 game (increment 07 complete)
 

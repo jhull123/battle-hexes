@@ -131,7 +131,7 @@ from the learner seat and `0` otherwise.
 | Snapshot cadence | After the optimizer finishes each 16th rollout (steps **2,048 / 4,096 / 6,144 / 8,192**). Save the last candidate once. All four candidates are eligible; no initialized or partially updated snapshot. |
 | Training game seeds | `20000:28193` (all ranges start-inclusive, stop-exclusive). Consume in order, one per reset. Alternate Airborne random and scripted-live by reset ordinal, starting random. Reserve up to 8,193 resets to include the automatic reset after a possible final terminal step. Log actual seeds, opponent and completed vs. partial episodes; do not cycle or silently skip seeds. |
 | Validation game seeds | `30000:30024`. Each reloaded candidate as Wehrmacht plays each seed with Airborne scripted-live and with Airborne random: **192 games** total. |
-| Held-out game seeds | `40000:40064`. Full matrix in §5: **768 games**, plus 36 exact replay checks (first three seeds, all 12 matchups) after freezing. |
+| Held-out game seeds | `190000:190064` for the retained SB3/SB3-Contrib 2.8.0 benchmark. Full matrix in §5: **768 games**, plus 36 exact replay checks (first three seeds, all 12 matchups) after freezing. |
 
 **RNG and repeatability.** SB3's model seed controls initialization and
 training sampling (Python, NumPy, Torch and Gym/action-space seeding). The
