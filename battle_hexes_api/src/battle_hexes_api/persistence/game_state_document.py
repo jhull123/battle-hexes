@@ -12,7 +12,8 @@ class Model(BaseModel):
 class Player(Model):
     name: str
     type_id: Literal[
-        "human", "random", "q-learning", "scripted", "ppo-9x9-experimental"
+        "human", "random", "q-learning", "scripted", "ppo-9x9-experimental",
+        "ppo-crossroads-frozen",
     ]
 
 

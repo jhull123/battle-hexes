@@ -17,8 +17,10 @@ reloaded it for a comparison on separate game seeds. The selected Wehrmacht
 checkpoint lost all 64 games against scripted Airborne; scripted Wehrmacht
 won 26 of the same 64 games. See the
 [benchmark report](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md).
-The checkpoint is available for evaluation. It is not yet a selectable game
-opponent. The 9×9 demo from 07 uses two PPO units, 162 actions, and PPO in
+Increment 10 uses that same checkpoint in a local core game. Its inputs,
+orders and results matched the evaluator in nine independent seeded replays.
+Local games can be saved and resumed on either side's turn. The 9×9 demo
+from 07 uses two PPO units, 162 actions, and PPO in
 the first seat. Its existing
 trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
 SB3 2.8.0 release as new training runs. The retained Crossroads checkpoint also
@@ -82,10 +84,13 @@ model compatible with another roster, board or set of input bounds.
 
 For Crossroads, **PPO plays Player 2 / Wehrmacht**. The human plays
 **Player 1 / Airborne**, and Airborne still moves first. Random, hold, or
-scripted controllers can stand in for the human in environment checks. The local
-`scenario_human` driver instead waits for each explicit human command, then uses
-the very same conversion and core execution. PPO waits until its movement turn;
-an empty turn advances without a prediction. Browser integration remains later work.
+scripted controllers can stand in for the human in environment checks. The
+[local Crossroads game](PPO.md#local-crossroads-play-and-resume-increment-10-complete)
+waits for each explicit Airborne order and drives the ordinary core game.
+The earlier `scenario_human` command drives the evaluation environment.
+Both use the same order conversion and core execution. PPO waits until its
+movement turn; an empty turn advances without a prediction. Browser
+integration remains later work.
 
 ScriptedPlayer can play either seat in an inspection game. It assigns units to
 objectives at the start and assigns reinforcements when they arrive. The game
@@ -176,6 +181,10 @@ spend an order. The environment applies the plan through the shared live-order
 workflow and keeps pending unit IDs separately from
 movement points. This matters for hold: a unit can still have all its movement
 points after using its one order. The mask excludes stale pending casualties.
+Local save/resume keeps the active side's pending list and the current random
+generator state together with the resolved board. Reloading after a hold
+doesn't give that unit another order, and the next fire or combat uses the
+same random sequence as uninterrupted play.
 
 An all-false mask means there are no legal actions. The environment must advance
 automatically or finish the episode, not ask PPO to choose from an empty menu.
@@ -313,8 +322,9 @@ quickly core can run them.
 
 The following now runs through `ScenarioEnvironment.reset()` and `step()`.
 Random, hold and live scripted controllers exercise it without a neural network.
-The thin Gym adapter and local human/PPO driver reuse these transitions; they do
-not copy rules.
+The thin Gym adapter and the environment's `scenario_human` driver reuse
+these transitions. The ordinary local game uses the same live-order and core
+phase operations, and runs until core completes.
 
 The non-learning environment resolves the opening Airborne turn before returning
 its first Wehrmacht decision. Each step applies one German order. After the
