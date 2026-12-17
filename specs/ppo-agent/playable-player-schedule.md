@@ -234,6 +234,8 @@ Crossroads and 9×9 workflows.
 
 ## 12 — Promote Crossroads through the playable path
 
+**Specification:** [12-promote-crossroads-playable-path.md](12-promote-crossroads-playable-path.md).
+
 **Objective:** Make the evaluated Crossroads player the selectable human-versus-
 PPO target through the API/UI path proven in 07.
 
