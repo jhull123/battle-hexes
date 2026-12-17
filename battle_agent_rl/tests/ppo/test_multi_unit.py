@@ -184,7 +184,6 @@ def test_gym_space_and_cpu_masked_policy():
     from battle_agent_rl.ppo.multi_unit_gym import (
         MaskedMultiUnitEnv, predict_joint_action,
     )
-    from battle_agent_rl.ppo.gym_env import MaskedBattleHexesEnv
 
     gym_env = MaskedMultiUnitEnv(cycle_limit=1)
     obs, _ = gym_env.reset(seed=2)
@@ -205,8 +204,22 @@ def test_gym_space_and_cpu_masked_policy():
     assert predict_joint_action(model, obs, gym_env.action_masks()) < 81
     for left, right in zip(weights, model.policy.parameters()):
         assert left.equal(right)
-    old_env = MaskedBattleHexesEnv()
-    old_model = MaskablePPO("MultiInputPolicy", old_env, device="cpu",
-                            n_steps=4, batch_size=2)
+
+
+def test_gym_rejects_wrong_action_space_before_prediction():
+    pytest.importorskip("gymnasium")
+    from types import SimpleNamespace
+    from gymnasium.spaces import Discrete
+    from battle_agent_rl.ppo.multi_unit_gym import (
+        MaskedMultiUnitEnv, predict_joint_action,
+    )
+
+    env = MaskedMultiUnitEnv(cycle_limit=1)
+    obs, _ = env.reset(seed=2)
+    model = SimpleNamespace(
+        observation_space=env.observation_space,
+        action_space=Discrete(25),
+        predict=lambda *a, **k: pytest.fail("predicted"),
+    )
     with pytest.raises(ValueError, match="Incompatible"):
-        predict_joint_action(old_model, obs, gym_env.action_masks())
+        predict_joint_action(model, obs, env.action_masks())

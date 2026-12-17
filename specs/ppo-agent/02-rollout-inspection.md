@@ -112,7 +112,7 @@ The delivered documentation includes copyable commands for a seeded completed ep
 - [01 — Minimal training environment](01-training-environment.md)
 - [PPO implementation schedule](implementation-schedule.md)
 - [PPO agent vision](../../battle_agent_rl/PPO.md)
-- [RL environment contract and baseline](../../battle_agent_rl/PPO.md#evidence-and-observation-audit)
+- [Historical RL environment contract and baseline](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#evidence-and-observation-audit)
 
 ## Open Questions
 

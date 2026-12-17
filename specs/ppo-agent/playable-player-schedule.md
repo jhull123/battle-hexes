@@ -2,8 +2,8 @@
 
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
-[foundation schedule](implementation-schedule.md). Increments 07 and 08 are
-complete. Increments 09 and 10 are complete; increments 11–12 are planned. Mark
+[foundation schedule](implementation-schedule.md). Increments 07–11 are
+complete; increment 12 is planned. Mark
 completion only after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
@@ -218,14 +218,19 @@ limit; an external cutoff never substitutes for a completed result.
 
 ## 11 — Retire the 5×5 engine
 
+**Status: complete.** Removed the fixed engine, launchers and legacy-only
+tests. Preserved shared artifact helpers and the 9×9 prototype and playable
+paths. Python 3.12 checks passed; the Crossroads campaign smoke, 36 retained
+audit games, and nine frozen parity pairs plus save/resume passed.
+
 **Objective:** Remove the fixed 5×5 PPO runtime, with no legacy replay path
 in the maintained tree. Keep historical evidence and preserve the supported
 Crossroads and 9×9 workflows.
 
 **Dependencies:** 09 and 10.
 
-**Implementation and completion evidence:** See the
-[retirement specification](11-retire-5x5-engine.md).
+**Specification:** [11-retire-5x5-engine.md](11-retire-5x5-engine.md).
+**Evidence:** [Retirement audit and replay results](evidence/11-retire-5x5-engine.md).
 
 ## 12 — Promote Crossroads through the playable path
 

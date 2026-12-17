@@ -24,7 +24,9 @@ from 07 uses two PPO units, 162 actions, and PPO in
 the first seat. Its existing
 trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
 SB3 2.8.0 release as new training runs. The retained Crossroads checkpoint also
-uses SB3 2.8.0 and was evaluated with the x86_64 CPU runtime.
+uses SB3 2.8.0 and was evaluated with the x86_64 CPU runtime. Increment 11
+retired the original one-unit-per-side 5×5 prototype. The scenario workflows
+and the 9×9 inspector and playable demo are the supported paths.
 
 ## The basic loop
 

@@ -62,12 +62,13 @@ def test_real_masked_learning_reload_and_frozen_legal_replay(trained):
 
 
 @pytest.mark.parametrize("field,value", [
+    ("contract", "battle-hexes-5x5-1v1-occupancy-fire-remaining-v1"),
     ("contract", "battle-hexes-crossroads-airborne-draft-v1"),
     ("contract", "battle-hexes-crossroads-wehrmacht-"
      "unit-destination-live-turnlimit8-v1"),
     ("learner_seat", 0), ("slot_ids", ["wrong"]),
     ("observation_space", {}), ("action_space", {"n": 162}),
-    ("scenario_id", "ppo_5x5"), ("scenario_version", "superseded"),
+    ("scenario_id", "other-scenario"), ("scenario_version", "superseded"),
     ("core_player_order", ["Player 2", "Player 1"]),
     ("versions", {}), ("checkpoint", {"path": "../checkpoint.zip"}),
 ])

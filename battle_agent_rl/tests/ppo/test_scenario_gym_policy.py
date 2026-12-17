@@ -160,18 +160,15 @@ def test_wrong_spaces_empty_mask_and_invalid_predictions_reject(
         ScenarioPolicy(model, crossroads_task)
 
 
-@pytest.mark.parametrize("legacy_size", [5, 9])
-def test_legacy_initialized_policy_and_changed_runtime_seat_reject(
-        crossroads_task, initialized_scenario_model, legacy_size):
+def test_9x9_policy_and_changed_runtime_seat_reject(
+        crossroads_task, initialized_scenario_model):
     from sb3_contrib import MaskablePPO
-    from battle_agent_rl.ppo.gym_env import MaskedBattleHexesEnv
     from battle_agent_rl.ppo.multi_unit_gym import MaskedMultiUnitEnv
-    env = (MaskedBattleHexesEnv() if legacy_size == 5 else
-           MaskedMultiUnitEnv(playable=True))
-    legacy = MaskablePPO("MultiInputPolicy", env,
-                         n_steps=2, batch_size=2, device="cpu", seed=0)
+
+    model = MaskablePPO("MultiInputPolicy", MaskedMultiUnitEnv(playable=True),
+                        n_steps=2, batch_size=2, device="cpu", seed=0)
     with pytest.raises(ValueError, match="Incompatible"):
-        ScenarioPolicy(legacy, crossroads_task)
+        ScenarioPolicy(model, crossroads_task)
     with pytest.raises(ValueError, match="Incompatible"):
         ScenarioPolicy(initialized_scenario_model,
                        ScenarioTask(crossroads_task.scenario, 0))
