@@ -19,7 +19,7 @@ def encode_observation(observation):
 
 
 def predict_joint_action(model, observation, mask):
-    """Reject 1v1 and other incompatible policies before prediction."""
+    """Reject incompatible policy spaces before prediction."""
     if not isinstance(model.observation_space, gym.spaces.Dict) or \
             "remaining_cycles" not in model.observation_space.spaces or \
             model.observation_space != multi_unit_observation_space(

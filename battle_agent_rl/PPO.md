@@ -8,9 +8,11 @@ Crossroads contract from later campaign/playable work and the existing 9×9 slic
 
 ## Status
 
-The 5×5 one-unit foundation (increments 01–05), 9×9 multi-unit prototype
-(06), and experimental, 10-turn 9×9 PPO opponent (07) are complete. Increment
-07 has trained checkpoints and a one-order-at-a-time API/web path; its deployed
+The fixed 5×5 engine from increments 01–05 has been retired in
+[increment 11](../specs/ppo-agent/evidence/11-retire-5x5-engine.md). The 9×9
+multi-unit prototype (06) and experimental, 10-turn PPO opponent (07) remain
+available. Increment 07 has trained checkpoints and a one-order-at-a-time
+API/web path; its deployed
 browser acceptance run covered durable saved-state resume, visible fire and
 combat retreat, and a displayed core-completed result. See the
 [acceptance evidence](../specs/ppo-agent/evidence/07-dev-browser-acceptance-2026-10-24.md).
@@ -178,7 +180,8 @@ updates, and saved/reloaded only temporary artifacts. Seed-1000 scripted replay
 completed turn 8 in 36 legal learner orders with unchanged weights; repeat runs
 matched. This proves plumbing, **not strength**. Commands, configuration and
 gate coverage: [08c evidence](../specs/ppo-agent/evidence/08-policy-integration.md).
-The serving checkpoint and selectable Crossroads opponent remain later work.
+The separately evaluated checkpoint is available for
+[local Crossroads play](#local-crossroads-play-and-resume-increment-10-complete).
 
 ## Live scripted benchmark (09a complete)
 
@@ -395,68 +398,17 @@ The [ARM64 image smoke check](../battle_hexes_api/README.md#arm64-deployment-ima
 exercises the bundled model and ordinary play under the deployment task limit.
 It does not measure production DynamoDB behavior or concurrency.
 
-## Run locally
+## Historical 5×5 foundation
 
-The earlier fixed **5×5** environment, trainer and core `PPOPlayer` are
-separate from the playable 9×9 opponent. To inspect them from the repo root:
-
-```sh
-source .venv312/bin/activate
-./inspect-ppo-rollout.sh --seed 0 --policy random --expect-ending completed
-./inspect-ppo-rollout.sh --seed 42 --step-limit 1 --policy hold --expect-ending cutoff
-./train-and-inspect-ppo.sh
-```
-
-The inspector needs no training dependencies; `./inspect-ppo-rollout.sh --help`
-and `./train-and-inspect-ppo.sh --help` show options. The trainer smoke run
-does not save a model by default. For a saved 5×5 experiment, use the commands
-in [checkpoint evaluation](#checkpoint-evaluation) below.
-
-## Checkpoint evaluation
-
-The **5×5** trainer saves snapshots into a new `--run-dir`; the evaluator
-selects a checkpoint on validation seeds and tests it on distinct held-out
-seeds. With `.venv312` active, from the repo root:
-
-```sh
-export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
-python -m battle_agent_rl.ppo.train --seed 0 --step-limit 50 \
-  --total-timesteps 512 --n-steps 64 --batch-size 32 \
-  --run-dir /tmp/ppo-5x5-run --checkpoint-interval 4
-python -m battle_agent_rl.ppo.evaluate --run-dir /tmp/ppo-5x5-run
-```
-
-The fixed 512-step experiment selected the 256-step snapshot (validation
-score 0.708). On 200 held-out seeds it scored 0.677; its paired score
-difference against center-then-hold was **-0.087** (95% interval
-[-0.160, -0.018]). The result does **not** support improvement over all
-baselines. See [spec 04](../specs/ppo-agent/04-evaluation-and-checkpoints.md)
-and the [foundation schedule](../specs/ppo-agent/implementation-schedule.md)
-for selection protocol and evidence.
-
-## Local core-game inference
-
-With a selected 5×5 checkpoint, run
-`python -m battle_agent_rl.ppo.local_game /tmp/ppo-5x5-run --seed 42`.
-`PPOPlayer.from_checkpoint(...)` loads the frozen policy on CPU, validates its
-scenario/contract/digest, and must be bound to the fixed game before play. It
-never learns during a turn. See [spec 05](../specs/ppo-agent/05-inference-player.md)
-for the Python interface and parity checks.
-
-## Evidence and observation audit
-
-The 5×5 observation contains row-major occupancy, defensive-fire readiness
-and remaining steps; its core-derived mask includes legal destinations and
-hold. Future rolls remain private. Uniform random play over seeds 0–99 won
-36, lost 44 and drew 20. A step-limit cutoff is **not** a core draw; the
-inspector audits observations and masks against core at each decision. See
-[spec 02](../specs/ppo-agent/02-rollout-inspection.md) for the audit and
-[spec 03](../specs/ppo-agent/03-masked-ppo-training.md) for reproducibility.
+The [foundation schedule](../specs/ppo-agent/implementation-schedule.md)
+retains the specifications and results. For historical replay, use the final
+pre-removal revision `4c083b368510f023f83dc56fa6f2e5201373ab58` and its
+[workflow instructions](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#run-locally).
 
 ## Multi-unit prototype
 
-Increment 06's fixed 9×9 v1 inspector is independent of both the 5×5 player
-and the trained v3 game. Inspect it without trainer dependencies using
+Increment 06's fixed 9×9 v1 inspector is independent of the trained v3 game.
+Inspect it without trainer dependencies using
 `python -m battle_agent_rl.ppo.multi_unit_inspection --seed 17 --cycle-limit 2 --policy random`
 with `PYTHONPATH=battle_agent_rl/src:battle_hexes_core/src`. The 162-action
 slot/destination mask allows only pending living units' reachable cells;

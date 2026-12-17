@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 import random
 
+from battle_hexes_core.combat.combat import Combat
+
 from .multi_unit_scenario import create_multi_unit_game
 from .multi_unit_state import joint_mask, joint_plan, slot_observation
-from .turn_resolution import resolve_combat_phase
 
 
 @dataclass(frozen=True)
@@ -84,7 +85,7 @@ class MultiUnitEnvironment:
             pending[index] = pending[index] and alive
 
     def _finish_cycle(self):
-        resolve_combat_phase(self.game, self.rng)
+        self._resolve_combat_phase()
         if not self._active():
             return
         self.game.next_player()
@@ -100,12 +101,16 @@ class MultiUnitEnvironment:
             self._move(self.slots[2:], pending, action)
             self._prune_pending(pending, (2, 3))
         if self._active():
-            resolve_combat_phase(self.game, self.rng)
+            self._resolve_combat_phase()
             self.completed_cycles += 1
             if self._active():
                 self.game.next_player()
                 if self._active():
                     self.pending = self._living((0, 1))
+
+    def _resolve_combat_phase(self):
+        Combat(self.game, rng=self.rng).resolve_combat()
+        self.game.update_game_status(finalize=True)
 
     def _transition(self, destination, fire, combats):
         status = self.game.get_game_status()

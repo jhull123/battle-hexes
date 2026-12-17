@@ -2,8 +2,8 @@
 
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
-[foundation schedule](implementation-schedule.md). Increments 07 and 08 are
-complete. Increments 09 and 10 are complete; increments 11–12 are planned. Mark
+[foundation schedule](implementation-schedule.md). Increments 07–11 are
+complete; increment 12 is planned. Mark
 completion only after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
@@ -216,24 +216,21 @@ events, scores, and endings, with unchanged policy weights. Legal human turns
 alternate with PPO turns through core completion, including the scenario turn
 limit; an external cutoff never substitutes for a completed result.
 
-## 11 — Retire or isolate the 5×5 engine
+## 11 — Retire the 5×5 engine
 
-**Objective:** Establish one actively maintained PPO decision engine.
+**Status: complete.** Removed the fixed engine, launchers and legacy-only
+tests. Preserved shared artifact helpers and the 9×9 prototype and playable
+paths. Python 3.12 checks passed; the Crossroads campaign smoke, 36 retained
+audit games, and nine frozen parity pairs plus save/resume passed.
 
-**Bounded scope:** After multi-unit training and inference are proven, decide
-and implement retirement of the 5×5 engine or explicitly justify retaining it
-solely for legacy checkpoint/evidence replay. Consolidate shared plumbing
-where practical and update entry points and documentation to match the choice.
+**Objective:** Remove the fixed 5×5 PPO runtime, with no legacy replay path
+in the maintained tree. Keep historical evidence and preserve the supported
+Crossroads and 9×9 workflows.
 
 **Dependencies:** 09 and 10.
 
-**Observable completion evidence:** A recorded decision identifies the removed
-paths or the exact legacy artifacts and replay purpose that justify retention.
-Active training and player workflows use the Crossroads-capable engine;
-retained legacy replay is demonstrably isolated and runnable. Crossroads
-training, evaluation, and inference evidence remains reproducible after the
-change; 9×9 can remain useful verification coverage after its experimental
-player selection is hidden or retired in 12.
+**Specification:** [11-retire-5x5-engine.md](11-retire-5x5-engine.md).
+**Evidence:** [Retirement audit and replay results](evidence/11-retire-5x5-engine.md).
 
 ## 12 — Promote Crossroads through the playable path
 
