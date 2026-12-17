@@ -216,24 +216,16 @@ events, scores, and endings, with unchanged policy weights. Legal human turns
 alternate with PPO turns through core completion, including the scenario turn
 limit; an external cutoff never substitutes for a completed result.
 
-## 11 — Retire or isolate the 5×5 engine
+## 11 — Retire the 5×5 engine
 
-**Objective:** Establish one actively maintained PPO decision engine.
-
-**Bounded scope:** After multi-unit training and inference are proven, decide
-and implement retirement of the 5×5 engine or explicitly justify retaining it
-solely for legacy checkpoint/evidence replay. Consolidate shared plumbing
-where practical and update entry points and documentation to match the choice.
+**Objective:** Remove the fixed 5×5 PPO runtime, with no legacy replay path
+in the maintained tree. Keep historical evidence and preserve the supported
+Crossroads and 9×9 workflows.
 
 **Dependencies:** 09 and 10.
 
-**Observable completion evidence:** A recorded decision identifies the removed
-paths or the exact legacy artifacts and replay purpose that justify retention.
-Active training and player workflows use the Crossroads-capable engine;
-retained legacy replay is demonstrably isolated and runnable. Crossroads
-training, evaluation, and inference evidence remains reproducible after the
-change; 9×9 can remain useful verification coverage after its experimental
-player selection is hidden or retired in 12.
+**Implementation and completion evidence:** See the
+[retirement specification](11-retire-5x5-engine.md).
 
 ## 12 — Promote Crossroads through the playable path
 
