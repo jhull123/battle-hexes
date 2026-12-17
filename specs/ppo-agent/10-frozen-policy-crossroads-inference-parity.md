@@ -6,7 +6,7 @@ tags: [design, ppo, inference, persistence, crossroads]
 
 # Introduction
 
-Use increment 09's evaluated Proximal Policy Optimization (PPO) checkpoint as
+Use the active Proximal Policy Optimization (PPO) checkpoint as
 the Wehrmacht player in a local core game. Prove that it sees the same inputs,
 makes the same decisions, and gets the same core results as the held-out
 evaluator under matching conditions.
@@ -18,7 +18,7 @@ for `d_day_crossroads`, version `"1"`. Human is Player 1 / Airborne (core seat
 `0`); frozen PPO is Player 2 / Wehrmacht (core seat `1`). Airborne opens every
 cycle. Deliver an ordinary core-game entry point for explicit human orders,
 live PPO orders and save/resume using 07's execution and persistence boundaries.
-Keep 08's shared decision contract and 09's selected checkpoint. Training,
+Keep 08's shared decision contract and one active checkpoint. Training,
 reselection, strength evaluation, 5×5 retirement (11), and public player
 selection, HTTP/UI promotion and serving deployment (12) are outside scope.
 
@@ -36,17 +36,15 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
 
 ## 3. Requirements, Constraints & Guidelines
 
-- **REQ-001 — Load the evaluated artifact.** Use the retained 2,048-order
-  selection in `battle_agent_rl/campaigns/ppo/09-crossroads/selected/`.
-  Verify the manifest and archive against the trusted 09 freeze identity and
-  use `playable_artifact.load_model(..., digest, task=task)` and `ScenarioPolicy`
-  for existing CPU, runtime, contract, ordered-slot and exact-space checks.
-  Verify the loaded policy's tensor digest against the freeze. Bind the digest
-  to the game at creation; never silently pick a replacement. Missing, corrupt,
-  incompatible or incorrectly selected artifacts fail before an order.
+- **REQ-001 — Load the active artifact.** Use the single replaceable
+  Crossroads selection. Verify its manifest, archive and loaded tensors against
+  the active bundle's freeze, using the existing CPU, runtime, contract,
+  ordered-slot and exact-space checks. New games use the current compatible
+  checkpoint; bind its archive digest at creation. Reject a resume if that
+  digest no longer matches. No runtime or parity check pins a historical freeze.
 - **REQ-002 — Bind the game to the evaluated configuration.** Construct or
   hydrate through core using scenario data whose normalized provenance matches
-  the frozen manifest, then use `ScenarioTask.bind_game` with the actual PPO
+  the active manifest, then use `ScenarioTask.bind_game` with the actual PPO
   player and verify the scenario ID/version, seat, turn limit and live structural
   binding. Check the authoritative scenario source, not a caller-supplied label
   for an arbitrary game. Reject mismatches even when the spaces and slot IDs
@@ -107,17 +105,19 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
 
 ## 5. Acceptance Criteria
 
-- **AC-001 — Artifact and binding:** The retained manifest, checkpoint and
-  loaded tensors match the 09 freeze. An unavailable or changed artifact,
+- **AC-001 — Artifact and binding:** The active manifest, checkpoint and
+  loaded tensors match the active freeze. New games accept compatible
+  replacements; old saves reject a changed checkpoint digest. A missing or
+  corrupt artifact,
   wrong runtime, old 5×5 or 9×9 checkpoint, incompatible contract/spaces,
   wrong seat/scenario/horizon, or same-space gameplay edit is rejected before
   prediction. Ordinary and existing 9×9 games retain their current behavior.
 - **AC-002 — Seeded parity:** For seeds `190000`, `190001`, and `190002` with
   each 09 Airborne controller (`random`, `hold`, `scripted-live`), run a fresh
   evaluation and a fresh ordinary core game with the selected PPO policy.
-  All nine pairs match the trace contract exactly and agree with the retained
-  09 audit on its recorded fields. Both paths leave policy tensors and frozen
-  files unchanged.
+  All nine pairs match the trace contract exactly using the same active
+  checkpoint, without consulting historical audit files. Both paths leave
+  policy tensors and bundle files unchanged.
 - **AC-003 — Human and core phases:** Explicit legal Airborne orders through
   the local entry point alternate with Wehrmacht turns through core completion
   in at least one full game ending at the turn limit. A repeatable submitted
@@ -146,9 +146,8 @@ selection, HTTP/UI promotion and serving deployment (12) are outside scope.
 - Provide a repeatable local parity command or test invocation that uses the
   production evaluation entry (`experiments.ppo.games.play_game` or its
   refactored equivalent) and the ordinary game driver. Capture the observation
-  actually passed to each prediction: the retained 09 audit has legal indices,
-  orders and events but does not record all observation arrays. Never feed PPO
-  decisions from one trace into the other's predictor path.
+  actually passed to each prediction. Never feed PPO decisions from one trace
+  into the other's predictor path.
 - Use fresh players and the original 09 RNG protocol. Give each run its own
   `random.Random(game_seed)` shared by core and `random` Airborne, which
   samples from sorted legal indices at the live order boundary. Reuse the
@@ -173,8 +172,8 @@ and event parity test those failures without retesting policy strength.
 - **EXT-001:** Core scenario loader, `Game` and `Player`, pathfinding, movement,
   phase transitions and objective scoring.
 - **DAT-001:** [09 campaign bundle](../../battle_agent_rl/campaigns/ppo/09-crossroads):
-  `freeze.json`, `selected/manifest.json`, `selected/checkpoint.zip`, the pinned
-  scenario and held-out audit. No unselected checkpoint or retraining is needed.
+  `freeze.json`, `selected/manifest.json`, `selected/checkpoint.zip`, and the
+  compatible scenario. No historical audit or retraining is needed.
 - **PLT-001:** Existing CPU inference libraries and 07's game codec and agent
   extension. Local verification requires no deployed service.
 

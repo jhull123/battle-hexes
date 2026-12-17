@@ -1,4 +1,4 @@
-"""Load only the evaluated increment 09 Crossroads selection."""
+"""Load the active, verified Crossroads checkpoint."""
 
 import hashlib
 import json
@@ -16,10 +16,6 @@ LEARNER_SEAT = 1
 TURN_LIMIT = 8
 CAMPAIGN_DIR = (
     Path(__file__).resolve().parents[3] / "campaigns/ppo/09-crossroads"
-)
-# Pin the retained 09c freeze; the supplied directory is only its location.
-FREEZE_SHA256 = (
-    "373e5fba0af98fbcd9543989580d9aef305510a239f07faffa008c8466c5e947"
 )
 
 
@@ -39,22 +35,38 @@ class CrossroadsArtifact:
                 "and an eight-turn limit"
             )
         try:
-            raw = (self.root / "freeze.json").read_bytes()
-            if hashlib.sha256(raw).hexdigest() != FREEZE_SHA256:
-                raise ValueError("Crossroads freeze identity mismatch")
-            freeze = json.loads(raw)
-            selected = self.root / freeze["selected_path"]
+            freeze = json.loads((self.root / "freeze.json").read_bytes())
+            if freeze["selected_path"] != "selected":
+                raise ValueError("Invalid Crossroads selected path")
+            selected = self.root / "selected"
             identity = freeze["checkpoint"]
+            hashes = [
+                identity[key] for key in (
+                    "manifest_sha256", "checkpoint_sha256", "policy_sha256"
+                )
+            ]
+            if any(
+                not isinstance(value, str) or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+                for value in hashes
+            ):
+                raise ValueError("Invalid Crossroads checkpoint identity")
             raw_manifest = (selected / "manifest.json").read_bytes()
             if (
                 hashlib.sha256(raw_manifest).hexdigest()
                 != identity["manifest_sha256"]
             ):
                 raise ValueError("Crossroads manifest identity mismatch")
+            manifest = json.loads(raw_manifest)
+            provenance = manifest["provenance"]
         except OSError as error:
             raise ValueError(
                 f"Crossroads artifact unavailable: {error}"
             ) from error
+        except (
+            KeyError, TypeError, UnicodeError, json.JSONDecodeError
+        ) as error:
+            raise ValueError("Invalid Crossroads bundle metadata") from error
         if (
             bound_digest is not None
             and bound_digest != identity["checkpoint_sha256"]
@@ -62,8 +74,7 @@ class CrossroadsArtifact:
             raise ValueError(
                 "Game-bound Crossroads checkpoint identity mismatch"
             )
-        manifest = json.loads(raw_manifest)
-        if manifest["provenance"] != provenance_record(task):
+        if provenance != provenance_record(task):
             raise ValueError(
                 "Crossroads scenario differs from the evaluated configuration"
             )

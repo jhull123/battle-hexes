@@ -1,9 +1,8 @@
-"""Compare the nine retained PPO audit games with independent core play."""
+"""Compare evaluation and independent core play for the active checkpoint."""
 
 import argparse
 from collections import defaultdict
 from dataclasses import asdict
-import gzip
 import json
 from pathlib import Path
 
@@ -144,9 +143,7 @@ def _json_values(value):
     return json.loads(json.dumps(value))
 
 
-def _pair(local, retained, identity):
-    expected = retained["game"]
-    seed, opponent = expected["seed"], expected["opponent_policy"]
+def _pair(local, seed, opponent, identity):
     checkpoint = identity["checkpoint_sha256"]
     opening = DEFAULT_SCRIPTED_OPENING
     label = f"seed={seed} opponent={opponent}"
@@ -166,12 +163,6 @@ def _pair(local, retained, identity):
     ordinary, predictions, assignments, ordinary_weights = _ordinary_game(
         local, seed, opponent, opening
     )
-    _compare(f"{label} evaluation game vs 09", _json_values(game), expected)
-    _compare(
-        f"{label} evaluation trace vs 09",
-        _json_values(evaluation),
-        retained["trace"],
-    )
     _compare(
         f"{label} ordinary trace vs evaluation",
         _json_values(ordinary),
@@ -183,7 +174,7 @@ def _pair(local, retained, identity):
     _compare(
         f"{label} scripted openings",
         _json_values(assignments),
-        expected["opening"]["scripted_assignments"],
+        _json_values(game["opening"]["scripted_assignments"]),
     )
     digests = [policy_digest(policy.model), ordinary_weights]
     _compare(
@@ -220,23 +211,11 @@ def verify(campaign_dir, trace_path=None):
     )
     before = {name: digest(campaign_dir / name) for name in paths}
     freeze = json.loads((campaign_dir / "freeze.json").read_bytes())
-    with gzip.open(campaign_dir / "held-out/audit.json.gz", "rt") as stream:
-        audit = json.load(stream)
-    _compare(
-        "audit checkpoint vs freeze",
-        audit["checkpoint"],
-        freeze["checkpoint"],
-    )
-    games = {
-        (row["game"]["seed"], row["game"]["opponent_policy"]): row
-        for row in audit["games"]
-        if row["game"]["evaluated_policy"] == PPO
-    }
     verdicts, traces = [], []
     for seed in (190000, 190001, 190002):
         for opponent in CONTROLLER_IDS:
             verdict, trace = _pair(
-                local, games[seed, opponent], freeze["checkpoint"]
+                local, seed, opponent, freeze["checkpoint"]
             )
             verdicts.append(verdict)
             if trace_path is not None:

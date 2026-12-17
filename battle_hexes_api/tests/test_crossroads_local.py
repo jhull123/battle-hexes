@@ -3,12 +3,14 @@
 from collections import deque
 import json
 import shutil
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
 import torch
 
 from battle_agent_rl.ppo import crossroads_artifact, scenario_artifact
+from battle_agent_rl.ppo.artifacts import digest
 from battle_agent_rl.ppo.crossroads_artifact import CAMPAIGN_DIR
 from battle_agent_rl.ppo.decision_actions import action_mask
 from battle_agent_rl.ppo.decision_controller import choose_action
@@ -256,18 +258,47 @@ def test_reject_wrong_artifact_runtime(local, monkeypatch):
         local.create(0)
 
 
-@pytest.mark.parametrize("relative_path,error", [
-    ("freeze.json", "freeze identity mismatch"),
-    ("selected/manifest.json", "manifest identity mismatch"),
-])
-def test_reject_changed_frozen_metadata(tmp_path, relative_path, error):
+def test_replace_active_bundle_starts_new_games_but_rejects_old_saves(
+    local, tmp_path
+):
+    previous = local.create(0)
+    snapshot = local.save(previous)
+    shutil.copytree(CAMPAIGN_DIR / "selected", tmp_path / "selected")
+    archive = tmp_path / "selected/checkpoint.zip"
+    # Repackage a valid model to change the archive identity without training.
+    with ZipFile(archive, "a") as model_zip:
+        model_zip.comment = b"replacement archive"
+    manifest_path = archive.with_name("manifest.json")
+    manifest = json.loads(manifest_path.read_bytes())
+    manifest["checkpoint"]["sha256"] = digest(archive)
+    manifest_path.write_text(json.dumps(manifest))
+    freeze = json.loads((CAMPAIGN_DIR / "freeze.json").read_bytes())
+    freeze["checkpoint"]["checkpoint_sha256"] = digest(archive)
+    freeze["checkpoint"]["manifest_sha256"] = digest(manifest_path)
+    freeze_path = tmp_path / "freeze.json"
+    freeze_path.write_text(json.dumps(freeze))
+
+    replacement = LocalCrossroads(tmp_path)
+    new_game = replacement.create(0)
+    assert new_game.checkpoint_digest != previous.checkpoint_digest
+    assert replacement.resume(replacement.save(new_game)).pending
+    with pytest.raises(
+        SavedGameIncompatibleError, match="ppo_artifact_unavailable"
+    ):
+        replacement.resume(snapshot)
+
+    freeze["selected_path"] = "../selected"
+    freeze_path.write_text(json.dumps(freeze))
+    with pytest.raises(ValueError, match="Invalid Crossroads selected path"):
+        replacement.create(0)
+
+
+def test_reject_manifest_mismatching_active_freeze(tmp_path):
     shutil.copyfile(CAMPAIGN_DIR / "freeze.json", tmp_path / "freeze.json")
     (tmp_path / "selected").mkdir()
     path = "selected/manifest.json"
-    shutil.copyfile(CAMPAIGN_DIR / path, tmp_path / path)
-    changed = tmp_path / relative_path
-    changed.write_bytes(changed.read_bytes() + b"\n")
-    with pytest.raises(ValueError, match=error):
+    (tmp_path / path).write_bytes((CAMPAIGN_DIR / path).read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="manifest identity mismatch"):
         LocalCrossroads(tmp_path).create(0)
 
 
