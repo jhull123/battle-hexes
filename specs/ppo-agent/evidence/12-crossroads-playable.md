@@ -118,7 +118,34 @@ measure native hosted latency.
   **Crossroads on D-Day → Trained Crossroads PPO**, and use the game URL
   to reload. Airborne can hold the remaining units through **End Movement**.
 
-## Release status
+## Hosted Dev browser verification (AC-004)
 
-The hosted release browser run remains outstanding. The DynamoDB Local game
-verifies the application and durable command path locally.
+On 2026-12-18, six Chromium checks passed against the hosted web and durable
+API deployed from `750f34f644fdb48bbecf06754d2bdbff2ec87a09`
+([web deployment](https://github.com/jhull123/battle-hexes/actions/runs/50382115715),
+[API deployment](https://github.com/jhull123/battle-hexes/actions/runs/50382062914)).
+
+- **Human Airborne vs. PPO Wehrmacht:** Five successive clicks sent five
+  separate single-step movement commands for Airborne Inf. A. Defensive fire
+  on the first step of turn 2 stopped further movement. Wehrmacht used a
+  different unit for each order.
+- **Fresh-session PPO resume:** With the first PPO response withheld after
+  commit, a new Chromium context loaded the identical version-9 snapshot.
+  B / Inf. Zug was already spent. Only A / Inf. Zug and Crossroads Feldwache
+  acted at versions 10 and 11, then control returned to Airborne.
+- **Scripted Airborne vs. PPO Wehrmacht:** Reloaded after the turn-2 Scripted
+  movement batch committed at version 7 but before the browser received the
+  response. Versions remained contiguous, with one Scripted movement batch
+  per turn and no duplicated or skipped handoffs. StuG. III Zug A and MG
+  Trupp A arrived on turn 3. Scripted Airborne won 3–0 by objective control
+  at the turn-8 limit (version 50). The browser dialog matched the API before
+  and after terminal reload, and the final API snapshot was unchanged.
+- **Regression checks:** Ordinary Human vs. Random Crossroads movement passed.
+  Scripted movement also recovered from a forced stale-version response
+  without submitting a second batch.
+
+Run the four committed checks from `battle-hexes-web` with
+`BATTLE_HEXES_E2E_LIVE_URL=https://dev.battlehexes.com npx playwright test crossroads --workers=1`.
+Two supplemental checks adapted those regressions for a fresh Chromium
+context during PPO movement and a terminal reload. This hosted run did not
+rerun offline parity, remeasure container limits, or assess policy strength.
