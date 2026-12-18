@@ -237,8 +237,8 @@ Crossroads and 9×9 workflows.
 **Specification:** [12-promote-crossroads-playable-path.md](12-promote-crossroads-playable-path.md).
 
 **Status:** Local browser play and durable resume, ARM64 parity, and the
-ARM64 image smoke check have passed. The hosted release browser run remains
-outstanding. See the [increment 12 evidence](evidence/12-crossroads-playable.md).
+ARM64 image smoke check have passed. Hosted Dev browser verification (AC-004)
+also passed on `750f34f`. See the [increment 12 evidence](evidence/12-crossroads-playable.md).
 
 **Objective:** Make the evaluated Crossroads player the selectable human-versus-
 PPO target through the API/UI path proven in 07.
