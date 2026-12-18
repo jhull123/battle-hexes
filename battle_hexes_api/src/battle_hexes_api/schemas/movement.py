@@ -45,7 +45,9 @@ class DefensiveFireEventModel(ApiBaseModel):
 
     @staticmethod
     def _message_for(result: Any) -> str:
-        if result.outcome == "retreat":
+        if result.outcome == "eliminated":
+            return "Defensive fire eliminated the target during retreat."
+        if result.outcome in ("retreat", "retreated"):
             if result.retreat_destination is None:
                 return (
                     "Defensive fire eliminated the target during retreat."
@@ -105,6 +107,7 @@ class MovementResponseModel(ApiBaseModel):
         *,
         game_version: int | None = None,
         scenario_version: str | None = None,
+        scenario=None,
     ) -> "MovementResponseModel":
         """Build a response model from a core game and movement result."""
 
@@ -118,7 +121,7 @@ class MovementResponseModel(ApiBaseModel):
             game_status=getattr(movement_resolution, "game_status", None),
         )
         sparse_board.game_version = game_version
-        game_model = GameModel.from_game(game)
+        game_model = GameModel.from_game(game, scenario)
         game_model.game_version = game_version
         game_model.scenario_version = scenario_version
         current_player = (

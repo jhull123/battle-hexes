@@ -1,5 +1,32 @@
 """Shared command-adapter behavior."""
 
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class MovementCommandResult:
+    plans: tuple
+    movement_resolution: object
+
+
+@dataclass(frozen=True)
+class CombatCommandResult:
+    combat_results: object
+
+
+def apply_plans(game, plans) -> tuple[MovementCommandResult, bool]:
+    plans = tuple(plans)
+    resolution = game.apply_movement_plans(plans)
+    finalized = game.finalize_completed_movement()
+    if finalized:
+        resolution.game_status = game.get_game_status()
+    return MovementCommandResult(plans, resolution), finalized
+
+
+def apply_player_movement(game) -> tuple[MovementCommandResult, bool]:
+    game.prepare_movement_phase()
+    return apply_plans(game, game.get_current_player().movement())
+
 
 class GameAlreadyCompletedError(RuntimeError):
     """Raised when a command targets a game that has already completed."""

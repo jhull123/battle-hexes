@@ -1,4 +1,4 @@
-"""Bounded playable masked-PPO smoke trainer."""
+"""Bounded scenario masked-PPO trainer."""
 
 import argparse
 from collections import Counter
@@ -8,8 +8,9 @@ from sb3_contrib import MaskablePPO
 from stable_baselines3.common.callbacks import BaseCallback
 
 from .artifacts import policy_digest
-from .multi_unit_gym import MaskedMultiUnitEnv
-from .playable_artifact import save_run
+from .scenario_artifact import save_run
+from .scenario_gym import MaskedScenarioEnv
+from .scenario_manifest import POLICY_KWARGS, interface_record
 from .snapshot_ppo import SnapshotPPO
 
 
@@ -35,21 +36,6 @@ class Recorder(BaseCallback):
         return True
 
 
-def _training_environment(seed, task, cycle_limit, opponent_policy,
-                          episode_plan):
-    if task is None:
-        if (cycle_limit is not None or opponent_policy != "random"
-                or episode_plan is not None):
-            raise ValueError("Scenario options require an explicit task")
-        return (MaskedMultiUnitEnv(training_seed=seed, playable=True),
-                {"net_arch": [32, 32]})
-    from .scenario_gym import MaskedScenarioEnv
-    from .scenario_manifest import POLICY_KWARGS
-    return (MaskedScenarioEnv(task, cycle_limit, opponent_policy, seed,
-                              episode_plan=episode_plan),
-            POLICY_KWARGS)
-
-
 def _learn(model, recorder, total_timesteps):
     recorder.initial_policy_digest = policy_digest(model)
 
@@ -69,20 +55,17 @@ def _learn(model, recorder, total_timesteps):
     return changed
 
 
-def fit(seed, total_timesteps, n_steps, batch_size, *, task=None,
+def fit(seed, total_timesteps, n_steps, batch_size, *, task,
         cycle_limit=None, opponent_policy="random", episode_plan=None,
         after_update=None, algorithm_kwargs=None):
     """Run the existing single CPU trainer with optional campaign hooks."""
-    env, policy_kwargs = _training_environment(
-        seed, task, cycle_limit, opponent_policy, episode_plan,
-    )
+    env = MaskedScenarioEnv(task, cycle_limit, opponent_policy, seed,
+                            episode_plan=episode_plan)
     algorithm = SnapshotPPO if after_update is not None else MaskablePPO
     model = algorithm("MultiInputPolicy", env, seed=seed, device="cpu",
                       n_steps=n_steps, batch_size=batch_size, verbose=0,
-                      policy_kwargs=policy_kwargs, **(algorithm_kwargs or {}))
-    if task is not None:
-        from .scenario_manifest import interface_record
-        model.scenario_interface = interface_record(task)
+                      policy_kwargs=POLICY_KWARGS, **(algorithm_kwargs or {}))
+    model.scenario_interface = interface_record(task)
     recorder = Recorder(capture_actions=episode_plan is not None)
     if after_update is not None:
         model.snapshot_hook = lambda m: after_update(m, env, recorder)
@@ -106,7 +89,7 @@ def _validate_training_config(seed, total_timesteps, n_steps, batch_size,
         raise ValueError("Run directory already exists")
 
 
-def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task=None,
+def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
           cycle_limit=None, opponent_policy="random"):
     _validate_training_config(seed, total_timesteps, n_steps, batch_size,
                               run_dir)
@@ -136,9 +119,10 @@ def main():
     parser.add_argument("--n-steps", type=int, default=16)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--run-dir", required=True)
-    parser.add_argument("--scenario")
+    parser.add_argument("--scenario", required=True)
     parser.add_argument("--scenario-dir")
-    parser.add_argument("--learner-seat", type=int, choices=(0, 1))
+    parser.add_argument("--learner-seat", type=int, choices=(0, 1),
+                        required=True)
     parser.add_argument("--cycle-limit", type=int)
     parser.add_argument("--opponent-policy", choices=("random", "hold"),
                         default="random")
@@ -146,13 +130,10 @@ def main():
     scenario = args.pop("scenario")
     scenario_dir = args.pop("scenario_dir")
     seat = args.pop("learner_seat")
-    if bool(scenario) != (seat is not None) or (scenario_dir and not scenario):
-        parser.error("--scenario and --learner-seat must be selected together")
-    if scenario:
-        from .scenario_task import ScenarioTask
-        args["task"] = ScenarioTask.load(
-            scenario, learner_seat=seat,
-            scenario_dir=Path(scenario_dir) if scenario_dir else None)
+    from .scenario_task import ScenarioTask
+    args["task"] = ScenarioTask.load(
+        scenario, learner_seat=seat,
+        scenario_dir=Path(scenario_dir) if scenario_dir else None)
     train(**args)
 
 

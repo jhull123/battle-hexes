@@ -12,7 +12,7 @@ from battle_hexes_core.scenario.scenario_loader import (
 )
 from battle_hexes_core.scoring.objective_scorer import ObjectiveScorer
 
-from battle_agent_rl.ppo.playable_scenario import LocalPlayer
+from battle_agent_rl.ppo.local_player import LocalPlayer
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
 from battle_agent_rl.ppo.decision_actions import (
     action_mask, action_plan, pending_at_movement_start,

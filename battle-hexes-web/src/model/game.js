@@ -254,7 +254,9 @@ export class Game {
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'combatResultsTable')) {
       this.#combatResultsTable = state.combatResultsTable;
     }
-    if (Object.prototype.hasOwnProperty.call(responseData ?? {}, 'scores')) {
+    if (Object.hasOwn(state, 'scores')) {
+      this.updateScores(state.scores);
+    } else if (Object.hasOwn(responseData, 'scores')) {
       this.updateScores(responseData.scores);
     }
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'turnLimit')

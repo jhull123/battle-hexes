@@ -17,8 +17,8 @@ from battle_agent_rl.experiments.ppo.games import play_game
 from battle_agent_rl.experiments.ppo import store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
-from battle_agent_rl.ppo.multi_unit_train import fit
-from battle_agent_rl.ppo.playable_artifact import read_manifest
+from battle_agent_rl.ppo.scenario_train import fit
+from battle_agent_rl.ppo.scenario_artifact import read_manifest
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from battle_agent_rl.scripted import ScriptedOpening

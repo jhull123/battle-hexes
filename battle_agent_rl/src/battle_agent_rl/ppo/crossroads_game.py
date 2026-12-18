@@ -16,8 +16,8 @@ from .decision_actions import (
 )
 from .decision_binding import bind_decision
 from .decision_observation import observation
-from .live_turn import apply_live_plan, finish_side
-from .playable_scenario import LocalPlayer
+from .live_turn import apply_live_plan, close_movement, end_side, finish_side
+from .local_player import LocalPlayer
 
 
 class CrossroadsPpoPlayer(LocalPlayer):
@@ -28,6 +28,10 @@ class CrossroadsPpoPlayer(LocalPlayer):
         raise RuntimeError("Crossroads PPO requires one live order at a time")
 
 
+class CheckpointUnavailable(ValueError):
+    """The game-bound checkpoint could not be loaded for prediction."""
+
+
 @dataclass(frozen=True)
 class OrderResult:
     order: dict | None
@@ -35,6 +39,7 @@ class OrderResult:
     state: dict
     observation: dict | None = None
     mask: np.ndarray | None = None
+    plan: object = None
 
 
 class CrossroadsGame:
@@ -107,7 +112,8 @@ class CrossroadsGame:
         """Reconnect state only after the codec validates and hydrates it."""
         session = cls._bind(game, task, artifact, checkpoint_digest, rng)
         game.defensive_fire_resolver.rng = rng
-        session._pending.update(pending)
+        if session._active_binding() is not None:
+            session._pending.update(pending)
         return session
 
     @property
@@ -163,14 +169,29 @@ class CrossroadsGame:
         self._require_orders(self.airborne)
         return self._apply(self.airborne, action)
 
+    def close_airborne_movement(self):
+        close_movement(self.game)
+        self._start_movement()
+
+    def end_airborne_turn(self):
+        end_side(self.game)
+        self._start_movement()
+
+    @property
+    def ppo_movement(self):
+        return self._active_binding() is self._wehrmacht
+
     def play_ppo_order(self):
         self._require_orders(self._wehrmacht)
         inputs = observation(self._wehrmacht, self._pending)
         mask = action_mask(self._wehrmacht, self._pending)
         if self._policy is None:
-            self._policy, _ = self._artifact.load_policy(
-                self.task, self.checkpoint_digest
-            )
+            try:
+                self._policy, _ = self._artifact.load_policy(
+                    self.task, self.checkpoint_digest,
+                )
+            except (ValueError, ImportError) as error:
+                raise CheckpointUnavailable(str(error)) from error
         action = self._policy.predict(inputs, mask)
         return self._apply(self._wehrmacht, action, inputs, mask)
 
@@ -192,7 +213,7 @@ class CrossroadsGame:
                 "Cannot advance while orders are pending or play is complete"
             )
         offsets = self._event_offsets()
-        finish_side(self.game, self.rng, score_objectives=True)
+        finish_side(self.game, self.rng)
         self.game.finalize_completed_phase()
         self._start_movement()
         return OrderResult(None, self._events(offsets), self.state())
@@ -207,15 +228,19 @@ class CrossroadsGame:
             "unit_id": plan.unit.id,
             "path": tuple((tile.row, tile.column) for tile in plan.path),
         }
-        apply_live_plan(
-            self.game, plan, self._pending, self.rng, score_objectives=True
+        self._resolve(binding, plan)
+        return OrderResult(
+            order, self._events(offsets), self.state(), inputs, mask, plan
         )
-        self.game.finalize_completed_phase()
+
+    def _resolve(self, binding, plan):
+        resolution = apply_live_plan(
+            self.game, plan, self._pending, self.rng,
+        )
+        resolution.game_status = self.game.get_game_status()
         if self.completed or self._active_binding() is not binding:
             self._start_movement()
-        return OrderResult(
-            order, self._events(offsets), self.state(), inputs, mask
-        )
+        return resolution
 
     def state(self):
         status = self.game.get_game_status()
@@ -248,3 +273,12 @@ class CrossroadsGame:
             key: [asdict(e) for e in events[offsets[key]:]]
             for key, events in self._histories().items()
         }
+
+
+class BrowserCrossroadsGame(CrossroadsGame):
+    """Use a live-order ledger only for the browser game's PPO player."""
+
+    def _active_binding(self):
+        return super()._active_binding() if (
+            self.game.current_player is self._wehrmacht.learner
+        ) else None

@@ -17,10 +17,10 @@ COPY battle_hexes_api ./battle_hexes_api
 # Make source packages importable
 ENV PYTHONPATH=/app/battle_hexes_core/src:/app/battle_agent_rl/src:/app/battle_hexes_api/src
 
-# Training can use the pinned ARM64 runtime without requiring an old artifact.
+# Serve the evaluated bundle copied with battle_agent_rl.
 FROM ppo-training AS api
-ENV BATTLE_HEXES_PPO_RUN_DIR=/app/battle_agent_rl/archive/ppo/arm64
-RUN python -c "import os; from battle_agent_rl.ppo.playable_artifact import load_model; load_model(os.environ['BATTLE_HEXES_PPO_RUN_DIR'])"
+ENV BATTLE_HEXES_PPO_RUN_DIR=/app/battle_agent_rl/campaigns/ppo/09-crossroads
+ENV OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 # Expose API port
 WORKDIR /app/battle_hexes_api

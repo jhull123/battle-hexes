@@ -1,6 +1,6 @@
 """Non-learning scenario environment: live orders, core turns and endings."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import random
 
 from battle_hexes_core.scoring.objective_scorer import ObjectiveScorer
@@ -11,12 +11,21 @@ from .decision_actions import (
 from .decision_binding import bind_decision
 from .decision_observation import observation
 from .live_turn import apply_live_plan, finish_side
-from .multi_unit_environment import Transition
 from .scenario_controllers import (
     DEFAULT_SCRIPTED_OPENING, controller_action, scripted_openings,
     scripted_player_factory,
     validate_controller,
 )
+
+
+@dataclass(frozen=True)
+class Transition:
+    observation: dict
+    legal_action_mask: tuple[bool, ...]
+    reward: int
+    terminated: bool
+    truncated: bool
+    info: dict
 
 
 class ScenarioEnvironment:
@@ -98,8 +107,7 @@ class ScenarioEnvironment:
         _, plan = action_plan(self.binding, self.pending, action)
         offsets = self._event_offsets()
         orders = [self._order_record(self.binding, action, plan)]
-        apply_live_plan(self.game, plan, self.pending, self.rng,
-                        score_objectives=True)
+        apply_live_plan(self.game, plan, self.pending, self.rng)
         self.decision_count += 1
         self._advance(orders)
         return self._transition(offsets, orders)
@@ -127,7 +135,7 @@ class ScenarioEnvironment:
                 self.pending = set(pending_at_movement_start(binding))
                 self._turn_key = key
             if not self.pending:
-                finish_side(self.game, self.rng, score_objectives=True)
+                finish_side(self.game, self.rng)
             elif binding is self.binding:
                 return
             else:
@@ -141,8 +149,7 @@ class ScenarioEnvironment:
         action = controller_action(binding, self.pending, policy, self.rng)
         _, plan = action_plan(binding, self.pending, action)
         orders.append(self._order_record(binding, action, plan))
-        apply_live_plan(self.game, plan, self.pending, self.rng,
-                        score_objectives=True)
+        apply_live_plan(self.game, plan, self.pending, self.rng)
 
     def _order_record(self, binding, action, plan):
         return {"role": "learner" if binding is self.binding else "opponent",

@@ -170,8 +170,8 @@ esac
 
 work_dir=$(realpath -m -- "$2")
 case "$work_dir/" in
-    "$bundle/"*|"$repo_root/battle_agent_rl/archive/ppo/"*)
-        die "Choose a workspace outside the canonical and serving bundles."
+    "$bundle/"*)
+        die "Choose a workspace outside the canonical serving bundle."
         ;;
 esac
 config="$work_dir/campaign.json"

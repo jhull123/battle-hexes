@@ -1,19 +1,14 @@
 import { PpoPlayer } from '../../src/player/ppo-player.js';
-import { MovementAnimator } from '../../src/animation/movement-animator.js';
-import { applyMovementResponse } from '../../src/model/movement-response-handler.js';
+import { animateLiveOrder, applyMovementResponse } from '../../src/model/movement-response-handler.js';
 
-jest.mock('../../src/animation/movement-animator.js', () => ({
-  MovementAnimator: jest.fn(),
-}));
 jest.mock('../../src/model/movement-response-handler.js', () => ({
+  animateLiveOrder: jest.fn(),
   applyMovementResponse: jest.fn(),
 }));
 
 test('PPO applies and acknowledges each live order before requesting another', async () => {
   const sequence = [];
-  MovementAnimator.mockImplementation(() => ({
-    animate: async () => { sequence.push('animate'); },
-  }));
+  animateLiveOrder.mockImplementation(async () => { sequence.push('animate'); });
   applyMovementResponse.mockImplementation(() => { sequence.push('fire'); });
   const first = { plan: { unitId: 'learner-0', path: [{ row: 3, column: 2 }] },
     game: { ppoTurn: { pendingUnitIds: ['learner-1'] } } };
@@ -28,6 +23,7 @@ test('PPO applies and acknowledges each live order before requesting another', a
   };
   const player = new PpoPlayer('Learner', [], { service });
   let active = player;
+  const opponent = { isHuman: () => false, play: jest.fn() };
   const board = { getHex: () => ({}) };
   const game = {
     ppoTurn: { pendingUnitIds: ['learner-0', 'learner-1'] },
@@ -40,7 +36,7 @@ test('PPO applies and acknowledges each live order before requesting another', a
     applyApiState: (response) => {
       sequence.push('state');
       game.ppoTurn = response.game.ppoTurn;
-      if (game.ppoTurn.pendingUnitIds.length === 0) active = null;
+      if (game.ppoTurn.pendingUnitIds.length === 0) active = opponent;
     },
   };
   await player.play(game);
@@ -49,28 +45,25 @@ test('PPO applies and acknowledges each live order before requesting another', a
     'request', 'animate', 'fire', 'state', 'ack',
   ]);
   expect(service.orderPpo).toHaveBeenCalledTimes(2);
+  expect(opponent.play).toHaveBeenCalledTimes(1);
+  expect(opponent.play).toHaveBeenCalledWith(game);
 });
 
-test('PPO hands off to a CPU opponent after the last order is applied', async () => {
+test('PPO closes an empty movement phase without animating a move', async () => {
   const sequence = [];
-  MovementAnimator.mockImplementation(() => ({
-    animate: async () => { sequence.push('animate'); },
-  }));
+  animateLiveOrder.mockClear();
   applyMovementResponse.mockImplementation(() => { sequence.push('fire'); });
-  const cpu = {
-    isHuman: () => false,
-    play: jest.fn(() => { sequence.push('cpu-turn'); }),
-  };
+  const human = { isHuman: () => true };
   const service = {
     orderPpo: jest.fn(async () => ({
-      plan: { unitId: 'learner-0', path: [{ row: 3, column: 2 }] },
+      plan: null,
     })),
     acknowledgeResponseApplication: jest.fn(() => { sequence.push('ack'); }),
   };
   const player = new PpoPlayer('Learner', [], { service });
   let active = player;
   const game = {
-    ppoTurn: { pendingUnitIds: ['learner-0'] },
+    ppoTurn: { pendingUnitIds: [] },
     isGameOver: () => false,
     getCurrentPlayer: () => active,
     getCurrentPhase: () => 'Movement',
@@ -80,12 +73,13 @@ test('PPO hands off to a CPU opponent after the last order is applied', async ()
     applyApiState: () => {
       sequence.push('state');
       game.ppoTurn.pendingUnitIds = [];
-      active = cpu;
+      active = human;
     },
   };
   await player.play(game);
-  expect(cpu.play).toHaveBeenCalledWith(game);
-  expect(sequence).toEqual(['animate', 'fire', 'state', 'ack', 'cpu-turn']);
+  expect(service.orderPpo).toHaveBeenCalledTimes(1);
+  expect(animateLiveOrder).not.toHaveBeenCalled();
+  expect(sequence).toEqual(['fire', 'state', 'ack']);
 });
 
 test('PPO order failure shows the replaced-checkpoint message', async () => {

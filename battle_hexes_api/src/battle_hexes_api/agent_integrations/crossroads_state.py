@@ -1,6 +1,11 @@
-"""Crossroads adapter for the local version-1 agent snapshot boundary."""
+"""Crossroads adapter for the version-1 agent snapshot boundary."""
 
+import json
+import logging
 import math
+import random
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from battle_agent_rl.ppo.crossroads_artifact import (
     SCENARIO_ID,
@@ -8,24 +13,82 @@ from battle_agent_rl.ppo.crossroads_artifact import (
 )
 from battle_agent_rl.ppo.crossroads_game import (
     CrossroadsGame,
-    CrossroadsPpoPlayer,
 )
-from battle_hexes_api.gamecreator import SampleHumanPlayer
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
+from battle_hexes_api.player_types import list_player_types
 
-from .ppo_state import PpoState, encode_rng, restore_rng
+
+TYPE_ID = "ppo-crossroads-frozen"
+PLAYER_TYPES = ("human", TYPE_ID)
+logger = logging.getLogger(__name__)
 
 
-PLAYER_TYPES = ("human", "ppo-crossroads-frozen")
+def supports_crossroads_matchup(scenario_id, player_types):
+    return (
+        scenario_id == SCENARIO_ID and len(player_types) == 2
+        and player_types[1] == TYPE_ID
+        and player_types[0] in {
+            player.id for player in list_player_types() if player.id != TYPE_ID
+        }
+    )
+
+
+class PpoState(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    contract: str
+    checkpoint_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    checkpoint_path: str
+    pending_unit_ids: list[str]
+    rng_state: list
+
+
+def _tuples(value):
+    if isinstance(value, list):
+        return tuple(_tuples(item) for item in value)
+    return value
+
+
+def restore_rng(raw):
+    rng = random.Random()
+    try:
+        rng.setstate(_tuples(raw))
+    except (TypeError, ValueError, IndexError) as error:
+        raise SavedGameIncompatibleError("ppo_rng_state") from error
+    return rng
+
+
+def turn_projection(game):
+    session = getattr(game, "crossroads_session", None)
+    if not isinstance(session, CrossroadsGame):
+        return {}
+    pending = session.pending if session.ppo_movement else ()
+    return {
+        "ppo_turn": {
+            "contract": session.task.contract,
+            "checkpoint_digest": session.checkpoint_digest,
+            "pending_unit_ids": pending,
+        },
+    }
+
+
+def crossroads_scenario(game):
+    session = getattr(game, "crossroads_session", None)
+    if isinstance(session, CrossroadsGame):
+        return session.task.scenario.to_core()
+    return None
 
 
 class CrossroadsSnapshots:
-    def __init__(self, task, artifact):
+    def __init__(self, task, artifact, *, session_type=CrossroadsGame):
         self._task = task
         self._artifact = artifact
+        self._session_type = session_type
 
     def select(self, scenario_id, player_types):
-        if scenario_id != SCENARIO_ID or tuple(player_types) != PLAYER_TYPES:
+        if (not supports_crossroads_matchup(scenario_id, player_types)
+                or (self._session_type is CrossroadsGame
+                    and tuple(player_types) != PLAYER_TYPES)):
             raise SavedGameIncompatibleError("ppo_scenario_or_seat")
         return self
 
@@ -39,11 +102,8 @@ class CrossroadsSnapshots:
 
     @staticmethod
     def create_player(type_id, name, factions, board):
-        if type_id == PLAYER_TYPES[1]:
-            return CrossroadsPpoPlayer(name)
-        if type_id == PLAYER_TYPES[0]:
-            return SampleHumanPlayer(name, factions, board)
-        raise SavedGameIncompatibleError("ppo_scenario_or_seat")
+        from battle_hexes_api.gamecreator import GameCreator
+        return GameCreator._create_player(type_id, name, factions, board)
 
     def encode_state(self, game):
         session = game.crossroads_session
@@ -55,7 +115,7 @@ class CrossroadsSnapshots:
             "checkpoint_digest": session.checkpoint_digest,
             "checkpoint_path": "checkpoint.zip",
             "pending_unit_ids": list(session.pending),
-            "rng_state": encode_rng(session.rng),
+            "rng_state": json.loads(json.dumps(session.rng.getstate())),
         }
 
     def validate_state(self, document, scenario):
@@ -70,14 +130,18 @@ class CrossroadsSnapshots:
         self._validate_pending(document, scenario, state)
         try:
             self._artifact.validate(self._task, state.checkpoint_digest)
-        except ValueError as error:
+        except (ValueError, ImportError) as error:
+            logger.warning(
+                "Saved Crossroads game %s: checkpoint %s unavailable: %s",
+                document.game_id, state.checkpoint_digest, error,
+            )
             raise SavedGameIncompatibleError(
                 "ppo_artifact_unavailable"
             ) from error
 
     def restore_state(self, game, document):
         state, rng = self._parse_state(document)
-        game.crossroads_session = CrossroadsGame._restore_hydrated(
+        game.crossroads_session = self._session_type._restore_hydrated(
             game,
             self._task,
             self._artifact,
@@ -110,17 +174,17 @@ class CrossroadsSnapshots:
             )
         ):
             raise SavedGameIncompatibleError("ppo_rng_state")
-        return state, restore_rng(state.model_dump())
+        return state, restore_rng(raw)
 
     def _validate_pending(self, document, scenario, state):
         spec = self._task.spec
         slot_ids = ()
         if document.current_phase == "movement" and not document.terminal:
-            slot_ids = (
-                spec.learner_ids
-                if document.current_player_name == document.players[1].name
-                else spec.opponent_ids
-            )
+            if document.current_player_name == document.players[1].name:
+                slot_ids = spec.learner_ids
+            elif document.players[0].type_id == "human":
+                # Local parity saves and older Human browser saves.
+                slot_ids = spec.opponent_ids
         pending = set(state.pending_unit_ids)
         if state.pending_unit_ids != [
             unit_id for unit_id in slot_ids if unit_id in pending

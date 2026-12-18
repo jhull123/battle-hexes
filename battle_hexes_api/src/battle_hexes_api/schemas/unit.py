@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING
 
+from pydantic import Field
+
 from .api_model import ApiBaseModel
 
 if TYPE_CHECKING:  # pragma: no cover - imported for typing only
@@ -21,9 +23,13 @@ class UnitModel(ApiBaseModel):
     row: int
     column: int
     defensive_fire_available: bool = True
+    movement_points_remaining: int | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
 
     @classmethod
-    def from_unit(cls, unit: "Unit") -> "UnitModel":
+    def from_unit(cls, unit: "Unit", *,
+                  include_movement_points=False) -> "UnitModel":
         """Create a unit model from a core :class:`Unit`."""
 
         return cls(
@@ -38,6 +44,10 @@ class UnitModel(ApiBaseModel):
             row=unit.row,
             column=unit.column,
             defensive_fire_available=unit.defensive_fire_available,
+            movement_points_remaining=(
+                unit.current_turn_movement_points_remaining
+                if include_movement_points else None
+            ),
         )
 
 

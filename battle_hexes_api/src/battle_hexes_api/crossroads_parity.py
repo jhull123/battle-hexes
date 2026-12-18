@@ -202,8 +202,8 @@ def _pair(local, seed, opponent, identity):
     }
 
 
-def verify(campaign_dir, trace_path=None):
-    local = LocalCrossroads(campaign_dir)
+def verify(campaign_dir, trace_path=None, *, serving=False, reference=None):
+    local = LocalCrossroads(campaign_dir, serving=serving)
     paths = (
         "freeze.json",
         "selected/manifest.json",
@@ -218,7 +218,7 @@ def verify(campaign_dir, trace_path=None):
                 local, seed, opponent, freeze["checkpoint"]
             )
             verdicts.append(verdict)
-            if trace_path is not None:
+            if trace_path is not None or reference is not None:
                 traces.append({**verdict, **trace})
     after = {name: digest(campaign_dir / name) for name in paths}
     _compare("frozen files after play", after, before)
@@ -231,12 +231,20 @@ def verify(campaign_dir, trace_path=None):
             "version": local.task.scenario_version,
             "sha256": provenance_record(local.task)["sha256"],
         },
-        "runtime": runtime_record("crossroads_parity"),
+        "runtime": runtime_record(
+            "crossroads_parity", include_revision=not serving,
+        ),
         "pairs": verdicts,
     }
+    full_report = {**report, "pairs": traces}
+    if reference is not None:
+        expected = json.loads(reference.read_bytes())
+        for key in ("frozen_files_before", "checkpoint", "scenario", "pairs"):
+            _compare(key, _json_values(full_report[key]), expected[key])
+        report["matches_reference"] = True
     if trace_path is not None:
         with trace_path.open("x", encoding="utf-8") as stream:
-            json.dump({**report, "pairs": traces}, stream)
+            json.dump(full_report, stream)
     return report
 
 
@@ -246,9 +254,16 @@ def main():
     parser.add_argument(
         "--trace", type=Path, help="Write the full trace to a new JSON file"
     )
+    parser.add_argument("--serving", action="store_true",
+                        help="Use Crossroads serving runtime compatibility")
+    parser.add_argument("--reference", type=Path,
+                        help="Require equality with the x86_64 full trace")
     args = parser.parse_args()
     configure_cpu()
-    print(json.dumps(verify(args.campaign_dir, args.trace), indent=2))
+    print(json.dumps(verify(
+        args.campaign_dir, args.trace, serving=args.serving,
+        reference=args.reference,
+    ), indent=2))
 
 
 if __name__ == "__main__":

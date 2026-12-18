@@ -104,18 +104,18 @@ describe('title screen interactions', () => {
       .toBe('Failed to start game. Please try again.');
   });
 
-  test('keeps the scripted opponent selected when switching scenarios', async () => {
+  test('offers PPO only as Crossroads Player 2 against any ordinary player', async () => {
     mockService.listScenarios.mockResolvedValue([
       { id: 'elim_1', name: 'Scenario 1' },
       { id: 'elim_2', name: 'Scenario 2' },
-      { id: 'ppo_9x9_experimental', name: 'Elimination Demo 3' },
+      { id: 'd_day_crossroads', name: 'Crossroads on D-Day' },
     ]);
     mockService.listPlayerTypes.mockResolvedValue([
       { id: 'human', name: 'Human' },
       { id: 'random', name: 'Random Player' },
       { id: 'q-learning', name: 'Q-Learning Player' },
       { id: 'scripted', name: 'Scripted Player' },
-      { id: 'ppo-9x9-experimental', name: 'Trained 9×9 PPO' },
+      { id: 'ppo-crossroads-frozen', name: 'Trained Crossroads PPO' },
     ]);
     await import('../../src/title-screen.js');
     await flushPromises();
@@ -132,12 +132,17 @@ describe('title screen interactions', () => {
     second.value = 'scripted';
     selectScenario('elim_2');
     expect([first.value, second.value]).toEqual(['scripted', 'scripted']);
-    selectScenario('ppo_9x9_experimental');
-    expect([...first.options].map((option) => option.value)).toEqual(['ppo-9x9-experimental']);
-    expect([...second.options].map((option) => option.value)).toEqual(ordinaryTypes);
-    expect([first.value, second.value]).toEqual(['ppo-9x9-experimental', 'scripted']);
+    selectScenario('d_day_crossroads');
+    expect([...first.options].map((option) => option.value)).toEqual(ordinaryTypes);
+    expect([...second.options].map((option) => option.value))
+      .toEqual([...ordinaryTypes, 'ppo-crossroads-frozen']);
+    expect([first.value, second.value]).toEqual(['scripted', 'scripted']);
+    second.value = 'ppo-crossroads-frozen';
+    second.dispatchEvent(new Event('change'));
+    expect([...first.options].map((option) => option.value)).toEqual(ordinaryTypes);
+    expect([first.value, second.value]).toEqual(['scripted', 'ppo-crossroads-frozen']);
     selectScenario('elim_1');
     expect([...first.options].map((option) => option.value)).toEqual(ordinaryTypes);
-    expect(second.value).toBe('scripted');
+    expect([...second.options].map((option) => option.value)).toEqual(ordinaryTypes);
   });
 });

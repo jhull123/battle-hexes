@@ -19,14 +19,12 @@ won 26 of the same 64 games. See the
 [benchmark report](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md).
 Increment 10 uses that same checkpoint in a local core game. Its inputs,
 orders and results matched the evaluator in nine independent seeded replays.
-Local games can be saved and resumed on either side's turn. The 9×9 demo
-from 07 uses two PPO units, 162 actions, and PPO in
-the first seat. Its existing
-trainer uses `[32, 32]` hidden layers. Its bundled checkpoints use the same
-SB3 2.8.0 release as new training runs. The retained Crossroads checkpoint also
-uses SB3 2.8.0 and was evaluated with the x86_64 CPU runtime. Increment 11
-retired the original one-unit-per-side 5×5 prototype. The scenario workflows
-and the 9×9 inspector and playable demo are the supported paths.
+Local games can be saved and resumed on either side's turn. Increment 12
+brings that same evaluated checkpoint to the browser and removes the
+experimental 9×9 game. The Crossroads policy uses SB3 2.8.0 and was
+evaluated with the x86_64 CPU runtime. See the
+[active schedule](../specs/ppo-agent/playable-player-schedule.md) for release
+verification status.
 
 ## The basic loop
 
@@ -74,9 +72,8 @@ the production loading, binding, observation, mask and order-conversion path for
 either learner seat. It now also runs through the non-learning environment,
 including both groups' arrivals and core completion. The campaign smoke trains
 fresh weights for this map; it does not reuse Crossroads weights or prove a
-model can play another map. There is no multi-scenario training;
-the fixed 06/07 demo contracts and weights remain unchanged. For today's
-Crossroads file, the inputs and action numbers below remain the same. The
+model can play another map. There is no multi-scenario training. The inputs
+and action numbers below describe today's Crossroads file. The
 interface label remains
 `battle-hexes-unit-destination-live-v2`, reflecting scenario-derived configuration
 rather than a fixed eight-turn task. Matching that label alone does not make a
@@ -84,15 +81,21 @@ model compatible with another roster, board or set of input bounds.
 
 ## Who plays whom?
 
-For Crossroads, **PPO plays Player 2 / Wehrmacht**. The human plays
-**Player 1 / Airborne**, and Airborne still moves first. Random, hold, or
-scripted controllers can stand in for the human in environment checks. The
+For Crossroads, **PPO plays Player 2 / Wehrmacht**. **Player 1 / Airborne**
+moves first and can be Human, Random, Q-Learning, or Scripted in the browser.
+The automated players use their ordinary movement plans, and the browser
+passes control between them and PPO without waiting for a click. Random,
+hold, or scripted controllers can stand in for the human in environment checks. The
 [local Crossroads game](PPO.md#local-crossroads-play-and-resume-increment-10-complete)
 waits for each explicit Airborne order and drives the ordinary core game.
 The earlier `scenario_human` command drives the evaluation environment.
 Both use the same order conversion and core execution. PPO waits until its
-movement turn; an empty turn advances without a prediction. Browser
-integration remains later work.
+movement turn; an empty turn advances without a prediction. The browser
+lets you select an Airborne unit and click an adjacent hex to move immediately.
+Core applies terrain costs and defensive fire on each step. Click another
+adjacent hex if the unit can still move. Only the browser's PPO side uses
+one order per unit. Choose **End Movement** to leave units where they are,
+then resolve combat and end your turn as usual.
 
 ScriptedPlayer can play either seat in an inspection game. It assigns units to
 objectives at the start and assigns reinforcements when they arrive. The game
@@ -183,10 +186,11 @@ spend an order. The environment applies the plan through the shared live-order
 workflow and keeps pending unit IDs separately from
 movement points. This matters for hold: a unit can still have all its movement
 points after using its one order. The mask excludes stale pending casualties.
-Local save/resume keeps the active side's pending list and the current random
-generator state together with the resolved board. Reloading after a hold
-doesn't give that unit another order, and the next fire or combat uses the
-same random sequence as uninterrupted play.
+The local parity game saves both sides' order lists. Browser saves keep only
+PPO's pending list; Airborne resumes with its remaining movement points. Both
+save the resolved board and random generator state. Reloading after a PPO
+hold doesn't give that unit another order, and the next fire or combat uses
+the same random sequence as uninterrupted play.
 
 An all-false mask means there are no legal actions. The environment must advance
 automatically or finish the episode, not ask PPO to choose from an empty menu.

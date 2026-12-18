@@ -19,7 +19,7 @@ export class GameCreator {
     const playerTypeIds = this.#extractPlayerTypeIds(gameData);
     const turnLimit = this.#extractTurnLimit(gameData);
     const turnNumber = this.#extractTurnNumber(gameData);
-    const players = this.#getPlayers(gameData);
+    const players = this.#getPlayers(gameData, playerTypeIds);
 
     const game = new Game(
       gameData.id,
@@ -109,19 +109,13 @@ export class GameCreator {
     return null;
   }
 
-  #getPlayers(gameData) {
-    const players = new Array();
+  #getPlayers(gameData, playerTypeIds) {
     const playerFactory = new PlayerFactory();
-
-    for (let playerData of gameData.players) {
-      players.push(
-        playerFactory.createPlayer(
-          playerData.name,
-          gameData.playerTypeIds?.[0] === 'ppo-9x9-experimental'
-            && playerData.name === 'Learner' ? 'PPO' : playerData.type,
-          this.#getFactions(playerData)));
-    }
-
+    const players = gameData.players.map((player, seat) => playerFactory.createPlayer(
+      player.name,
+      playerTypeIds?.[seat] === 'ppo-crossroads-frozen' ? 'PPO' : player.type,
+      this.#getFactions(player),
+    ));
     return new Players(players, gameData.activePlayer);
   }
 
@@ -148,6 +142,9 @@ export class GameCreator {
         unitData.echelon,
         unitData.defensiveFireAvailable ?? true,
       );
+      if (Object.hasOwn(unitData, 'movementPointsRemaining')) {
+        unit.movesRemaining = unitData.movementPointsRemaining;
+      }
       board.addUnit(unit, unitData.row, unitData.column);
     }
   }

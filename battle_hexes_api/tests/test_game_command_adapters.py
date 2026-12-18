@@ -26,6 +26,7 @@ def command_game(state="in_progress"):
     game.scenario_id = "ordinary"
     game.player_type_ids = ["random", "human"]
     game.ppo_state = None
+    game.crossroads_session = None
     game.get_game_status.return_value = SimpleNamespace(state=state)
     game.finalize_completed_movement.return_value = False
     game.is_game_over.return_value = False
@@ -55,7 +56,8 @@ def test_existing_adapters_reject_completed_game_before_mutation(adapter):
 
 def test_creation_returns_scenario_metadata_after_creating_game():
     calls = []
-    request = SimpleNamespace(scenario_id="scenario", player_types=["a", "b"])
+    request = SimpleNamespace(scenario_id="scenario",
+                              player_types=["human", "random"])
     scenario = SimpleNamespace(version="7")
     created_game = object()
     creator = MagicMock()
@@ -72,7 +74,7 @@ def test_creation_returns_scenario_metadata_after_creating_game():
 
     assert calls == [
         ("scenario", "scenario"),
-        ("create", ("scenario", ["a", "b"])),
+        ("create", ("scenario", ["human", "random"])),
     ]
     assert result.game is created_game
     assert result.scenario_id == "scenario"

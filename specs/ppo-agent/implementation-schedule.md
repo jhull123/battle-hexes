@@ -202,7 +202,7 @@ identities, 162 joint unit/destination actions, live movement/fire between
 learner choices, once-per-side combat, fixed padded observations, bounded
 cycle cutoff, thin Gym adapter and audited random/hold CLI. The existing 5×5
 trainer, checkpoints and player remain unchanged. Invocation and limitations
-are in [`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#multi-unit-prototype).
+are in the [historical PPO guide](https://github.com/jhull123/battle-hexes/blob/fb8800a/battle_agent_rl/PPO.md#multi-unit-prototype).
 
 **Evidence:** Focused tests cover all four roster subsets, stable stacks and
 casualties, legal paths and NumPy actions, non-mutating invalid inputs, reversed

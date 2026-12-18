@@ -15,7 +15,7 @@ from .decision_binding import bind_decision, slots_for_game
 from .decision_bounds import bounds_for_game, validate_dimensions
 from . import decision_contract
 from .decision_contract import DecisionSpec
-from .playable_scenario import LocalPlayer
+from .local_player import LocalPlayer
 
 
 def build_scenario_game(scenario, *, player_factory=None):

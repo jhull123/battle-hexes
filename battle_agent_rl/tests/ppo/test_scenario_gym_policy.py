@@ -160,15 +160,8 @@ def test_wrong_spaces_empty_mask_and_invalid_predictions_reject(
         ScenarioPolicy(model, crossroads_task)
 
 
-def test_9x9_policy_and_changed_runtime_seat_reject(
+def test_changed_runtime_seat_rejects_policy(
         crossroads_task, initialized_scenario_model):
-    from sb3_contrib import MaskablePPO
-    from battle_agent_rl.ppo.multi_unit_gym import MaskedMultiUnitEnv
-
-    model = MaskablePPO("MultiInputPolicy", MaskedMultiUnitEnv(playable=True),
-                        n_steps=2, batch_size=2, device="cpu", seed=0)
-    with pytest.raises(ValueError, match="Incompatible"):
-        ScenarioPolicy(model, crossroads_task)
     with pytest.raises(ValueError, match="Incompatible"):
         ScenarioPolicy(initialized_scenario_model,
                        ScenarioTask(crossroads_task.scenario, 0))

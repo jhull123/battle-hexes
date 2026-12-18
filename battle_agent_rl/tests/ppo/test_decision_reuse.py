@@ -18,7 +18,7 @@ from battle_agent_rl.ppo.decision_contract import (
     action_space, observation_space,
 )
 from battle_agent_rl.ppo.decision_observation import observation
-from battle_agent_rl.ppo.playable_scenario import LocalPlayer
+from battle_agent_rl.ppo.local_player import LocalPlayer
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
 

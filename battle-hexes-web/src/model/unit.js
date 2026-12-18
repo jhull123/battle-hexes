@@ -92,6 +92,8 @@ export class Unit {
 
   getMovesRemaining() { return this.#movesRemaining; }
 
+  set movesRemaining(value) { this.#movesRemaining = value; }
+
   createMovementSnapshot() {
     return {
       containingHex: this.#containingHex,

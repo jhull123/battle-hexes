@@ -5,6 +5,7 @@ from battle_hexes_core.scenario.scenario_loader import load_scenario_data
 
 from battle_hexes_api.gamecreator import GameCreator
 from battle_hexes_api.persistence import CreatedGame
+from battle_hexes_api.player_types import list_player_types
 
 
 class CreateGameAdapter:
@@ -21,8 +22,11 @@ class CreateGameAdapter:
         self._game_creator = game_creator
 
     def __call__(self):
-        scenario = self._scenario_loader(self._request.scenario_id)
         player_types = self._request.player_types
+        supported = {definition.id for definition in list_player_types()}
+        if not supported.issuperset(player_types):
+            raise ValueError("Unsupported player type")
+        scenario = self._scenario_loader(self._request.scenario_id)
         randomized = ScriptedOpening(mode="randomized")
         openings = {
             seat: randomized for seat, type_id in enumerate(player_types)

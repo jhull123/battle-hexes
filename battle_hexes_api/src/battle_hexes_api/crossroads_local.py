@@ -27,14 +27,15 @@ from .persistence.game_state_codec import GameStateCodec
 
 
 class LocalCrossroads:
-    def __init__(self, campaign_dir=CAMPAIGN_DIR, *, scenario_dir=None):
+    def __init__(self, campaign_dir=CAMPAIGN_DIR, *, scenario_dir=None,
+                 serving=False):
         def load_source(scenario_id):
             if scenario_id != SCENARIO_ID:
                 raise ValueError("Expected Crossroads scenario")
             return load_scenario_data(scenario_id, scenario_dir=scenario_dir)
 
         self.task = ScenarioTask(load_source(SCENARIO_ID), LEARNER_SEAT)
-        self.artifact = CrossroadsArtifact(campaign_dir)
+        self.artifact = CrossroadsArtifact(campaign_dir, serving=serving)
         snapshots = CrossroadsSnapshots(self.task, self.artifact)
         self._codec = GameStateCodec(
             load_source, snapshots, player_factory=snapshots.create_player
