@@ -15,6 +15,7 @@ from battle_agent_rl.ppo.scenario_inspection import inspect
 
 @pytest.mark.parametrize("policy,opponent,cap", [
     ("hold", "hold", None), ("random", "random", None),
+    ("scripted-live", "scripted-live", None),
     ("hold", "random", 2)])
 def test_seeded_action_event_state_replay(
         crossroads_task, policy, opponent, cap):
@@ -36,6 +37,8 @@ def test_seeded_action_event_state_replay(
     assert records[1]["kind"] == "reset"
     assert len(records[1]["orders"]) == 6
     assert all(o["action"] < 1944 for o in records[1]["orders"])
+    if policy == "scripted-live":
+        assert [o["seat"] for o in records[1]["scripted_openings"]] == [0, 1]
     endings = records[-1]
     assert endings["kind"] == "ending"
     assert not endings["legal"] and endings["pending"] == [0] * 5
@@ -55,7 +58,8 @@ def test_inspector_audit_detects_stale_live_inputs(crossroads_task):
         audit_decision(env, transition)
 
 
-def test_cli_without_gym_or_trainer_and_expected_ending():
+@pytest.mark.parametrize("opponent", ["hold", "scripted-live"])
+def test_cli_without_gym_or_trainer_and_expected_ending(opponent):
     root = Path(__file__).resolve().parents[3]
     script = """
 import builtins
@@ -72,7 +76,7 @@ runpy.run_module('battle_agent_rl.ppo.scenario_inspection',
 """
     command = [sys.executable, "-c", script, "--scenario", "d_day_crossroads",
                "--learner-seat", "1", "--seed", "0", "--policy", "hold",
-               "--opponent-policy", "hold", "--cycle-limit", "1",
+               "--opponent-policy", opponent, "--cycle-limit", "1",
                "--expect-ending", "cutoff"]
     environment = {**os.environ, "PYTHONPATH": os.pathsep.join([
         str(root / "battle_agent_rl/src"),

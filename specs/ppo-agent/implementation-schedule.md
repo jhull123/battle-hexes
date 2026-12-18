@@ -2,7 +2,8 @@
 
 Increments 01–06 are completed foundation work. This document retains their
 history; the [active playable-player schedule](playable-player-schedule.md)
-continues at 07.
+continues at 07. The 5×5 runtime was retired in increment 11; its final
+pre-removal revision was `4c083b368510f023f83dc56fa6f2e5201373ab58`.
 
 ## Purpose
 
@@ -58,7 +59,7 @@ events, reward and post-step state, with
 terminal-friendly styling and step-numbered invariant failures. The audit
 added `remaining_steps` to the observation; no mask change was needed. Usage,
 the policy seed protocol and audit record are in
-[`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#evidence-and-observation-audit).
+[the pre-removal PPO guide](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#evidence-and-observation-audit).
 
 **Evidence:** Fixed seed 0/random/50 completes, while seed 42/hold/1 cuts off
 with core status in progress. Both expected-ending invocations run in
@@ -77,7 +78,7 @@ fixed dict/action spaces, current-state native action masks, seeded per-episode
 resets and namespaced end summaries; one-CPU-environment SB3-Contrib masked
 trainer with a bounded CLI, outcome counts and update metrics. Usage, inference
 mask protocol and reproducibility settings are documented in
-[`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#run-locally).
+[the pre-removal PPO guide](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#run-locally).
 An optional seeded inspection episode runs the just-trained in-memory policy
 through the existing core-audited board trace without adding checkpoints.
 
@@ -122,7 +123,7 @@ seed sets. Mask-aware SB3-Contrib evaluation pairs deterministic reloaded PPO
 against random, hold and center-then-hold in fresh games. JSON per-seed records,
 validation progression, selected-artifact identity, held-out table and 10,000
 resample paired intervals are documented in
-[`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#checkpoint-evaluation).
+[the pre-removal PPO guide](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#checkpoint-evaluation).
 
 **Evidence:** Focused tests verify two snapshots, deterministic legal reload,
 replay without weight mutation, seed overlap and corrupt artifact rejection,
@@ -133,7 +134,7 @@ on 200 validation games (score 0.708) and tested it on 200 disjoint held-out
 games (score 0.677). Paired 95% intervals versus random, hold and
 center-then-hold were [0.143, 0.315], [0.053, 0.203], and
 [-0.160, -0.018]; the predeclared conclusion is **worse** against the
-center-then-hold baseline. Run commands, artifacts and settings are in PPO.md.
+center-then-hold baseline.
 
 **Objective:** Determine whether training produces a better policy and make
 progress and regressions visible.
@@ -165,7 +166,7 @@ checkpoint loading, fixed-scenario binding and live turn/budget guards;
 shared core-state observation, mask, path and turn resolution with the trainer;
 and a bounded seeded local core-game command with separate completed/cutoff
 reporting. Usage and parity protocol are documented in
-[`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#local-core-game-inference).
+[the pre-removal PPO guide](https://github.com/jhull123/battle-hexes/blob/4c083b368510f023f83dc56fa6f2e5201373ab58/battle_agent_rl/PPO.md#local-core-game-inference).
 
 **Evidence:** Focused tests cover artifact/contract and scenario rejection,
 readiness and post-fire retreat encoding, invalid actions/paths without budget
@@ -201,7 +202,7 @@ identities, 162 joint unit/destination actions, live movement/fire between
 learner choices, once-per-side combat, fixed padded observations, bounded
 cycle cutoff, thin Gym adapter and audited random/hold CLI. The existing 5×5
 trainer, checkpoints and player remain unchanged. Invocation and limitations
-are in [`battle_agent_rl/PPO.md`](../../battle_agent_rl/PPO.md#multi-unit-prototype).
+are in the [historical PPO guide](https://github.com/jhull123/battle-hexes/blob/fb8800a/battle_agent_rl/PPO.md#multi-unit-prototype).
 
 **Evidence:** Focused tests cover all four roster subsets, stable stacks and
 casualties, legal paths and NumPy actions, non-mutating invalid inputs, reversed
@@ -229,10 +230,9 @@ extends unchanged.
 
 ## Continuation
 
-Future work is tracked only in the
-[active playable-player schedule](playable-player-schedule.md), including
-bounded 9×9 smoke training and its experimental core/API/UI slice, Crossroads
-training and playable release, and the 5×5 engine retirement decision.
+The [active playable-player schedule](playable-player-schedule.md) records
+the experimental 9×9 core/API/UI slice, Crossroads training and local play,
+the 5×5 engine retirement, and the planned Crossroads browser release.
 
 ## Open Questions
 

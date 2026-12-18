@@ -1,6 +1,7 @@
 """Explicit task binding and guarded masked inference (no rule execution)."""
 
 from numbers import Integral
+from threading import Lock
 
 import numpy as np
 
@@ -22,6 +23,7 @@ class ScenarioPolicy:
             raise ValueError("Incompatible checkpoint spaces")
         self.model = model
         self.task = task
+        self._prediction_lock = Lock()
 
     def predict(self, observation, mask, *, deterministic=True):
         mask = np.asarray(mask)
@@ -30,8 +32,10 @@ class ScenarioPolicy:
             raise ValueError("Policy requires a nonempty Boolean action mask")
         if not self.model.observation_space.contains(observation):
             raise ValueError("Incompatible policy observation")
-        action, _ = self.model.predict(
-            observation, action_masks=mask, deterministic=deterministic)
+        with self._prediction_lock:
+            action, _ = self.model.predict(
+                observation, action_masks=mask, deterministic=deterministic,
+            )
         if isinstance(action, np.ndarray) and action.shape == ():
             action = action.item()
         if (isinstance(action, bool) or not isinstance(action, Integral) or

@@ -7,8 +7,8 @@ import shutil
 import pytest
 import torch
 
-from battle_agent_rl.ppo.multi_unit_train import train
-from battle_agent_rl.ppo.playable_artifact import (
+from battle_agent_rl.ppo.scenario_train import train
+from battle_agent_rl.ppo.scenario_artifact import (
     load_model, read_manifest, validate_artifact,
 )
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
@@ -62,12 +62,13 @@ def test_real_masked_learning_reload_and_frozen_legal_replay(trained):
 
 
 @pytest.mark.parametrize("field,value", [
+    ("contract", "battle-hexes-5x5-1v1-occupancy-fire-remaining-v1"),
     ("contract", "battle-hexes-crossroads-airborne-draft-v1"),
     ("contract", "battle-hexes-crossroads-wehrmacht-"
      "unit-destination-live-turnlimit8-v1"),
     ("learner_seat", 0), ("slot_ids", ["wrong"]),
     ("observation_space", {}), ("action_space", {"n": 162}),
-    ("scenario_id", "ppo_5x5"), ("scenario_version", "superseded"),
+    ("scenario_id", "other-scenario"), ("scenario_version", "superseded"),
     ("core_player_order", ["Player 2", "Player 1"]),
     ("versions", {}), ("checkpoint", {"path": "../checkpoint.zip"}),
 ])
@@ -83,11 +84,8 @@ def test_manifest_mismatches_reject_before_loading(
         load_model(tmp_path, task=task)
 
 
-def test_legacy_artifacts_cannot_be_relabeled_or_used_without_task(
-        trained, tmp_path):
-    directory, _, manifest, task = trained
-    with pytest.raises(ValueError):
-        load_model(directory)  # 07 does not adopt 08 artifacts.
+def test_legacy_artifacts_cannot_be_relabeled(trained, tmp_path):
+    _, _, _, task = trained
     for legacy in ({"format_version": 1, "contract": "5x5"},
                    {"format_version": 2, "contract": "9x9"}):
         (tmp_path / "manifest.json").write_text(json.dumps(legacy))
@@ -111,7 +109,7 @@ def test_archive_binding_spaces_and_digest_are_independently_checked(
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     assert validate_artifact(tmp_path, task=task) == manifest
     with pytest.raises(ValueError, match="digest"):
-        validate_artifact(tmp_path, "0" * 64, task=task)
+        validate_artifact(tmp_path, task, "0" * 64)
     (tmp_path / "checkpoint.zip").write_bytes(b"corrupted")
     with pytest.raises(ValueError, match="digest"):
         load_model(tmp_path, task=task)

@@ -31,8 +31,13 @@ cd "$REPO_ROOT/battle_hexes_api"
 python3 -m pytest
 
 cd "$REPO_ROOT"
-NO_COLOR=1 python3 -m battle_agent_rl.ppo.rollout_inspection --seed 0 --step-limit 50 --policy random --expect-ending completed >/dev/null
-NO_COLOR=1 python3 -m battle_agent_rl.ppo.rollout_inspection --seed 42 --step-limit 1 --policy hold --expect-ending cutoff >/dev/null
+python3 -m battle_agent_rl.ppo.scenario_inspection \
+  --scenario d_day_crossroads --learner-seat 1 --seed 17 \
+  --policy random --expect-ending completed >/dev/null
+python3 -m battle_agent_rl.ppo.scenario_inspection \
+  --scenario d_day_crossroads --learner-seat 1 --seed 0 \
+  --policy hold --opponent-policy hold --cycle-limit 2 \
+  --expect-ending cutoff >/dev/null
 python3 -m flake8 \
   battle_hexes_core/src battle_hexes_core/tests \
   battle_agent_rl/src battle_agent_rl/tests \

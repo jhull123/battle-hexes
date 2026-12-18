@@ -65,7 +65,9 @@ class CommandErrorTranslator:
             "The PPO checkpoint used by this saved game is no longer "
             "available. Start a new game."
         ),
-        "invalidPpoTurn": "Not an active experimental PPO order.",
+        "invalidPpoTurn": (
+            "This command is not valid in the current PPO game phase."
+        ),
         "ppoPredictionInvalid": (
             "The frozen PPO policy returned an invalid order."
         ),

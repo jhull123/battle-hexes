@@ -1,4 +1,4 @@
-"""Local launcher selects the tracked model for the host architecture."""
+"""Local launcher selects the evaluated Crossroads bundle."""
 
 import os
 from pathlib import Path
@@ -11,16 +11,10 @@ LAUNCHER = Path(__file__).resolve().parents[1] / "dev.sh"
 REPO_ROOT = LAUNCHER.parent.parent
 
 
-@pytest.mark.parametrize("machine,architecture", [
-    ("x86_64", "x86_64"), ("aarch64", "arm64"),
-])
 @pytest.mark.parametrize("override", [None, "/my/ppo/model"])
-def test_dev_uses_host_checkpoint_unless_overridden(
-        tmp_path, machine, architecture, override):
-    (tmp_path / "uname").write_text(f"#!/bin/sh\necho {machine}\n")
+def test_dev_uses_evaluated_bundle_unless_overridden(tmp_path, override):
     (tmp_path / "python").write_text(
         '#!/bin/sh\nprintf "%s\\n" "$BATTLE_HEXES_PPO_RUN_DIR"\n')
-    (tmp_path / "uname").chmod(0o755)
     (tmp_path / "python").chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
     env.pop("BATTLE_HEXES_PPO_RUN_DIR", None)
@@ -32,5 +26,5 @@ def test_dev_uses_host_checkpoint_unless_overridden(
         text=True, check=True,
     )
     expected = override or str(
-        REPO_ROOT / "battle_agent_rl/archive/ppo" / architecture)
+        REPO_ROOT / "battle_agent_rl/campaigns/ppo/09-crossroads")
     assert result.stdout.strip() == expected

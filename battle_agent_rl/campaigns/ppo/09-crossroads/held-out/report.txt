@@ -1,0 +1,33 @@
+Selected checkpoint: fa482b0596643f139e11d8c9e34d8b6fb6c1b1cbed649b6158359a1788ef4159
+Evaluated core seat: 1 (zero-based)
+Primary verdict: weakness supported
+
+Opponent / policy | completed/scheduled | W/L/D | cutoffs | final score counts (evaluated-opponent) | mean objective margin
+random / ppo | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+random / random | 64/64 | 64/0/0 | 0 | 2-1: 1, 3-0: 63 | 2.96875
+random / hold | 64/64 | 64/0/0 | 0 | 2-1: 1, 3-0: 63 | 2.96875
+random / scripted-live | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+hold / ppo | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+hold / random | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+hold / hold | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+hold / scripted-live | 64/64 | 64/0/0 | 0 | 3-0: 64 | 3
+scripted-live / ppo | 64/64 | 0/64/0 | 0 | 0-3: 61, 1-2: 3 | -2.90625
+scripted-live / random | 64/64 | 0/64/0 | 0 | 0-3: 53, 1-2: 11 | -2.65625
+scripted-live / hold | 64/64 | 0/64/0 | 0 | 0-3: 39, 1-2: 25 | -2.21875
+scripted-live / scripted-live | 64/64 | 26/38/0 | 0 | 0-3: 2, 1-2: 36, 2-1: 24, 3-0: 2 | -0.1875
+
+Paired PPO minus baseline (mean and 95% intervals)
+Opponent / baseline | pairs | match points | margin
+random / random | 64 | +0.000 [+0.000, +0.000] | +0.031 [+0.000, +0.094]
+random / hold | 64 | +0.000 [+0.000, +0.000] | +0.031 [+0.000, +0.094]
+random / scripted-live | 64 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000]
+hold / random | 64 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000]
+hold / hold | 64 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000]
+hold / scripted-live | 64 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000]
+scripted-live / random | 64 | +0.000 [+0.000, +0.000] | -0.250 [-0.469, -0.062]
+scripted-live / hold | 64 | +0.000 [+0.000, +0.000] | -0.688 [-0.938, -0.438]
+scripted-live / scripted-live | 64 | -0.406 [-0.531, -0.281] | -2.719 [-3.031, -2.406]
+
+Primary: scripted-live baseline vs scripted-live opponent, match points only. Other contrasts are descriptive.
+Intervals resample paired game seeds, not training runs.
+Cutoff scores are not final and are excluded from paired estimates.

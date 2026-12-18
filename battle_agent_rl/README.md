@@ -9,8 +9,7 @@ checkpoints.
 | --- | --- |
 | **Scripted Player** | Play it in the browser. It assigns units to objectives and can redirect spare units when a friendly objective is full. No training or model required. |
 | **Q-Learning Player** | Play against the bundled tabular prototype or run the legacy trainer against Random. |
-| **Trained 9×9 PPO** | Play the experimental, frozen checkpoint in **Elimination Demo 3**. This proves the model can play a complete browser game, not that it plays well. |
-| **Crossroads PPO** | Inspect real Crossroads games and run local training and checkpoint reloads. Campaign training, held-out evaluation, and a selectable browser opponent are still planned. The 9×9 weights do not transfer. |
+| **Trained Crossroads PPO** | Play as Airborne against the evaluated Wehrmacht checkpoint. You can also inspect live decisions, run a training campaign, or play from the console. |
 
 [What PPO sees and chooses](PPO-EXPLAINER.md) ·
 [Detailed PPO workflows](PPO.md) ·
@@ -32,7 +31,7 @@ updating its weights, persists the game, and returns the results to the
 | [`scripted/`](src/battle_agent_rl/scripted/) | Objective assignments and movement planning for the rule-based opponent. |
 | [`qlearningplayer/`](src/battle_agent_rl/qlearningplayer/) | Tabular player, trainer, and settings loader. |
 | [`ppo/`](src/battle_agent_rl/ppo/) | Environments, observations and action masks, training, inspection, and checkpoint validation. |
-| [`archive/ppo/`](archive/ppo/) | The committed 9×9 serving checkpoint and manifest for each supported architecture. |
+| [`campaigns/ppo/09-crossroads/`](campaigns/ppo/09-crossroads/) | The evaluated Crossroads checkpoint, manifest and held-out results. |
 
 ## Quick start: inspect decisions
 
@@ -46,15 +45,7 @@ source .venv312/bin/activate
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
 ```
 
-The fastest tour is a seeded random rollout on the original **5×5** test
-board. It prints the board, legal destinations, chosen moves, and results.
-No model, training libraries, or API needed.
-
-```sh
-./inspect-ppo-rollout.sh --seed 0 --policy random --expect-ending completed
-```
-
-For a trace of the real **Crossroads on D-Day** scenario, use the scenario
+For a seeded trace of **Crossroads on D-Day**, use the scenario
 inspector with seat `1` (the second player, Wehrmacht). It prints JSON lines
 with orders, events, objective scores, and the ending. This run uses random
 choices, not a trained opponent; it only needs Pydantic and NumPy.
@@ -68,48 +59,18 @@ python -m battle_agent_rl.ppo.scenario_inspection \
 
 ## Train and replay PPO
 
-In the same environment, install Pydantic and the
-[PPO dependencies for your architecture](../battle_hexes_api/README.md#serve-the-experimental-ppo-opponent).
-Run a short **5×5** training session and inspect the resulting policy without
-saving a checkpoint:
-
-```sh
-./train-and-inspect-ppo.sh
-```
-
-To work with a saved **9×9** checkpoint, train in a fresh temporary directory,
-then replay on seeds not used for training:
-
-```sh
-export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-experiment=$(mktemp -d)
-python -m battle_agent_rl.ppo.multi_unit_train \
-  --seed 0 --total-timesteps 16 --n-steps 16 --batch-size 8 \
-  --run-dir "$experiment/run"
-python -m battle_agent_rl.ppo.multi_unit_evaluate \
-  --run-dir "$experiment/run" --seeds 1000:1020
-```
-
-The run writes `manifest.json` and `checkpoint.zip`; the replay writes
-`evaluation.json` with wins, losses, draws, and cutoffs. A cutoff is a run
-stopped by an experiment limit, not a game draw. These smoke runs check that
-training and replay work, not that the policy is strong. For Crossroads
-training and interactive local play, see the
-[scenario policy workflow](PPO.md#policy-integration-and-local-human-orders-08c).
+Use the [scenario campaign workflow](PPO.md#reusable-scenario-campaign-09b-complete)
+to train checkpoints, select one on validation seeds, and evaluate it on
+separate held-out seeds. For interactive play against the retained Crossroads
+checkpoint, use the [local game and resume commands](PPO.md#local-crossroads-play-and-resume-increment-10-complete).
 
 ### Play the bundled PPO opponent
 
-You don't need to train to play. Start the [API with the PPO runtime](../battle_hexes_api/README.md#serve-the-experimental-ppo-opponent),
+You don't need to train to play. Start the [API with the PPO runtime](../battle_hexes_api/README.md#serve-crossroads-ppo),
 run the [browser client against it](../battle-hexes-web/README.md#play-a-full-game-against-the-local-api),
-and select **Elimination Demo 3 → Trained 9×9 PPO**. PPO takes the first seat;
-choose **Human** for the second.
-
-Use `./battle_agent_rl/train-ppo.sh` **only to replace a tracked serving
-checkpoint**, not for routine experiments. It targets the host architecture
-by default. Stop the API before replacing the model: saved PPO games are tied
-to the previous checkpoint digest and won't resume with different weights.
-See the [9×9 serving guide](PPO.md#experimental-trained-99-game-increment-07-complete)
-for architecture-specific commands and replay.
+and select **Crossroads on D-Day → Trained Crossroads PPO** for Player 2.
+See the [Crossroads guide](PPO.md#browser-crossroads-play-increment-12) for
+controls, compatible runtimes and release checks.
 
 ## Train the Q-learning prototype
 

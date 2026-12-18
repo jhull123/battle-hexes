@@ -90,6 +90,10 @@ export class Board {
     this.#movementHandler = handler;
   }
 
+  get movementInProgress() {
+    return this.#movementInProgress;
+  }
+
   setMovementHandler(handler) {
     this.movementHandler = handler;
   }
@@ -129,8 +133,8 @@ export class Board {
   }
 
   selectHex(hexToSelect) {
-    if (hexToSelect === this.#selectedHex) return;
     if (this.#movementInProgress || this.#gameplayBlockedProvider()) return;
+    if (hexToSelect === this.#selectedHex) return;
     
     const oldSelection = this.#selectedHex;
 

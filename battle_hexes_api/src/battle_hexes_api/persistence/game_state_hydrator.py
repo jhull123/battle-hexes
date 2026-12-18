@@ -20,6 +20,9 @@ from .game_state_events import (
 
 
 class GameStateHydrator:
+    def __init__(self, player_factory=None):
+        self._player_factory = player_factory or GameCreator._create_player
+
     def hydrate(self, document: Document, scenario_data):
         game, players = self._build_baseline(document, scenario_data)
         units = self._index_units(game)
@@ -33,10 +36,9 @@ class GameStateHydrator:
         attach_scripted_assignment_logging(game)
         return game
 
-    @staticmethod
-    def _build_baseline(document, scenario_data):
+    def _build_baseline(self, document, scenario_data):
         players = [
-            GameCreator._create_player(player.type_id, player.name, [], None)
+            self._player_factory(player.type_id, player.name, [], None)
             for player in document.players
         ]
         _, players, _, game = CoreCreator().build_game_components(

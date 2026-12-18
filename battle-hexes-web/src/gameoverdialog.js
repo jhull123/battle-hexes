@@ -52,6 +52,11 @@ export class GameOverDialog {
         : 'The game is over.',
     ];
 
+    if (gameStatus?.reason === 'objective_control') {
+      messageParts.push('Result decided by objective control.');
+    } else if (gameStatus?.reason === 'turn_limit_reached') {
+      messageParts.push('Turn limit reached.');
+    }
     if (typeof winnerName === 'string' && winnerName.trim().length > 0) {
       messageParts.push(`Winner: ${winnerName}`);
     }

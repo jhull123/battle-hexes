@@ -25,6 +25,9 @@ export class BoardUpdater {
         if (Object.hasOwn(unit, 'defensiveFireAvailable')) {
           boardUnit.setDefensiveFireAvailable(unit.defensiveFireAvailable);
         }
+        if (Object.hasOwn(unit, 'movementPointsRemaining')) {
+          boardUnit.movesRemaining = unit.movementPointsRemaining;
+        }
       }
     }
 

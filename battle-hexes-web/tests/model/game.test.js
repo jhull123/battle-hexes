@@ -9,7 +9,7 @@ import { Board } from "../../src/model/board";
 import { Game } from "../../src/model/game";
 import { Faction } from "../../src/model/faction";
 import { Unit } from "../../src/model/unit";
-import { Player, Players } from "../../src/player/player";
+import { Player, Players, playerTypes } from "../../src/player/player";
 
 let game;
 const phases = ['Movement', 'Combat'];
@@ -242,11 +242,12 @@ describe('resolveCombat', () => {
 
 describe('game status', () => {
   test('reads completed status and pending slots from a PPO order response', () => {
-    const status = { state: 'completed', reason: 'draw', message: 'Scores: 0–0.' };
+    const status = { state: 'completed', reason: 'objective_control', message: 'Scores: 1–2.' };
     game.applyApiState({
       gameVersion: 2,
       game: {
         gameStatus: status,
+        scores: { 'Player 1': 1, 'Player 2': 2 },
         ppoTurn: { pendingUnitIds: [], checkpointDigest: 'digest', contract: 'v2' },
         activePlayer: null,
         currentPhase: null,
@@ -255,6 +256,7 @@ describe('game status', () => {
 
     expect(game.isGameOver()).toBe(true);
     expect(game.getGameStatus()).toEqual(status);
+    expect(game.getScores()).toEqual({ 'Player 1': 1, 'Player 2': 2 });
     expect(game.ppoTurn.pendingUnitIds).toEqual([]);
     expect(game.getCurrentPlayer()).toBeNull();
     expect(game.getCurrentPhase()).toBeNull();

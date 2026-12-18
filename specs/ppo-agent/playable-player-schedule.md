@@ -2,9 +2,9 @@
 
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
-[foundation schedule](implementation-schedule.md). Increment 07 is complete;
-08 is complete; 09–12 remain planned. Mark completion only after
-delivery and verification of the evidence.
+[foundation schedule](implementation-schedule.md). Increments 07–11 are
+complete; increment 12 is in release verification. Mark completion only
+after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
 select and play against through core/API/UI on
@@ -14,9 +14,8 @@ One explicitly declared PPO side is sufficient. The fixed 9×9 prototype from
 human-visible integration slice in 07. That slice uses a **trained, saved and
 reloaded** multi-unit checkpoint, not an initialized policy. Smoke training
 proves plumbing, not playing strength; its input contract and weights do not
-transfer to Crossroads. The 9×9 selection remains visibly experimental until the
-Crossroads release in 12, when it is hidden or retired rather than left as a
-permanent player option.
+transfer to Crossroads. Increment 12 removes the 9×9 prototype, including its
+public selection and serving artifacts.
 Measured weakness is an acceptable evaluation result. Demonstrated playing
 strength belongs to [schedule 3](crossroads-strength-schedule.md), which will
 be defined only after this schedule is fully implemented and verified.
@@ -45,8 +44,9 @@ model; old saved-game digests fail clearly in API logs and the browser.
 Unit and API tests include a completed HTTP game and an
 in-memory repository restart simulation. The mandatory browser-visible
 playthrough against the deployed, configured-durable backend is verified in
-the acceptance record above. See [PPO.md](../../battle_agent_rl/PPO.md#experimental-trained-99-game-increment-07-complete)
-for local commands and measured smoke outcomes.
+the acceptance record above. See the
+[historical 9×9 guide](https://github.com/jhull123/battle-hexes/blob/fb8800a/battle_agent_rl/PPO.md#experimental-trained-99-game-increment-07-complete)
+for the original commands and measured smoke outcomes.
 
 **Objective:** Train and reload a compatible 9×9 multi-unit policy, then prove
 live human-versus-PPO play end to end before the Crossroads campaign.
@@ -141,6 +141,23 @@ PPO side and human opponent can use the same game semantics.
 
 ## 09 — Crossroads training and held-out evaluation
 
+**Specification:** [09-crossroads-training-setup.md](09-crossroads-training-setup.md).
+
+**Status: complete (2026-12-04).** 09a added live benchmark controllers and
+09b added the reusable campaign workflow. `scripted-live`
+works on either seat with seeded openings and normal core callbacks, alongside
+unchanged random and hold controllers. [09a evidence](evidence/09a-live-benchmark-controllers.md)
+covers repeated Crossroads traces, selection after fire/retreat, explicit holds,
+and blocked/placed reinforcements. [09b evidence](evidence/09b-scenario-campaign.md)
+covers 32 legal training orders on an unregistered map, post-update snapshots,
+an immutable selection and a complete held-out report with exact replay.
+[09c evidence](evidence/09c-crossroads-benchmark.md) records 8,192 legal
+Crossroads training orders, validation-only selection of step 2,048, 768
+core-completed held-out games with zero cutoffs, and 36 exactly reproduced
+audit games with unchanged weights. The retained SB3/SB3-Contrib 2.8.0 run
+showed weakness against scripted Wehrmacht (−0.406 match points, 95% interval
+[−0.531, −0.281]). The evaluated checkpoint is retained as a non-serving artifact.
+
 **Objective:** Produce a trained Crossroads checkpoint with an honest,
 reproducible baseline comparison for the supported side.
 
@@ -162,7 +179,24 @@ inconclusive evidence, or weakness without using
 held-out results to select or tune the policy. Passing does not require wins
 over every baseline or imply generalization beyond the declared task.
 
+**Closeout:** Increment 09 is closed. Its evidence records point-in-time
+validation; later increments do not need to rerun the campaign, repeat its
+training smoke, or refresh its evidence. Increment 10 consumes the retained
+compatible frozen checkpoint and verifies its own ordinary-game inference
+and resume parity. New training or benchmark work belongs in a separate increment.
+
 ## 10 — Frozen-policy Crossroads inference parity
+
+**Specification:** [10-frozen-policy-crossroads-inference-parity.md](10-frozen-policy-crossroads-inference-parity.md).
+
+**Status: complete (2026-12-16).** The local Human Airborne vs. frozen PPO
+Wehrmacht game uses the retained 2,048-order selection and the existing
+version-1 codec. All nine evaluator/core replay pairs matched the actual
+model inputs, legal masks, orders, events and core results, with unchanged
+weights and exact agreement with the retained audit fields. Verified detached
+resumes after a PPO order, an Airborne hold, and an Airborne order that used
+game RNG. See [parity and resume evidence](evidence/10-crossroads-inference-parity.md)
+and [local commands](../../battle_agent_rl/PPO.md#local-crossroads-play-and-resume-increment-10-complete).
 
 **Objective:** Use the evaluated checkpoint as a frozen Crossroads core player
 against a human-controlled opponent through 07's live execution path.
@@ -182,26 +216,29 @@ events, scores, and endings, with unchanged policy weights. Legal human turns
 alternate with PPO turns through core completion, including the scenario turn
 limit; an external cutoff never substitutes for a completed result.
 
-## 11 — Retire or isolate the 5×5 engine
+## 11 — Retire the 5×5 engine
 
-**Objective:** Establish one actively maintained PPO decision engine.
+**Status: complete.** Removed the fixed engine, launchers and legacy-only
+tests. Preserved shared artifact helpers and the 9×9 prototype and playable
+paths. Python 3.12 checks passed; the Crossroads campaign smoke, 36 retained
+audit games, and nine frozen parity pairs plus save/resume passed.
 
-**Bounded scope:** After multi-unit training and inference are proven, decide
-and implement retirement of the 5×5 engine or explicitly justify retaining it
-solely for legacy checkpoint/evidence replay. Consolidate shared plumbing
-where practical and update entry points and documentation to match the choice.
+**Objective:** Remove the fixed 5×5 PPO runtime, with no legacy replay path
+in the maintained tree. Keep historical evidence and preserve the supported
+Crossroads and 9×9 workflows.
 
 **Dependencies:** 09 and 10.
 
-**Observable completion evidence:** A recorded decision identifies the removed
-paths or the exact legacy artifacts and replay purpose that justify retention.
-Active training and player workflows use the Crossroads-capable engine;
-retained legacy replay is demonstrably isolated and runnable. Crossroads
-training, evaluation, and inference evidence remains reproducible after the
-change; 9×9 can remain useful verification coverage after its experimental
-player selection is hidden or retired in 12.
+**Specification:** [11-retire-5x5-engine.md](11-retire-5x5-engine.md).
+**Evidence:** [Retirement audit and replay results](evidence/11-retire-5x5-engine.md).
 
 ## 12 — Promote Crossroads through the playable path
+
+**Specification:** [12-promote-crossroads-playable-path.md](12-promote-crossroads-playable-path.md).
+
+**Status:** Local browser play and durable resume, ARM64 parity, and the
+ARM64 image smoke check have passed. Hosted Dev browser verification (AC-004)
+also passed on `750f34f`. See the [increment 12 evidence](evidence/12-crossroads-playable.md).
 
 **Objective:** Make the evaluated Crossroads player the selectable human-versus-
 PPO target through the API/UI path proven in 07.
@@ -209,8 +246,8 @@ PPO target through the API/UI path proven in 07.
 **Bounded scope:** Extend 07's selection, live decision, reload/resume and
 terminal display to the declared Crossroads side and 09's evaluated, frozen
 artifact; enforce scenario/seat and artifact compatibility. Do not rebuild the
-UI integration. At this Crossroads release, hide or retire the experimental
-9×9 opponent selection (retaining only useful internal verification coverage).
+UI integration. Delete the experimental 9×9 prototype with no support for
+its old saves.
 
 **Dependencies:** 07–11.
 

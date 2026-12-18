@@ -18,10 +18,9 @@ powers both the browser game and experiments in training computer opponents.
 
 | Scenario | What makes it interesting |
 | --- | --- |
-| **Crossroads on D-Day** | On an 18×18 map, American airborne troops have eight turns to secure three objectives. German defenders score for every objective the Americans don't occupy, and reinforcements are scheduled for turn three. |
+| **Crossroads on D-Day** | On an 18×18 map, American airborne troops have eight turns to secure three objectives. German defenders score for every objective the Americans don't occupy, and reinforcements are scheduled for turn three. Choose **Trained Crossroads PPO** for the German side to play as Airborne. |
 | **East Front: Frozen Roadblock** | Soviet riflemen and ski troops have three turns to clear a German roadblock and occupy a snowbound junction outside Moscow. |
 | **Elimination and Village demos** | Start with a straightforward fight or try a smaller scenario built around a village objective. |
-| **Elimination Demo 3** | Play a 2v2 match against **Trained 9×9 PPO**, the experimental reinforcement-learning opponent. This demo shows the trained model playing a complete game, not how strong it is. |
 
 In the regular scenarios, choose a human or computer player for each side. The
 computer options include Random, Q-Learning, and a Scripted Player that moves
@@ -61,12 +60,7 @@ local Python 3.12 environment (`.venv312`), see **Install dependencies** in the
 
 ## On the horizon
 
-- **A trained opponent for Crossroads.** The scenario-driven training environment
-  works today, but the browser PPO opponent is limited to the 9×9 demo. Next up:
-  train a Crossroads policy, evaluate it against baselines on games it didn't
-  train on, then make it selectable as the German side in the browser.
-  See the [PPO roadmap](specs/ppo-agent/playable-player-schedule.md).
-- **Stronger computer play.** Once the Crossroads opponent is playable, the
+- **Stronger computer play.** The
   [longer-term AI goal](specs/ppo-agent/crossroads-strength-schedule.md) is to
   measure and improve how well it contests objectives against tactical opponents,
   not just whether it beats Random.

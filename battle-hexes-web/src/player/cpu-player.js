@@ -50,25 +50,21 @@ export class CpuPlayer extends Player {
           return;
         }
 
-        const endMovementResponse = await this.service.endMovement(
-          game.getId(),
-          game.getBoard().sparseBoard(),
-        );
-        game.applyApiState(endMovementResponse);
-        this.service.acknowledgeResponseApplication?.(game.getId());
-        if (game.isGameOver()) {
-          eventBus.emit("redraw");
-          eventBus.emit("menuUpdate");
-          return;
-        }
-
         if (game.getCurrentPhase() === "Movement") {
-          game.endPhase();
+          const endMovementResponse = await this.service.endMovement(
+            game.getId(),
+            game.getBoard().sparseBoard(),
+          );
+          game.applyApiState(endMovementResponse);
+          this.service.acknowledgeResponseApplication?.(game.getId());
+          if (!game.isGameOver() && game.getCurrentPhase() === "Movement") {
+            game.endPhase();
+          }
         }
         eventBus.emit("redraw");
         eventBus.emit("menuUpdate");
 
-        return this.play(game);
+        if (!game.isGameOver()) return this.play(game);
       } catch (err) {
         console.error("Failed to fetch CPU movement plans", err);
       }

@@ -26,6 +26,8 @@ class GameStateCodec:
         self,
         scenario_loader: Callable[[str], ScenarioData] = load_scenario_data,
         integrations=None,
+        *,
+        player_factory=None,
     ) -> None:
         if integrations is None:
             from battle_hexes_api.agent_integrations import integrations
@@ -33,7 +35,7 @@ class GameStateCodec:
         self._scenario_loader = scenario_loader
         self._encoder = GameStateEncoder(self.STATE_SCHEMA_VERSION)
         self._validator = GameStateValidator(self.STATE_SCHEMA_VERSION)
-        self._hydrator = GameStateHydrator()
+        self._hydrator = GameStateHydrator(player_factory)
 
     def encode(self, game, *, scenario_version: str) -> bytes:
         """Return a complete canonical version-1 state document."""

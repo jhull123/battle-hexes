@@ -20,18 +20,17 @@ export const initializeTitleScreen = ({
 
   if (scenarioPicker && playerPicker) {
     playerPicker.ready.then((types) => {
+      if (types.length === 0) return;
+      const [first, second] = playerPicker.selectElements;
+      const ppoId = 'ppo-crossroads-frozen';
+      const ordinary = types.filter(({ id }) => id !== ppoId);
+      populatePlayerTypeOptions(first, ordinary, first.value);
       const selectForScenario = () => {
-        const experimental = scenarioPicker.selectElement.value === 'ppo_9x9_experimental';
-        playerPicker.selectElements.forEach((select, index) => {
-          const allowed = experimental
-            ? types.filter(({ id }) => index === 0
-              ? id === 'ppo-9x9-experimental'
-              : id !== 'ppo-9x9-experimental')
-            : types.filter(({ id }) => id !== 'ppo-9x9-experimental');
-          populatePlayerTypeOptions(select, allowed, select.value);
-        });
+        const crossroads = scenarioPicker.selectElement.value === 'd_day_crossroads';
+        populatePlayerTypeOptions(second, crossroads ? types : ordinary, second.value);
       };
       scenarioPicker.selectElement.addEventListener('change', selectForScenario);
+      selectForScenario();
       scenarioPicker.ready.then(selectForScenario);
     });
   }

@@ -90,30 +90,35 @@ replaying a command does not extend its lifetime. For table requirements,
 permissions, and rollout or rollback procedures, use the
 [DynamoDB runbook](../documentation/dynamodb-cutover-runbook.md).
 
-## Serve the experimental PPO opponent
+## Serve Crossroads PPO
 
-Ordinary games don't need the PPO runtime. For **Trained 9×9 PPO** and the full
-Python test suite, install the platform-specific dependencies in `.venv312`.
+Ordinary games don't need the PPO runtime. For **Trained Crossroads PPO** and the full
+Python test suite, install the platform-specific dependencies in your Python
+3.12 environment. The same environment can train and serve PPO checkpoints.
 On **x86_64**:
 
 ```sh
-python -m pip install 'torch==2.5.1+cpu' --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements-ppo-x86-serving.txt
+python -m pip install -r requirements.txt -r requirements-test.txt -r requirements-ppo-x86-serving.txt
 ```
 
-On **ARM64**, use `python -m pip install -r requirements-ppo-serving.txt`
-instead. Start or restart `dev.sh`, then select **Elimination Demo 3** in the
-browser. The launcher defaults to the committed checkpoint for the host
-architecture; `BATTLE_HEXES_PPO_RUN_DIR` overrides it with a compatible
-artifact directory. A saved PPO game is tied to its checkpoint digest and
-can't silently resume against different weights.
+On **Linux ARM64**, substitute `requirements-ppo-serving.txt` for
+`requirements-ppo-x86-serving.txt`. Start `./battle_hexes_api/dev.sh`,
+then choose **Crossroads on D-Day** with **Human** as Player 1 / Airborne and
+**Trained Crossroads PPO** as Player 2 / Wehrmacht. This is the only PPO
+matchup: Crossroads version 1, 18×18, eight turns.
 
-For training, replacement, and evaluation commands, see the
-[agent's 9×9 PPO guide](../battle_agent_rl/PPO.md#experimental-trained-99-game-increment-07-complete).
+The launcher and the image serve the
+[same evaluated bundle](../battle_agent_rl/campaigns/ppo/09-crossroads).
+`BATTLE_HEXES_PPO_RUN_DIR` is a server-side override for a compatible bundle
+root containing `freeze.json` and `selected/{manifest.json,checkpoint.zip}`.
+Use immutable bundles while serving. A worker reuses its loaded frozen model
+after checking the current artifact and the game-bound digest. Replacing the
+bundle can make saved games unavailable. For the benchmark, see the
+[held-out report](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md).
 
 ## Checks
 
-With the [PPO runtime](#serve-the-experimental-ppo-opponent) installed and
+With the [PPO runtime](#serve-crossroads-ppo) installed and
 `.venv312` active, run from the repository root:
 
 ```sh
@@ -142,8 +147,8 @@ PATH="$PWD/.venv-cfn312/bin:$PATH" ./cloudformation-checks.sh
 
 ## ARM64 deployment image
 
-The [Dockerfile](Dockerfile) bundles and validates the committed ARM64 model
-without retraining it. Build and smoke-test the release image from the
+The [Dockerfile](Dockerfile) bundles the evaluated Crossroads model.
+Build and smoke-test the release image from the
 repository root with Docker Buildx on ARM64 or with ARM64 emulation:
 
 ```sh
@@ -152,9 +157,24 @@ docker buildx build --platform linux/arm64 --provenance=false \
 ./battle_hexes_api/image-smoke.sh battle-hexes-api:ppo-arm64
 ```
 
-The smoke check exercises the bundled ARM64 model and ordinary game commands
-over HTTP under the current 256 CPU / 512 MiB task limit. It uses memory
-storage, so it doesn't verify DynamoDB persistence or browser play.
+The smoke check verifies the archive, manifest and loaded tensor digests
+against the 09 benchmark. It plays a complete Crossroads game and an ordinary
+game over HTTP under the 256 CPU unit / 512 MiB task limit and prints timing
+and memory measurements. Its in-memory repository keeps this check independent
+of the durable browser run.
+
+To verify ARM64 predictions, first capture the nine seed/controller traces
+on the pinned x86_64 runtime, then compare with the release image:
+
+```sh
+export PYTHONPATH="$PWD/battle_hexes_core/src:$PWD/battle_agent_rl/src:$PWD/battle_hexes_api/src"
+export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+scratch=$(mktemp -d)
+python -m battle_hexes_api.crossroads_parity --trace "$scratch/x86.json"
+docker run --rm --platform linux/arm64 --entrypoint python \
+  -e PYTHONHASHSEED=0 -v "$scratch:/replay:ro" battle-hexes-api:ppo-arm64 \
+  -m battle_hexes_api.crossroads_parity --serving --reference /replay/x86.json
+```
 
 To run the built image locally on a free port 8000:
 

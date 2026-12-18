@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from .decision_audit import audit_decision
-from .decision_controller import choose_action
+from .scenario_controllers import CONTROLLER_IDS
 from .scenario_environment import ScenarioEnvironment
 from .scenario_task import ScenarioTask
 
@@ -35,6 +35,8 @@ def _result_record(transition):
         **{key: info[key] for key in (
             "decision_count", "orders", "core_status", "core_reason",
             "winner", "outcome", "scores")},
+        **({"scripted_openings": info["scripted_openings"]}
+           if "scripted_openings" in info else {}),
         **{key: [asdict(event) for event in info[key]] for key in (
             "defensive_fire", "combats", "reinforcements")},
         "reward": transition.reward, "terminated": transition.terminated,
@@ -62,8 +64,8 @@ def _configuration_record(env, seed, policy_seed, policy):
 def inspect(task, seed=0, policy="random", opponent_policy="random",
             cycle_limit=None, policy_seed=None, output=print):
     """Print deterministic JSON lines with provenance and live events."""
-    if policy not in ("random", "hold"):
-        raise ValueError("policy must be random or hold")
+    if policy not in CONTROLLER_IDS or opponent_policy not in CONTROLLER_IDS:
+        raise ValueError("Inspection requires random, hold or scripted-live")
     policy_seed = seed if policy_seed is None else policy_seed
     learner_rng = random.Random(policy_seed)
     env = ScenarioEnvironment(task, cycle_limit, opponent_policy)
@@ -73,7 +75,7 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
 
     emit("configuration", **_configuration_record(
         env, seed, policy_seed, policy))
-    transition = env.reset(seed)
+    transition = env.reset(seed, learner_policy=policy)
     audit_decision(env, transition)
     emit("reset", core_player_order=[p.name for p in env.game.players],
          **_result_record(transition))
@@ -81,7 +83,7 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
     while not env.done:
         if env.decision_count >= bound:
             raise AssertionError("Rollout exceeded derived order bound")
-        action = choose_action(env.binding, env.pending, policy, learner_rng)
+        action = env.choose_learner_action(learner_rng)
         emit("decision", decision=env.decision_count + 1, action=action,
              **_state_record(env, transition))
         transition = env.step(action)
@@ -100,9 +102,9 @@ def main():
                         required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--policy-seed", type=int)
-    parser.add_argument("--policy", choices=("random", "hold"),
+    parser.add_argument("--policy", choices=CONTROLLER_IDS,
                         default="random")
-    parser.add_argument("--opponent-policy", choices=("random", "hold"),
+    parser.add_argument("--opponent-policy", choices=CONTROLLER_IDS,
                         default="random")
     parser.add_argument("--cycle-limit", type=int)
     parser.add_argument("--expect-ending", choices=("completed", "cutoff"))

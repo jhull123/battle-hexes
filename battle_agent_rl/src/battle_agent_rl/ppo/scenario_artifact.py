@@ -1,17 +1,24 @@
-"""Scenario-task persistence adapter behind the existing artifact interface."""
+"""Save, validate and load task-bound PPO checkpoints."""
 
 import json
 import hashlib
 from pathlib import Path
+import pickle
+from zipfile import BadZipFile
 
 from sb3_contrib import MaskablePPO
 import torch
 
-from .artifacts import digest, versions, write_json
+from .artifact_validation_cache import ArtifactValidationCache
+from .artifacts import compatible_versions, digest, versions, write_json
+from .episode_schedule import OpponentSchedule
 from .scenario_manifest import (
     POLICY_KWARGS, interface_record, provenance_record,
 )
 from .scenario_policy import ScenarioPolicy
+
+
+_validation_cache = ArtifactValidationCache()
 
 
 def _algorithm_record(model):
@@ -22,6 +29,7 @@ def _algorithm_record(model):
         "ent_coef": model.ent_coef, "vf_coef": model.vf_coef,
         "max_grad_norm": model.max_grad_norm,
         "normalize_advantage": model.normalize_advantage,
+        "target_kl": model.target_kl,
     }
 
 
@@ -56,9 +64,7 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     return manifest
 
 
-def _validate_manifest(manifest, task):
-    from .playable_artifact import _compatible_versions
-
+def _validate_manifest(manifest, task, runtime, check_versions):
     expected = interface_record(task)
     training = manifest["training"]
     entry = manifest["checkpoint"]
@@ -66,16 +72,20 @@ def _validate_manifest(manifest, task):
     # Provenance is self-consistent evidence, NOT an exact-gameplay gate.
     snapshot_digest = hashlib.sha256(json.dumps(
         provenance["scenario_data"], sort_keys=True).encode()).hexdigest()
+    opponent = training["opponent_policy"]
+    if isinstance(opponent, dict):
+        OpponentSchedule.model_validate(opponent)
+    elif opponent not in ("random", "hold"):
+        raise ValueError("Incompatible scenario PPO opponent schedule")
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
             manifest["device"] != "cpu" or
-            not _compatible_versions(manifest["versions"], versions()) or
+            not check_versions(manifest["versions"], dict(runtime)) or
             manifest["policy"] != {"name": "MultiInputPolicy",
                                    "kwargs": POLICY_KWARGS} or
             not training["parameters_changed"] or
             training["optimizer_updates"] < 1 or
             not 1 <= training["cycle_limit"] <= task.spec.turn_limit or
-            training["opponent_policy"] not in ("random", "hold") or
             entry["path"] != "checkpoint.zip" or
             not isinstance(entry["sha256"], str) or
             len(entry["sha256"]) != 64 or
@@ -83,10 +93,12 @@ def _validate_manifest(manifest, task):
         raise ValueError("Incompatible scenario PPO artifact manifest")
 
 
-def read_manifest(run_dir, task):
+def read_manifest(run_dir, task, *, runtime=None,
+                  check_versions=compatible_versions):
     try:
         manifest = json.loads((Path(run_dir) / "manifest.json").read_text())
-        _validate_manifest(manifest, task)
+        _validate_manifest(manifest, task, runtime or versions(),
+                           check_versions)
         return manifest
     except (OSError, KeyError, TypeError, AttributeError,
             json.JSONDecodeError) as error:
@@ -94,20 +106,41 @@ def read_manifest(run_dir, task):
             f"Invalid scenario PPO artifact: {error}") from error
 
 
-def validate_artifact(run_dir, task, checkpoint_digest=None):
-    manifest = read_manifest(run_dir, task)
-    expected = manifest["checkpoint"]["sha256"]
+def validate_artifact(run_dir, task, checkpoint_digest=None, *,
+                      check_versions=compatible_versions):
+    runtime = versions()
+    interface = json.dumps(interface_record(task), sort_keys=True)
+
+    def validate(directory):
+        manifest = read_manifest(directory, task, runtime=runtime,
+                                 check_versions=check_versions)
+        if digest(directory / "checkpoint.zip") != \
+                manifest["checkpoint"]["sha256"]:
+            raise ValueError("Checkpoint digest mismatch")
+        return manifest
+
     try:
-        actual = digest(Path(run_dir) / "checkpoint.zip")
+        manifest = _validation_cache.validate(
+            run_dir, (runtime, interface, check_versions), validate,
+        )
     except OSError as error:
         raise ValueError(f"Missing scenario checkpoint: {error}") from error
-    if actual != expected or checkpoint_digest not in (None, expected):
+    if checkpoint_digest not in (None, manifest["checkpoint"]["sha256"]):
         raise ValueError("Checkpoint digest mismatch")
     return manifest
 
 
-def load_model(run_dir, task, checkpoint_digest=None):
-    manifest = validate_artifact(run_dir, task, checkpoint_digest)
-    model = MaskablePPO.load(Path(run_dir) / "checkpoint.zip", device="cpu")
+def load_model(run_dir, task, checkpoint_digest=None, *,
+               check_versions=compatible_versions):
+    manifest = validate_artifact(run_dir, task, checkpoint_digest,
+                                 check_versions=check_versions)
+    try:
+        archive = Path(run_dir) / "checkpoint.zip"
+        model = MaskablePPO.load(archive, device="cpu")
+    except (OSError, EOFError, RuntimeError, BadZipFile, KeyError,
+            AttributeError, TypeError, pickle.UnpicklingError) as error:
+        raise ValueError(
+            f"Missing or damaged PPO checkpoint: {error}",
+        ) from error
     ScenarioPolicy(model, task)  # Check the archive's persisted binding too.
     return model, manifest

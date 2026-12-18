@@ -1,13 +1,29 @@
 """Explicit API-owned saved-game and ordinary-command integration selection."""
 
+from functools import cached_property, lru_cache
+import os
+
+from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
 
-from .ppo_state import TYPE_ID, SCENARIO_ID, supports_configuration
+from .crossroads_state import (
+    CrossroadsSnapshots, TYPE_ID, supports_crossroads_matchup,
+)
+
+
+@lru_cache(maxsize=1)
+def _serving_artifact(root):
+    from battle_agent_rl.ppo.crossroads_artifact import CrossroadsArtifact
+
+    return CrossroadsArtifact(root, serving=True)
 
 
 class NoAgentIntegration:
-    def initial_state(self, game):
-        pass
+    def create_game(self, seed, player_factory):
+        return None
+
+    def command(self, kind):
+        return None
 
     def encode_state(self, game):
         return None
@@ -18,71 +34,69 @@ class NoAgentIntegration:
     def restore_state(self, game, document):
         pass
 
-    def authorize(self, game, command_kind, sparse_board=None):
-        pass
 
-    def finalize_movement_if_completed(self, game, command_kind):
-        return False
+class CrossroadsIntegration:
+    @cached_property
+    def task(self):
+        from battle_agent_rl.ppo.crossroads_artifact import (
+            LEARNER_SEAT, SCENARIO_ID,
+        )
+        from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
-    def combat_rng(self, game):
-        return None
+        return ScenarioTask.load(SCENARIO_ID, learner_seat=LEARNER_SEAT)
 
-    def capture_rng(self, game):
-        pass
+    @staticmethod
+    def artifact():
+        from battle_agent_rl.ppo.crossroads_artifact import CAMPAIGN_DIR
 
-    def after_end_turn(self, game):
-        pass
+        return _serving_artifact(
+            os.environ.get("BATTLE_HEXES_PPO_RUN_DIR", CAMPAIGN_DIR),
+        )
 
+    @property
+    def snapshots(self):
+        from battle_agent_rl.ppo.crossroads_game import BrowserCrossroadsGame
 
-class ExperimentalPpoIntegration(NoAgentIntegration):
-    def initial_state(self, game):
-        from .ppo_state import initial_state
-        initial_state(game)
+        return CrossroadsSnapshots(
+            self.task, self.artifact(), session_type=BrowserCrossroadsGame,
+        )
+
+    def create_game(self, seed, player_factory):
+        try:
+            from battle_agent_rl.ppo.crossroads_game import (
+                BrowserCrossroadsGame,
+            )
+
+            session = BrowserCrossroadsGame.create(
+                self.task, self.artifact(), seed,
+                airborne_factory=player_factory,
+            )
+        except (ValueError, ImportError) as error:
+            raise CommandErrorTranslator.error(
+                503, "ppoArtifactUnavailable",
+            ) from error
+        game = session.game
+        game.crossroads_session = session
+        return game
+
+    @staticmethod
+    def command(kind):
+        from .crossroads_commands import CrossroadsCommands
+        return getattr(CrossroadsCommands, kind)
 
     def encode_state(self, game):
-        from .ppo_state import validate_state
-        state = getattr(game, "ppo_state", None)
-        validate_state(state, game)
-        return state
+        return self.snapshots.encode_state(game)
 
     def validate_state(self, document, scenario):
-        from .ppo_state import validate_state
-        validate_state(document.ppo_state, document)
+        try:
+            self.snapshots.validate_state(document, scenario)
+        except ImportError as error:
+            raise SavedGameIncompatibleError(
+                "ppo_artifact_unavailable"
+            ) from error
 
     def restore_state(self, game, document):
-        from .ppo_state import restore_state
-        restore_state(game, document.ppo_state)
-
-    def authorize(self, game, command_kind, sparse_board=None):
-        from .ppo_opponent import (check_opponent_board, require_cpu_opponent,
-                                   require_human, require_opponent)
-        if command_kind == "movement":
-            require_cpu_opponent(game)
-        elif command_kind == "move":
-            require_human(game, "movement")
-        else:
-            phase = {"end-movement": "movement", "combat": "combat",
-                     "end-turn": "end_turn"}[command_kind]
-            require_opponent(game, phase)
-        if sparse_board is not None:
-            check_opponent_board(game, sparse_board)
-
-    def finalize_movement_if_completed(self, game, command_kind):
-        return game.finalize_completed_phase()
-
-    def combat_rng(self, game):
-        return game.ppo_rng
-
-    def capture_rng(self, game):
-        from .ppo_state import capture_rng
-        capture_rng(game)
-
-    def after_end_turn(self, game):
-        game.ppo_state["pending_unit_ids"] = (
-            [unit.id for unit in game.board.get_units_for_player(
-                game.players[0])]
-            if game.current_player is game.players[0] else [])
-        self.capture_rng(game)
+        self.snapshots.restore_state(game, document)
 
 
 class AgentIntegrations:
@@ -90,19 +104,22 @@ class AgentIntegrations:
 
     def __init__(self):
         self._ordinary = NoAgentIntegration()
-        self._experimental = ExperimentalPpoIntegration()
+        self._crossroads = CrossroadsIntegration()
 
     def select(self, scenario_id, player_type_ids, extension_present):
-        if (scenario_id == SCENARIO_ID or TYPE_ID in player_type_ids
-                or extension_present):
-            if not supports_configuration(scenario_id, player_type_ids):
-                raise SavedGameIncompatibleError("ppo_scenario_or_seat")
-            return self._experimental
+        if supports_crossroads_matchup(scenario_id, player_type_ids):
+            return self._crossroads
+        if TYPE_ID in player_type_ids or extension_present:
+            raise SavedGameIncompatibleError("ppo_scenario_or_seat")
         return self._ordinary
 
     def for_game(self, game):
+        extension_present = any(
+            getattr(game, name, None) is not None
+            for name in ("crossroads_session", "ppo_state")
+        )
         return self.select(game.scenario_id, game.player_type_ids,
-                           getattr(game, "ppo_state", None) is not None)
+                           extension_present)
 
     def for_document(self, document):
         return self.select(document.scenario_id,

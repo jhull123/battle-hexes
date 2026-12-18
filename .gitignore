@@ -1,5 +1,7 @@
 .venv/
 .venv312/
+.venv312-ppo/
+.venv312-all/
 .venv-cfn312/
 .vscode/
 **/__pycache__/
