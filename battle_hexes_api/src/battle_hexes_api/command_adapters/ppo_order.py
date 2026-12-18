@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-from battle_agent_rl.ppo.crossroads_game import CheckpointUnavailable
 from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
 
 from .common import notify_game_completion
@@ -20,6 +19,8 @@ class PpoOrderAdapter:
         session = getattr(game, "crossroads_session", None)
         if session is None or not session.ppo_movement:
             raise CommandErrorTranslator.error(409, "invalidPpoTurn")
+        from battle_agent_rl.ppo.crossroads_game import CheckpointUnavailable
+
         fire_start = len(game.defensive_fire_log)
         combat_start = len(game.combat_log)
         try:

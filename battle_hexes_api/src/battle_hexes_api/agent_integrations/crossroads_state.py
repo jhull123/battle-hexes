@@ -7,17 +7,11 @@ import random
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from battle_agent_rl.ppo.crossroads_artifact import (
-    SCENARIO_ID,
-    SCENARIO_VERSION,
-)
-from battle_agent_rl.ppo.crossroads_game import (
-    CrossroadsGame,
-)
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
 from battle_hexes_api.player_types import list_player_types
 
 
+SCENARIO_ID = "d_day_crossroads"
 TYPE_ID = "ppo-crossroads-frozen"
 PLAYER_TYPES = ("human", TYPE_ID)
 logger = logging.getLogger(__name__)
@@ -60,7 +54,7 @@ def restore_rng(raw):
 
 def turn_projection(game):
     session = getattr(game, "crossroads_session", None)
-    if not isinstance(session, CrossroadsGame):
+    if session is None:
         return {}
     pending = session.pending if session.ppo_movement else ()
     return {
@@ -74,20 +68,23 @@ def turn_projection(game):
 
 def crossroads_scenario(game):
     session = getattr(game, "crossroads_session", None)
-    if isinstance(session, CrossroadsGame):
+    if session is not None:
         return session.task.scenario.to_core()
     return None
 
 
 class CrossroadsSnapshots:
-    def __init__(self, task, artifact, *, session_type=CrossroadsGame):
+    def __init__(self, task, artifact, *, session_type=None):
+        from battle_agent_rl.ppo.crossroads_game import CrossroadsGame
+
+        self._local_session_type = CrossroadsGame
         self._task = task
         self._artifact = artifact
-        self._session_type = session_type
+        self._session_type = session_type or CrossroadsGame
 
     def select(self, scenario_id, player_types):
         if (not supports_crossroads_matchup(scenario_id, player_types)
-                or (self._session_type is CrossroadsGame
+                or (self._session_type is self._local_session_type
                     and tuple(player_types) != PLAYER_TYPES)):
             raise SavedGameIncompatibleError("ppo_scenario_or_seat")
         return self
@@ -120,7 +117,7 @@ class CrossroadsSnapshots:
 
     def validate_state(self, document, scenario):
         if (
-            document.scenario_version != SCENARIO_VERSION
+            document.scenario_version != self._task.scenario_version
             or scenario.model_dump(mode="json")
             != self._task.scenario.model_dump(mode="json")
             or not 1 <= document.turn_number <= self._task.spec.turn_limit
