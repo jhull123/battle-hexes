@@ -67,3 +67,38 @@ test('Scripted and PPO resume a committed turn and play to completion unattended
     .toEqual(Array.from({ length: handoffCount }, (_, index) => index + 1));
   console.log(`Crossroads completed on turn ${final.turnNumber}: ${JSON.stringify(final.scores)}, ${final.gameStatus.reason}`);
 });
+
+test('Scripted Airborne continues after its movement command loses a version race', async ({ page }) => {
+  let movementRequests = 0;
+  await page.route(/\/games\/[^/]+\/movement$/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    movementRequests++;
+    if (movementRequests !== 1) return route.continue();
+
+    const committed = await route.fetch({
+      headers: { ...route.request().headers(), 'idempotency-key': crypto.randomUUID() },
+    });
+    expect(committed.ok()).toBe(true);
+    expect((await committed.json()).game.gameVersion).toBe(2);
+
+    const stale = await route.fetch();
+    expect(stale.status()).toBe(409);
+    expect((await stale.json()).code).toBe('gameVersionConflict');
+    await route.fulfill({ response: stale });
+  });
+
+  await page.goto('/');
+  await page.locator('#scenario-select').selectOption('d_day_crossroads');
+  await page.locator('#player1-type').selectOption('scripted');
+  await page.locator('#player2-type').selectOption('ppo-crossroads-frozen');
+
+  const handoff = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && response.url().endsWith('/end-turn'));
+  await page.getByRole('button', { name: 'Enter Battle' }).click();
+  const response = await handoff;
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({
+    gameVersion: 3, activePlayer: 'Player 2',
+  });
+  expect(movementRequests).toBe(1);
+});

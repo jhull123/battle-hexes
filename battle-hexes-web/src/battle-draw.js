@@ -105,6 +105,14 @@ if (gameData) new p5((p) => {
     menu.setGame(game);
     eventBus.emit('menuUpdate');
     eventBus.emit('redraw');
+
+    const reconciledGame = game;
+    // Let the rejected command unwind before starting the new controller.
+    setTimeout(() => {
+      if (game !== reconciledGame || game.isGameOver()) return;
+      const activePlayer = game.getCurrentPlayer();
+      if (!activePlayer.isHuman()) activePlayer.play(game);
+    }, 0);
   });
 
   if (!game.isGameOver() && !game.getCurrentPlayer().isHuman()) {
