@@ -70,24 +70,30 @@ class GameCreator:
                                               False)
         except SavedGameIncompatibleError as error:
             raise ValueError(
-                "Crossroads PPO requires Human Airborne and PPO Wehrmacht "
-                "on Crossroads on D-Day") from error
+                "Crossroads PPO is only available as Player 2 on Crossroads "
+                "on D-Day against a supported non-PPO player") from error
 
         openings = GameCreator._resolve_scripted_openings(
             player_type_ids, scripted_openings,
         )
-        agent_game = integration.create_game(seed)
-        if agent_game is not None:
-            return agent_game
-
-        scenario = load_scenario(scenario_id)
         game_opening = ScriptedGameOpening(seed)
-        players = GameCreator._create_players(
-            scenario, player_type_ids, openings, game_opening,
-        )
-        _, _, _, game = CoreGameCreator().build_game_components(
-            scenario, players,
-        )
+
+        def player_factory(seat, name):
+            return GameCreator._create_player(
+                player_type_ids[seat], name, [], None,
+                opening_sampler=game_opening.for_seat(seat, openings[seat])
+                if seat in openings else None,
+            )
+
+        game = integration.create_game(seed, player_factory)
+        if game is None:
+            scenario = load_scenario(scenario_id)
+            players = GameCreator._create_players(
+                scenario, len(player_type_ids), player_factory,
+            )
+            _, _, _, game = CoreGameCreator().build_game_components(
+                scenario, players,
+            )
         game.scenario_id = scenario_id
         game.player_type_ids = list(player_type_ids)
         log_scripted_openings(game, openings)
@@ -112,33 +118,20 @@ class GameCreator:
 
     @staticmethod
     def _create_players(
-        scenario: Scenario, player_type_ids: Sequence[str],
-        openings: Mapping[int, ScriptedOpening],
-        game_opening: ScriptedGameOpening,
+        scenario: Scenario, player_count: int, player_factory,
     ) -> list[Player]:
         player_order: list[str] = []
         for faction in scenario.factions:
             if faction.player not in player_order:
                 player_order.append(faction.player)
 
-        if len(player_order) != len(player_type_ids):
+        if len(player_order) != player_count:
             raise ValueError(
                 "Number of player types does not match scenario configuration"
             )
 
-        return [
-            GameCreator._create_player(
-                type_id,
-                name=player_name,
-                factions=[],
-                board=None,
-                opening_sampler=game_opening.for_seat(index, openings[index])
-                if index in openings else None,
-            )
-            for index, (player_name, type_id) in enumerate(
-                zip(player_order, player_type_ids, strict=True)
-            )
-        ]
+        return [player_factory(seat, name)
+                for seat, name in enumerate(player_order)]
 
     @staticmethod
     def _create_player(

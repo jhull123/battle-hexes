@@ -21,7 +21,6 @@ from battle_hexes_api.command_adapters import (
 )
 from battle_hexes_api.command_adapters.ppo_order import PpoOrderAdapter
 from battle_hexes_api.schemas.ppo_order import PpoOrderResponse
-from battle_hexes_api.schemas.sparseboard import HumanMoveRequest
 from battle_hexes_api.schemas.api_model import api_model_json_bytes
 from battle_hexes_api.persistence import CommandRequest, CommandServiceError
 from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
@@ -180,7 +179,7 @@ def order_ppo(request: Request, game_id: str,
 
 @router.post("/games/{game_id}/move")
 def resolve_human_move(request: Request, game_id: str,
-                       sparse_board: HumanMoveRequest = Body(...),
+                       sparse_board: SparseBoard = Body(...),
                        idempotency_key: str | None = Header(None),
                        expected_game_version: str | None = Header(None)):
     return _execute(request, game_id, f"/games/{game_id}/move",

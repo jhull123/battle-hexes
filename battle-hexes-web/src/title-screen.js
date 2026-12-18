@@ -24,16 +24,13 @@ export const initializeTitleScreen = ({
       const [first, second] = playerPicker.selectElements;
       const ppoId = 'ppo-crossroads-frozen';
       const ordinary = types.filter(({ id }) => id !== ppoId);
+      populatePlayerTypeOptions(first, ordinary, first.value);
       const selectForScenario = () => {
         const crossroads = scenarioPicker.selectElement.value === 'd_day_crossroads';
         populatePlayerTypeOptions(second, crossroads ? types : ordinary, second.value);
-        const firstTypes = second.value === ppoId
-          ? ordinary.filter(({ id }) => id === 'human')
-          : ordinary;
-        populatePlayerTypeOptions(first, firstTypes, first.value);
       };
       scenarioPicker.selectElement.addEventListener('change', selectForScenario);
-      second.addEventListener('change', selectForScenario);
+      selectForScenario();
       scenarioPicker.ready.then(selectForScenario);
     });
   }

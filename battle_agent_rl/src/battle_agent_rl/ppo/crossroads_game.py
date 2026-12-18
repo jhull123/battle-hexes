@@ -112,7 +112,8 @@ class CrossroadsGame:
         """Reconnect state only after the codec validates and hydrates it."""
         session = cls._bind(game, task, artifact, checkpoint_digest, rng)
         game.defensive_fire_resolver.rng = rng
-        session._pending.update(pending)
+        if session._active_binding() is not None:
+            session._pending.update(pending)
         return session
 
     @property
@@ -167,22 +168,6 @@ class CrossroadsGame:
     def submit_airborne_order(self, action):
         self._require_orders(self.airborne)
         return self._apply(self.airborne, action)
-
-    def move_airborne(self, unit_id, destination):
-        """Apply a browser order without automatically closing movement."""
-        self._require_orders(self.airborne)
-        spec = self.airborne.spec
-        row, column = destination
-        rows, columns = spec.board_size
-        if not (0 <= row < rows and 0 <= column < columns):
-            raise ValueError("Destination is outside the board")
-        slot = spec.learner_ids.index(unit_id)
-        action = slot * spec.cells + row * columns + column
-        _, plan = action_plan(self.airborne, self._pending, action)
-        resolution = self._resolve(
-            self.airborne, plan, finish_when_spent=False,
-        )
-        return plan, resolution
 
     def close_airborne_movement(self):
         close_movement(self.game)
@@ -248,10 +233,9 @@ class CrossroadsGame:
             order, self._events(offsets), self.state(), inputs, mask, plan
         )
 
-    def _resolve(self, binding, plan, *, finish_when_spent=True):
+    def _resolve(self, binding, plan):
         resolution = apply_live_plan(
             self.game, plan, self._pending, self.rng,
-            finish_when_spent=finish_when_spent,
         )
         resolution.game_status = self.game.get_game_status()
         if self.completed or self._active_binding() is not binding:
@@ -289,3 +273,12 @@ class CrossroadsGame:
             key: [asdict(e) for e in events[offsets[key]:]]
             for key, events in self._histories().items()
         }
+
+
+class BrowserCrossroadsGame(CrossroadsGame):
+    """Use a live-order ledger only for the browser game's PPO player."""
+
+    def _active_binding(self):
+        return super()._active_binding() if (
+            self.game.current_player is self._wehrmacht.learner
+        ) else None

@@ -6,12 +6,14 @@ import os
 from battle_agent_rl.ppo.crossroads_artifact import (
     CAMPAIGN_DIR, LEARNER_SEAT, SCENARIO_ID, CrossroadsArtifact,
 )
-from battle_agent_rl.ppo.crossroads_game import CrossroadsGame
+from battle_agent_rl.ppo.crossroads_game import BrowserCrossroadsGame
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
 from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
 
-from .crossroads_state import CrossroadsSnapshots, PLAYER_TYPES, TYPE_ID
+from .crossroads_state import (
+    CrossroadsSnapshots, TYPE_ID, supports_crossroads_matchup,
+)
 
 
 @lru_cache(maxsize=1)
@@ -20,7 +22,7 @@ def _serving_artifact(root):
 
 
 class NoAgentIntegration:
-    def create_game(self, seed):
+    def create_game(self, seed, player_factory):
         return None
 
     def command(self, kind):
@@ -49,22 +51,21 @@ class CrossroadsIntegration:
 
     @property
     def snapshots(self):
-        return CrossroadsSnapshots(self.task, self.artifact())
+        return CrossroadsSnapshots(
+            self.task, self.artifact(), session_type=BrowserCrossroadsGame,
+        )
 
-    def create_game(self, seed):
-        def human(_seat, name):
-            return CrossroadsSnapshots.create_player("human", name, [], None)
-
+    def create_game(self, seed, player_factory):
         try:
-            session = CrossroadsGame.create(
-                self.task, self.artifact(), seed, airborne_factory=human,
+            session = BrowserCrossroadsGame.create(
+                self.task, self.artifact(), seed,
+                airborne_factory=player_factory,
             )
         except (ValueError, ImportError) as error:
             raise CommandErrorTranslator.error(
                 503, "ppoArtifactUnavailable",
             ) from error
         game = session.game
-        game.player_type_ids = list(PLAYER_TYPES)
         game.crossroads_session = session
         return game
 
@@ -91,8 +92,7 @@ class AgentIntegrations:
         self._crossroads = CrossroadsIntegration()
 
     def select(self, scenario_id, player_type_ids, extension_present):
-        if (scenario_id == SCENARIO_ID
-                and tuple(player_type_ids) == PLAYER_TYPES):
+        if supports_crossroads_matchup(scenario_id, player_type_ids):
             return self._crossroads
         if TYPE_ID in player_type_ids or extension_present:
             raise SavedGameIncompatibleError("ppo_scenario_or_seat")

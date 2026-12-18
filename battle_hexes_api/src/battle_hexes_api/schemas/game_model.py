@@ -63,8 +63,6 @@ class GameModel(ApiBaseModel):
     combat_results_table: CombatResultsTableModel
     ppo_turn: PpoTurnModel | None = Field(
         default=None, exclude_if=lambda value: value is None)
-    human_pending_unit_ids: list[str] | None = Field(
-        default=None, exclude_if=lambda value: value is None)
 
     @classmethod
     def from_game(
@@ -77,6 +75,7 @@ class GameModel(ApiBaseModel):
     ) -> "GameModel":
         """Create a ``GameModel`` instance from the core ``Game`` object."""
 
+        ppo_turn = turn_projection(game)
         return cls(
             id=game.get_id(),
             game_version=game_version,
@@ -86,7 +85,10 @@ class GameModel(ApiBaseModel):
                 PlayerModel.from_core(player)
                 for player in game.get_players()
             ],
-            board=BoardModel.from_board(game.get_board(), scenario),
+            board=BoardModel.from_board(
+                game.get_board(), scenario,
+                include_movement_points=bool(ppo_turn),
+            ),
             objectives=[
                 ObjectiveModel.from_objective(objective)
                 for objective in game.get_board().get_objectives()
@@ -107,5 +109,5 @@ class GameModel(ApiBaseModel):
             combat_results_table=CombatResultsTableModel.from_core(
                 game.get_combat_results_table()
             ),
-            **turn_projection(game),
+            **ppo_turn,
         )

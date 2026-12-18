@@ -4,9 +4,14 @@ from battle_agent_rl.ppo.live_turn import resolve_combat
 from battle_hexes_core.defensivefire.defensive_fire import (
     MovementResolutionResult,
 )
+from battle_hexes_core.game.movement import MovementCalculator
+from battle_hexes_core.game.player import PlayerType
+from battle_hexes_core.game.unitmovementplan import UnitMovementPlan
 
 from battle_hexes_api.command_adapters.common import (
-    CombatCommandResult, MovementCommandResult, notify_game_completion,
+    CombatCommandResult, MovementCommandResult, apply_plans,
+    apply_player_movement,
+    notify_game_completion,
 )
 from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
 
@@ -42,32 +47,42 @@ def _require_unchanged(game, sparse_board, phase):
 class CrossroadsCommands:
     @staticmethod
     def movement(game):
-        _reject()
+        _require_airborne(game, "movement")
+        if game.current_player.type is not PlayerType.CPU:
+            _reject()
+        result, finalized = apply_player_movement(game)
+        if not finalized:
+            game.crossroads_session.close_airborne_movement()
+            result.movement_resolution.game_status = game.get_game_status()
+        notify_game_completion(game)
+        return result
 
     @staticmethod
     def move(game, sparse_board):
         _require_airborne(game, "movement")
-        changes = _board_changes(game, sparse_board)
-        unit_id = sparse_board.ordered_unit_id
-        if unit_id is None and len(changes) == 1:
-            unit_id = next(iter(changes))
-        session = game.crossroads_session
-        if unit_id not in session.pending or changes.keys() - {unit_id}:
+        if game.current_player.type is not PlayerType.HUMAN:
             _reject()
+        changes = _board_changes(game, sparse_board)
+        if len(changes) != 1:
+            _reject()
+        unit_id, destination = next(iter(changes.items()))
         unit = game.board.get_unit_by_id(unit_id)
-        destination = changes.get(unit_id, unit.get_coords())
-        try:
-            plan, resolution = session.move_airborne(unit_id, destination)
-        except (ValueError, RuntimeError) as error:
-            raise CommandErrorTranslator.error(
-                409, "invalidPpoTurn",
-            ) from error
+        target = game.board.get_hex(*destination)
+        if not game.current_player.owns(unit) or target is None:
+            _reject()
+        origin = game.board.get_hex(*unit.get_coords())
+        if not MovementCalculator(game.board).can_step(unit, origin, target):
+            _reject()
+        plan = UnitMovementPlan(unit, [origin, target])
+        result, _ = apply_plans(game, [plan])
         notify_game_completion(game)
-        return MovementCommandResult((plan,), resolution)
+        return result
 
     @staticmethod
     def end_movement(game, sparse_board):
         _require_unchanged(game, sparse_board, "movement")
+        if game.current_player.type is not PlayerType.HUMAN:
+            _reject()
         game.crossroads_session.close_airborne_movement()
         notify_game_completion(game)
         resolution = MovementResolutionResult(

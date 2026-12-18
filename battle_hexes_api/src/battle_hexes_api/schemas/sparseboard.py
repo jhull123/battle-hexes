@@ -167,11 +167,3 @@ class SparseBoard(ApiBaseModel):
             plans.append(UnitMovementPlan(unit, path))
 
         return plans
-
-
-class HumanMoveRequest(SparseBoard):
-    """The selected unit disambiguates a hold from an unchanged board."""
-
-    ordered_unit_id: str | None = Field(
-        default=None, exclude_if=lambda value: value is None,
-    )

@@ -4,6 +4,22 @@ Implementation verified against the working tree based on `52e369d`, using
 the unchanged 09 Crossroads bundle. This record distinguishes local acceptance
 from verification on the hosted release deployment.
 
+The original browser run below used one Airborne order per unit. The revised
+REQ-004 restores per-click movement. The current
+[browser regression](../../../battle-hexes-web/e2e/crossroads-movement.test.js)
+was verified in Chrome against the local API: consecutive clicks resolved
+separate Airborne steps, the first step into defensive fire stopped further
+movement, and Wehrmacht's orders used distinct units.
+
+After expanding Airborne eligibility, the
+[automated browser regression](../../../battle-hexes-web/e2e/crossroads-scripted.test.js)
+created Scripted Airborne vs. PPO Wehrmacht against the local API, reloaded
+after Airborne's turn-two movement committed but before the page received
+the response, and observed uninterrupted command versions and one Airborne
+movement batch per turn. Scripted won 3–0 by objective control on turn 8;
+the browser result matched the API. The same verification run exercised
+Human vs. PPO and a Human vs. Random Crossroads move.
+
 ## Matchup and checkpoint
 
 - `d_day_crossroads` version `"1"`, Human Airborne first and PPO Wehrmacht

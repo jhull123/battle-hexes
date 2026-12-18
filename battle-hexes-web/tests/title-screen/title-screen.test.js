@@ -104,7 +104,7 @@ describe('title screen interactions', () => {
       .toBe('Failed to start game. Please try again.');
   });
 
-  test('offers Crossroads PPO only as Player 2 against a human', async () => {
+  test('offers PPO only as Crossroads Player 2 against any ordinary player', async () => {
     mockService.listScenarios.mockResolvedValue([
       { id: 'elim_1', name: 'Scenario 1' },
       { id: 'elim_2', name: 'Scenario 2' },
@@ -139,8 +139,8 @@ describe('title screen interactions', () => {
     expect([first.value, second.value]).toEqual(['scripted', 'scripted']);
     second.value = 'ppo-crossroads-frozen';
     second.dispatchEvent(new Event('change'));
-    expect([...first.options].map((option) => option.value)).toEqual(['human']);
-    expect([first.value, second.value]).toEqual(['human', 'ppo-crossroads-frozen']);
+    expect([...first.options].map((option) => option.value)).toEqual(ordinaryTypes);
+    expect([first.value, second.value]).toEqual(['scripted', 'ppo-crossroads-frozen']);
     selectScenario('elim_1');
     expect([...first.options].map((option) => option.value)).toEqual(ordinaryTypes);
     expect([...second.options].map((option) => option.value)).toEqual(ordinaryTypes);

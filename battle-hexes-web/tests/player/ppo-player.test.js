@@ -23,6 +23,7 @@ test('PPO applies and acknowledges each live order before requesting another', a
   };
   const player = new PpoPlayer('Learner', [], { service });
   let active = player;
+  const opponent = { isHuman: () => false, play: jest.fn() };
   const board = { getHex: () => ({}) };
   const game = {
     ppoTurn: { pendingUnitIds: ['learner-0', 'learner-1'] },
@@ -35,7 +36,7 @@ test('PPO applies and acknowledges each live order before requesting another', a
     applyApiState: (response) => {
       sequence.push('state');
       game.ppoTurn = response.game.ppoTurn;
-      if (game.ppoTurn.pendingUnitIds.length === 0) active = null;
+      if (game.ppoTurn.pendingUnitIds.length === 0) active = opponent;
     },
   };
   await player.play(game);
@@ -44,6 +45,8 @@ test('PPO applies and acknowledges each live order before requesting another', a
     'request', 'animate', 'fire', 'state', 'ack',
   ]);
   expect(service.orderPpo).toHaveBeenCalledTimes(2);
+  expect(opponent.play).toHaveBeenCalledTimes(1);
+  expect(opponent.play).toHaveBeenCalledWith(game);
 });
 
 test('PPO closes an empty movement phase without animating a move', async () => {

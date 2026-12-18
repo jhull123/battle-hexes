@@ -1,5 +1,4 @@
 export class Unit {
-  orderAvailable = true;
   #movePath = [];
   #containingHex = undefined;
   #id;
@@ -93,6 +92,8 @@ export class Unit {
 
   getMovesRemaining() { return this.#movesRemaining; }
 
+  set movesRemaining(value) { this.#movesRemaining = value; }
+
   createMovementSnapshot() {
     return {
       containingHex: this.#containingHex,
@@ -139,7 +140,7 @@ export class Unit {
   }
 
   isMovable() {
-    return this.orderAvailable && this.getMovesRemaining() > 0 && this.getOwningPlayer().isHuman();
+    return this.getMovesRemaining() > 0 && this.getOwningPlayer().isHuman();
   }
 
   getCombatOpponents() { return this.#combatOpponents; }

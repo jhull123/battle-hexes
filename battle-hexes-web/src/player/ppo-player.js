@@ -6,6 +6,7 @@ import { showPpoCheckpointError } from '../ppo-checkpoint-error.js';
 /** A single server-side prediction and its fire must finish before the next. */
 export class PpoPlayer extends CpuPlayer {
   async play(game) {
+    if (game.getCurrentPlayer() !== this) return;
     while (!game.isGameOver() && game.getCurrentPlayer() === this
            && game.getCurrentPhase() === 'Movement') {
       try {
@@ -24,6 +25,10 @@ export class PpoPlayer extends CpuPlayer {
         showPpoCheckpointError(error);
         return;
       }
+    }
+    if (!game.isGameOver()) {
+      const active = game.getCurrentPlayer();
+      if (active !== this && !active.isHuman()) active.play(game);
     }
   }
 }

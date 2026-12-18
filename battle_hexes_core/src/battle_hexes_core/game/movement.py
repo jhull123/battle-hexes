@@ -20,6 +20,16 @@ class MovementCalculator:
             return 1
         return to_hex.terrain.move_cost
 
+    def can_step(self, unit: Unit, origin: Hex, target: Hex) -> bool:
+        """Check an adjacent step before moving the unit or resolving fire."""
+        return (
+            target in self.board.get_neighboring_hexes(origin)
+            and not self.board.enemy_adjacent(unit, origin)
+            and self.board.can_unit_enter_hex(unit, target.row, target.column)
+            and self.move_cost(unit, origin, target)
+            <= unit.current_turn_movement_points_remaining
+        )
+
     def get_reachable_hexes(
             self, unit: Unit, start: Hex, move_points: int = None
     ) -> Set[Hex]:

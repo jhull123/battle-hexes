@@ -21,6 +21,8 @@ from battle_hexes_core.scenario.scenario_loader import load_scenario_data
      CrossroadsIntegration),
     ("d_day_crossroads", ["human", "ppo-crossroads-frozen"], True,
      CrossroadsIntegration),
+    ("d_day_crossroads", ["random", "ppo-crossroads-frozen"], True,
+     CrossroadsIntegration),
 ])
 def test_selects_authoritative_configuration(scenario, players, present,
                                              expected):
@@ -32,7 +34,7 @@ def test_selects_authoritative_configuration(scenario, players, present,
     ("elim_1", ["human", "random"], True),
     ("elim_1", ["human", "ppo-crossroads-frozen"], False),
     ("d_day_crossroads", ["ppo-crossroads-frozen", "human"], False),
-    ("d_day_crossroads", ["random", "ppo-crossroads-frozen"], True),
+    ("d_day_crossroads", ["unknown", "ppo-crossroads-frozen"], True),
     ("d_day_crossroads", ["human", "random"], True),
 ])
 def test_rejects_unsupported_agent_configurations(scenario, players, present):

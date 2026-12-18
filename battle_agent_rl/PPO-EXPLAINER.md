@@ -81,18 +81,21 @@ model compatible with another roster, board or set of input bounds.
 
 ## Who plays whom?
 
-For Crossroads, **PPO plays Player 2 / Wehrmacht**. The human plays
-**Player 1 / Airborne**, and Airborne still moves first. Random, hold, or
-scripted controllers can stand in for the human in environment checks. The
+For Crossroads, **PPO plays Player 2 / Wehrmacht**. **Player 1 / Airborne**
+moves first and can be Human, Random, Q-Learning, or Scripted in the browser.
+The automated players use their ordinary movement plans, and the browser
+passes control between them and PPO without waiting for a click. Random,
+hold, or scripted controllers can stand in for the human in environment checks. The
 [local Crossroads game](PPO.md#local-crossroads-play-and-resume-increment-10-complete)
 waits for each explicit Airborne order and drives the ordinary core game.
 The earlier `scenario_human` command drives the evaluation environment.
 Both use the same order conversion and core execution. PPO waits until its
 movement turn; an empty turn advances without a prediction. The browser
-lets Airborne choose destinations on the board. Spending the last Airborne
-order still leaves the human in movement until they choose **End Movement**,
-unless core has already ended the game. Ending movement also leaves any
-remaining units in place. The human controls combat and end turn as usual.
+lets you select an Airborne unit and click an adjacent hex to move immediately.
+Core applies terrain costs and defensive fire on each step. Click another
+adjacent hex if the unit can still move. Only the browser's PPO side uses
+one order per unit. Choose **End Movement** to leave units where they are,
+then resolve combat and end your turn as usual.
 
 ScriptedPlayer can play either seat in an inspection game. It assigns units to
 objectives at the start and assigns reinforcements when they arrive. The game
@@ -183,10 +186,11 @@ spend an order. The environment applies the plan through the shared live-order
 workflow and keeps pending unit IDs separately from
 movement points. This matters for hold: a unit can still have all its movement
 points after using its one order. The mask excludes stale pending casualties.
-Local and browser saves keep the active side's pending list and the random
-generator state together with the resolved board. Reloading after a hold
-doesn't give that unit another order, and the next fire or combat uses the
-same random sequence as uninterrupted play.
+The local parity game saves both sides' order lists. Browser saves keep only
+PPO's pending list; Airborne resumes with its remaining movement points. Both
+save the resolved board and random generator state. Reloading after a PPO
+hold doesn't give that unit another order, and the next fire or combat uses
+the same random sequence as uninterrupted play.
 
 An all-false mask means there are no legal actions. The environment must advance
 automatically or finish the episode, not ask PPO to choose from an empty menu.

@@ -14,7 +14,6 @@ export class Board {
   #columns;
   #stackingLimit = null;
   #movementHandler;
-  #liveOrderHandler;
   #movementInProgress = false;
   #gameplayBlockedProvider = () => false;
 
@@ -91,10 +90,6 @@ export class Board {
     this.#movementHandler = handler;
   }
 
-  set liveOrderHandler(handler) {
-    this.#liveOrderHandler = handler;
-  }
-
   get movementInProgress() {
     return this.#movementInProgress;
   }
@@ -139,14 +134,6 @@ export class Board {
 
   selectHex(hexToSelect) {
     if (this.#movementInProgress || this.#gameplayBlockedProvider()) return;
-    if (this.#liveOrderHandler && this.isOwnHexSelected() && hexToSelect
-        && !this.isOppositionHex(hexToSelect)) {
-      const unit = this.#selectedHex.getUnits().find((candidate) => candidate.isMovable());
-      if (unit) {
-        this.#submitLiveOrder(unit, hexToSelect);
-        return this.#selectedHex;
-      }
-    }
     if (hexToSelect === this.#selectedHex) return;
     
     const oldSelection = this.#selectedHex;
@@ -173,23 +160,6 @@ export class Board {
     if (hexToSelect) this.#selectedHex.setSelected(true);
     
     return oldSelection;
-  }
-
-  async #submitLiveOrder(unit, destination) {
-    this.#movementInProgress = true;
-    eventBus.emit('menuUpdate');
-    try {
-      await this.#liveOrderHandler(unit, destination);
-      this.#selectedHex.setSelected(false);
-      this.#selectedHex = undefined;
-      this.updateHoverHex(undefined);
-    } catch (error) {
-      console.error('Failed to resolve movement.', error);
-    } finally {
-      this.#movementInProgress = false;
-      eventBus.emit('menuUpdate');
-      eventBus.emit('redraw');
-    }
   }
 
   async #resolveMovement(unit, path) {

@@ -251,12 +251,6 @@ export class Game {
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'ppoTurn')) {
       this.#ppoTurn = state.ppoTurn;
     }
-    if (Object.hasOwn(state, 'humanPendingUnitIds')) {
-      const pending = new Set(state.humanPendingUnitIds);
-      for (const unit of this.#board.getUnits()) {
-        unit.orderAvailable = pending.has(unit.getId());
-      }
-    }
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'combatResultsTable')) {
       this.#combatResultsTable = state.combatResultsTable;
     }

@@ -44,7 +44,6 @@ export class GameCreator {
     );
     this.#addTerrain(board, gameData.board);
     this.#addUnits(board, game.getPlayers(), gameData.board);
-    if (Object.hasOwn(gameData, 'humanPendingUnitIds')) game.applyApiState(gameData);
     board.refreshCombat();
     this.#addRoads(board, gameData);
     this.#addObjectives(board, gameData);
@@ -143,6 +142,9 @@ export class GameCreator {
         unitData.echelon,
         unitData.defensiveFireAvailable ?? true,
       );
+      if (Object.hasOwn(unitData, 'movementPointsRemaining')) {
+        unit.movesRemaining = unitData.movementPointsRemaining;
+      }
       board.addUnit(unit, unitData.row, unitData.column);
     }
   }

@@ -262,18 +262,6 @@ describe('game status', () => {
     expect(game.getCurrentPhase()).toBeNull();
   });
 
-  test('pending Airborne orders govern movement even when a hold leaves full movement', () => {
-    const faction = new Faction('Airborne', 'Airborne', '#556b2f');
-    new Player('Player 1', playerTypes.HUMAN, [faction]);
-    const unit = new Unit('Airborne A', 'Airborne A', faction, null, 1, 1, 5);
-    game.getBoard().addUnit(unit, 0, 0);
-    game.applyApiState({ humanPendingUnitIds: [unit.getId()] });
-    expect(unit.isMovable()).toBe(true);
-    game.applyApiState({ humanPendingUnitIds: [] });
-    expect(unit.getMovesRemaining()).toBe(5);
-    expect(unit.isMovable()).toBe(false);
-  });
-
   test('is not over when backend status is in progress regardless of local board state', () => {
     game.updateGameStatus({ state: 'in_progress' });
 

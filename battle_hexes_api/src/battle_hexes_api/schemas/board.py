@@ -38,11 +38,17 @@ class BoardModel(ApiBaseModel):
 
     @classmethod
     def from_board(
-        cls, board: "Board", scenario: "Scenario | None" = None
+        cls, board: "Board", scenario: "Scenario | None" = None, *,
+        include_movement_points=False,
     ) -> "BoardModel":
         """Create a ``BoardModel`` from the core ``Board`` instance."""
 
-        units = [UnitModel.from_unit(unit) for unit in board.get_units()]
+        units = [
+            UnitModel.from_unit(
+                unit, include_movement_points=include_movement_points,
+            )
+            for unit in board.get_units()
+        ]
         if scenario is None:
             terrain = TerrainSummaryModel()
         else:

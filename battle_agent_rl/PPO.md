@@ -292,18 +292,30 @@ for the replay and save/resume checks.
 Start the [API with the pinned serving dependencies](../battle_hexes_api/README.md#serve-crossroads-ppo)
 and run `npm run build && npm run serve` in `battle-hexes-web`. In the title
 screen, select **Crossroads on D-Day → Trained Crossroads PPO** for Player 2.
-You play Airborne and move first. Select a unit and then its destination,
-or click its current hex again to hold. Each unit has one order. Use
+Choose any existing Player 1 type. Airborne moves first. When playing Human,
+select a unit and click an adjacent hex to
+resolve that step immediately. Keep clicking adjacent hexes as long as the
+unit can move. Only PPO has one order per unit. Use
 **End Movement** to leave the other units in place, then finish combat when
 required and end your turn. Wehrmacht resolves its orders and hands back
-control. The game ends through core by turn eight.
+control. With an automated Airborne player, both sides play through their
+turns automatically, including after reload. The game ends through core by
+turn eight.
+
+With the API and backend-connected web build running, verify the adjacent
+movement controls from `battle-hexes-web` with:
+
+```sh
+BATTLE_HEXES_E2E_LIVE_URL=http://127.0.0.1:4173 npm run test:e2e -- crossroads-movement.test.js crossroads-scripted.test.js
+```
 
 Both local serving and the ARM64 deployment image use the same committed
 [`freeze.json` and `selected/` bundle](campaigns/ppo/09-crossroads). The API
 validates the exact scenario, manifest, archive and loaded weights. Each
-save keeps that archive digest, both sides' order continuation and shared
-game RNG. Resume from the game URL; an unavailable game-bound checkpoint
-requires a new game. Use DynamoDB to preserve saves across API restarts.
+save keeps that archive digest, PPO's pending orders, Airborne's remaining
+movement points, and the shared game RNG. Resume from the game URL; an
+unavailable game-bound checkpoint requires a new game. Use DynamoDB to
+preserve saves across API restarts.
 
 See the [ARM64 image smoke and parity commands](../battle_hexes_api/README.md#arm64-deployment-image)
 for the runtime checks. The [09 held-out results](../specs/ppo-agent/evidence/09c-crossroads-benchmark.md)

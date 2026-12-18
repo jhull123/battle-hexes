@@ -13,14 +13,24 @@ from battle_agent_rl.ppo.crossroads_artifact import (
 )
 from battle_agent_rl.ppo.crossroads_game import (
     CrossroadsGame,
-    CrossroadsPpoPlayer,
 )
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
+from battle_hexes_api.player_types import list_player_types
 
 
 TYPE_ID = "ppo-crossroads-frozen"
 PLAYER_TYPES = ("human", TYPE_ID)
 logger = logging.getLogger(__name__)
+
+
+def supports_crossroads_matchup(scenario_id, player_types):
+    return (
+        scenario_id == SCENARIO_ID and len(player_types) == 2
+        and player_types[1] == TYPE_ID
+        and player_types[0] in {
+            player.id for player in list_player_types() if player.id != TYPE_ID
+        }
+    )
 
 
 class PpoState(BaseModel):
@@ -52,14 +62,13 @@ def turn_projection(game):
     session = getattr(game, "crossroads_session", None)
     if not isinstance(session, CrossroadsGame):
         return {}
-    pending = session.pending
+    pending = session.pending if session.ppo_movement else ()
     return {
         "ppo_turn": {
             "contract": session.task.contract,
             "checkpoint_digest": session.checkpoint_digest,
-            "pending_unit_ids": pending if session.ppo_movement else (),
+            "pending_unit_ids": pending,
         },
-        "human_pending_unit_ids": () if session.ppo_movement else pending,
     }
 
 
@@ -71,12 +80,15 @@ def crossroads_scenario(game):
 
 
 class CrossroadsSnapshots:
-    def __init__(self, task, artifact):
+    def __init__(self, task, artifact, *, session_type=CrossroadsGame):
         self._task = task
         self._artifact = artifact
+        self._session_type = session_type
 
     def select(self, scenario_id, player_types):
-        if scenario_id != SCENARIO_ID or tuple(player_types) != PLAYER_TYPES:
+        if (not supports_crossroads_matchup(scenario_id, player_types)
+                or (self._session_type is CrossroadsGame
+                    and tuple(player_types) != PLAYER_TYPES)):
             raise SavedGameIncompatibleError("ppo_scenario_or_seat")
         return self
 
@@ -90,13 +102,8 @@ class CrossroadsSnapshots:
 
     @staticmethod
     def create_player(type_id, name, factions, board):
-        from battle_hexes_api.gamecreator import SampleHumanPlayer
-
-        if type_id == PLAYER_TYPES[1]:
-            return CrossroadsPpoPlayer(name)
-        if type_id == PLAYER_TYPES[0]:
-            return SampleHumanPlayer(name, factions, board)
-        raise SavedGameIncompatibleError("ppo_scenario_or_seat")
+        from battle_hexes_api.gamecreator import GameCreator
+        return GameCreator._create_player(type_id, name, factions, board)
 
     def encode_state(self, game):
         session = game.crossroads_session
@@ -134,7 +141,7 @@ class CrossroadsSnapshots:
 
     def restore_state(self, game, document):
         state, rng = self._parse_state(document)
-        game.crossroads_session = CrossroadsGame._restore_hydrated(
+        game.crossroads_session = self._session_type._restore_hydrated(
             game,
             self._task,
             self._artifact,
@@ -173,11 +180,11 @@ class CrossroadsSnapshots:
         spec = self._task.spec
         slot_ids = ()
         if document.current_phase == "movement" and not document.terminal:
-            slot_ids = (
-                spec.learner_ids
-                if document.current_player_name == document.players[1].name
-                else spec.opponent_ids
-            )
+            if document.current_player_name == document.players[1].name:
+                slot_ids = spec.learner_ids
+            elif document.players[0].type_id == "human":
+                # Local parity saves and older Human browser saves.
+                slot_ids = spec.opponent_ids
         pending = set(state.pending_unit_ids)
         if state.pending_unit_ids != [
             unit_id for unit_id in slot_ids if unit_id in pending

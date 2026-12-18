@@ -12,9 +12,10 @@ Crossroads game and snapshot adapter.
 
 ## 1. Purpose & Scope
 
-Support one public PPO matchup on **Crossroads on D-Day** (`d_day_crossroads`,
-version `"1"`): Human is Player 1 / Airborne (core seat `0`), and **Trained
-Crossroads PPO** is Player 2 / Wehrmacht (core seat `1`). Airborne opens every
+Support **Trained Crossroads PPO** only on **Crossroads on D-Day**
+(`d_day_crossroads`, version `"1"`) as Player 2 / Wehrmacht (core seat `1`).
+Player 1 / Airborne (core seat `0`) can use any supported non-PPO player type.
+Airborne opens every
 cycle. The 18×18 scenario has three objectives and an eight-turn core limit.
 Ordinary Crossroads matchups remain available. Delete the experimental 9×9 PPO
 prototype entirely. Do not investigate, migrate, resume, replay or provide
@@ -26,11 +27,10 @@ scenario changes, and a new game service or browser flow are outside scope.
 ## 2. Definitions
 
 - **PPO:** Proximal Policy Optimization; this policy uses `MaskablePPO`.
-- **Live order:** One pending unit's destination, resolved by core before the
-  next decision. Choosing its current hex is a hold and spends its order.
-- **Pending IDs:** Permanent unit IDs whose orders are still available this
-  movement phase. Movement points alone cannot establish whether an order is
-  pending.
+- **Live PPO order:** One pending Wehrmacht unit's destination, resolved by
+  core before the next decision. Its current hex is a hold and spends the order.
+- **Pending IDs:** Permanent Wehrmacht unit IDs with an available PPO order.
+  Airborne uses ordinary movement points and does not have pending orders.
 - **Frozen selection:** The 2,048-order checkpoint chosen in 09; the campaign's
   `freeze.json` identifies the manifest, archive and policy tensors by SHA-256.
 - **Cutoff:** An external evaluation stop while core remains `in_progress`.
@@ -40,9 +40,10 @@ scenario changes, and a new game service or browser flow are outside scope.
 
 - **REQ-001 — Selection and compatibility.** Advertise `ppo-crossroads-frozen`
   as **Trained Crossroads PPO** through the existing player catalog. Show it
-  only in Crossroads Player 2. Selecting it requires Human as Player 1; choosing
-  ordinary players still works. Enforce the exact matchup on the server even
-  when the browser is bypassed. Delete the experimental 9×9 playable prototype,
+  only in Crossroads Player 2. Every existing non-PPO player type offered by
+  the API is eligible for Player 1, including Scripted. Apply the same
+  scenario and seat rules in the picker and server-side game creation.
+  Delete the experimental 9×9 playable prototype,
   including its public player type, game-creation path, live-order integration,
   serving artifact and prototype-specific tests. Do not investigate, migrate,
   resume or add fallback behavior for old 9×9 saves or receipts. Crossroads
@@ -69,22 +70,25 @@ scenario changes, and a new game service or browser flow are outside scope.
   mutation or a game RNG draw. Preserve core's scoring, defensive fire,
   retreat and reinforcement schedule, including the arrival attempt before
   Airborne moves on turn 3 and retries if blocked.
-- **REQ-004 — Keep the human controls.** Use the existing `/move`,
-  `/end-movement`, `/combat` and `/end-turn` controls for Airborne in their
-  applicable phases. Validate a `/move` as one pending Airborne unit's legal
-  order against the authoritative board, including core path validation.
-  Consume its ID even if fire interrupts it. Airborne may explicitly end
-  movement, leaving all remaining units in place and clearing their pending
-  orders. The last Airborne `/move` spends its order but does not advance
-  the phase, resolve combat or hand off unless core has already ended the
-  game. Keep the explicit end-movement, combat and end-turn controls; splitting the
-  human turn into requests must preserve 10's core scoring and transition
-  timing. A submitted board cannot move another unit, reissue a spent order
-  or rewrite the resolved board during phase transitions. For this matchup
-  reject `/movement` and any ordinary command on Wehrmacht's turn.
+- **REQ-004 — Preserve ordinary movement for non-PPO players.** Airborne uses
+  the existing adjacent-click interaction. Each legal click sends one `/move`
+  and immediately resolves the step through core, including defensive fire.
+  A unit can continue with another adjacent click when its remaining movement
+  points and core rules allow it. There is no separate route submission, hold
+  command, or Airborne order limit. Validate a Crossroads `/move` against the
+  resolved board as one legal adjacent step by one Airborne unit; reject
+  nonadjacent, unaffordable, enemy, or multi-unit changes. A step does not
+  advance the phase unless core ends the game. Keep explicit `/end-movement`,
+  `/combat`, and `/end-turn`, and reject board rewrites during phase
+  transitions and ordinary commands during Wehrmacht's turn. For automated
+  Airborne, use the selected player's ordinary batch movement and core
+  phase transitions. Commit its batch and movement closure together so a
+  reload cannot replan the same phase. `/movement` is for automated Airborne;
+  `/move` is for Human Airborne. Other non-PPO matchups retain their existing
+  behavior.
 - **REQ-005 — Persist one continuation.** Keep the version-1 `ppo_state`
-  extension. Save the resolved core state, checkpoint identity, active
-  side's pending IDs and one shared random-number generator (RNG) state used
+  extension. Save the resolved core state, checkpoint identity, PPO pending
+  IDs and one shared random-number generator (RNG) state used
   by both sides' fire and combat. Commit that state and the command receipt
   together under the existing expected-version and idempotency protocol.
   Hydrate through the agent integration from authoritative scenario, seats
@@ -96,8 +100,10 @@ scenario changes, and a new game service or browser flow are outside scope.
   from the authoritative player type at its seat. Reuse the per-order
   animation and event display; apply the returned board, fire/retreat,
   combat and reinforcement updates before requesting the next order. Resume
-  the same game from `GET`, with only pending orders available to either
-  side. Stop issuing commands when core completes. Use the existing game-over
+  the same game from `GET`, with Airborne's remaining movement points and
+  Wehrmacht's pending orders restored. Start the active automated player
+  on load and after each handoff. Stop issuing commands when core completes.
+  Use the existing game-over
   display and scoreboard to show the core outcome, reason and objective
   scores for both sides, including on a completed-game reload.
 - **CON-001 — Verify the release runtime.** The recorded x86_64 CPU runtime
@@ -118,17 +124,20 @@ scenario changes, and a new game service or browser flow are outside scope.
 
 | Interface | Contract |
 | --- | --- |
-| `GET /player-types`, `POST /games` | Use the existing catalog and creation flow. PPO creation accepts `{"scenarioId":"d_day_crossroads","playerTypes":["human","ppo-crossroads-frozen"]}`. Unsupported combinations return a clear `422`; unavailable serving artifact returns `503 ppoArtifactUnavailable`. |
+| `GET /player-types`, `POST /games` | Use the existing catalog and creation flow. PPO creation accepts `d_day_crossroads` with any catalogued non-PPO player in `playerTypes[0]` and `ppo-crossroads-frozen` in `playerTypes[1]`. Unsupported combinations return a clear `422`; unavailable serving artifact returns `503 ppoArtifactUnavailable`. |
 | `POST /games/{id}/ppo/order` | No client action. Use `Idempotency-Key` and `Expected-Game-Version`. Return `gameVersion`, `game`, `ppoTurn`, `plan`, `defensiveFireEvents` and `combatEvents`. `plan` is `null` only for a successful empty-phase advance; apply events and state even without a path to animate. A rejected PPO turn or prediction returns `409` without committing. |
-| Game projection | Creation, `GET /games/{id}` and game-bearing command responses use the actual `scenarioVersion` and ordered `playerTypeIds`. Retain `ppoTurn.{pendingUnitIds,checkpointDigest,contract}`; its pending list is empty outside PPO movement. For Crossroads PPO games expose `humanPendingUnitIds` in the game projection (empty outside Airborne movement) so the client can show human order availability without inferring it from movement points. The existing `scores` map and `gameStatus` carry the authoritative outcome. |
-| Saved state and errors | Retain the 10 fields `contract`, `checkpoint_digest`, `checkpoint_path`, `pending_unit_ids`, and `rng_state` under `ppo_state`. The persisted list belongs to the actual current side; it is empty outside movement or at completion. Reject malformed or stray extensions. Missing, corrupt or replaced bound artifacts use `409 ppoSavedCheckpointUnavailable` on saved-game reads and new commands; surface the existing browser recovery message. |
+| `POST /games/{id}/move` | Standard sparse board and version/idempotency headers. For Human Airborne, exactly one friendly unit must change to a legal adjacent hex. Return the resolved board, step plan, and defensive-fire events. A rejected step does not commit. |
+| `POST /games/{id}/movement` | Automated Airborne generates its normal batch plans. Return the resolved board, plans, defensive-fire events and the resulting phase after closing movement in the same command. A retry replays the receipt; a new command cannot regenerate a closed phase. |
+| Game projection | Creation, `GET /games/{id}` and game-bearing command responses use the actual `scenarioVersion` and ordered `playerTypeIds`. `ppoTurn.{pendingUnitIds,checkpointDigest,contract}` describes PPO; its pending list is empty outside PPO movement. The Crossroads PPO projection includes each unit's authoritative `movementPointsRemaining` and has no human pending IDs. The existing `scores` map and `gameStatus` carry the authoritative outcome. |
+| Saved state and errors | Retain `contract`, `checkpoint_digest`, `checkpoint_path`, `pending_unit_ids`, and `rng_state` under `ppo_state`. New browser saves store only PPO pending IDs, empty outside PPO movement or at completion. Older browser saves with valid Airborne pending IDs ignore that ledger on restore and retain the resolved board, remaining points and RNG. Reject malformed or stray extensions. Missing, corrupt or replaced bound artifacts use `409 ppoSavedCheckpointUnavailable` on saved-game reads and new commands. |
 | Policy | Use 08's `battle-hexes-unit-destination-live-v2`, all thirteen arrays, stable Wehrmacht slots (including two reserves), and the `bool[1620]` legal-action mask. `action = slot * 324 + row * 18 + column`; active `remaining_cycles = 9 - turn_number`. No policy inputs or outputs are added to HTTP. |
 
 ## 5. Acceptance Criteria
 
-- **AC-001 — Selectable matchup:** The title screen can create Human
-  Airborne versus PPO Wehrmacht, with Airborne acting first. The browser and
-  API exclude swapped seats, both sides PPO, PPO on other scenarios, and
+- **AC-001 — Selectable matchup:** The title screen and API accept each
+  existing non-PPO type as Airborne versus PPO Wehrmacht, including Human
+  and Scripted. Airborne acts first. The browser and API exclude swapped
+  seats, both sides PPO, PPO on other scenarios, and
   9×9 PPO games. The 9×9 prototype, its serving artifact and its player-type
   registration are removed; no old 9×9 save or receipt compatibility test is
   required. Ordinary Crossroads and another ordinary batch-player game still
@@ -149,13 +158,20 @@ scenario changes, and a new game service or browser flow are outside scope.
   and another order pending. Compare resumed and uninterrupted branches for
   next order, RNG continuation, events, scores and ending. Cover exact
   receipt replay, stale version, invalid input/prediction, post-fire state,
-  once-per-side combat, an empty PPO phase and early core completion. Verify
-  that spending the last Airborne order leaves the game in Airborne movement
-  if core is still active.
+  once-per-side combat, an empty PPO phase and early core completion. After
+  an Airborne step and reload, the same unit can take a second legal step if
+  it has points left. Verify an illegal step cannot take effect and that
+  Airborne stays in movement until explicitly ending it or core ends the game.
 - **AC-004 — Browser completion:** In a browser using the deployed release
   backend and its configured durable repository, select the matchup, play
-  alternating turns and reload during play. Demonstrate pending PPO resume
+  alternating turns and reload during play. Show two consecutive clicks moving
+  the same Airborne unit through two separately resolved `/move` commands.
+  Show defensive fire stopping a unit on its first step and verify that the
+  PPO side cannot order a spent unit again. Demonstrate pending PPO resume
   from a fresh browser session (a separate game may be used for this check).
+  Run Scripted Airborne versus PPO Wehrmacht through automatic handoffs,
+  reload mid-game, and verify neither side repeats or skips a turn before
+  the final result.
   Show live movement, defensive fire/retreat when emitted, and turn-3
   reinforcements. Complete at least one game at the eight-turn limit; record
   the objective scores, core reason and winner or draw and verify the same
