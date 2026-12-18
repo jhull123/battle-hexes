@@ -3,11 +3,6 @@
 from functools import cached_property, lru_cache
 import os
 
-from battle_agent_rl.ppo.crossroads_artifact import (
-    CAMPAIGN_DIR, LEARNER_SEAT, SCENARIO_ID, CrossroadsArtifact,
-)
-from battle_agent_rl.ppo.crossroads_game import BrowserCrossroadsGame
-from battle_agent_rl.ppo.scenario_task import ScenarioTask
 from battle_hexes_api.persistence.command_errors import CommandErrorTranslator
 from battle_hexes_api.persistence.errors import SavedGameIncompatibleError
 
@@ -18,6 +13,8 @@ from .crossroads_state import (
 
 @lru_cache(maxsize=1)
 def _serving_artifact(root):
+    from battle_agent_rl.ppo.crossroads_artifact import CrossroadsArtifact
+
     return CrossroadsArtifact(root, serving=True)
 
 
@@ -41,22 +38,35 @@ class NoAgentIntegration:
 class CrossroadsIntegration:
     @cached_property
     def task(self):
+        from battle_agent_rl.ppo.crossroads_artifact import (
+            LEARNER_SEAT, SCENARIO_ID,
+        )
+        from battle_agent_rl.ppo.scenario_task import ScenarioTask
+
         return ScenarioTask.load(SCENARIO_ID, learner_seat=LEARNER_SEAT)
 
     @staticmethod
     def artifact():
+        from battle_agent_rl.ppo.crossroads_artifact import CAMPAIGN_DIR
+
         return _serving_artifact(
             os.environ.get("BATTLE_HEXES_PPO_RUN_DIR", CAMPAIGN_DIR),
         )
 
     @property
     def snapshots(self):
+        from battle_agent_rl.ppo.crossroads_game import BrowserCrossroadsGame
+
         return CrossroadsSnapshots(
             self.task, self.artifact(), session_type=BrowserCrossroadsGame,
         )
 
     def create_game(self, seed, player_factory):
         try:
+            from battle_agent_rl.ppo.crossroads_game import (
+                BrowserCrossroadsGame,
+            )
+
             session = BrowserCrossroadsGame.create(
                 self.task, self.artifact(), seed,
                 airborne_factory=player_factory,
@@ -78,7 +88,12 @@ class CrossroadsIntegration:
         return self.snapshots.encode_state(game)
 
     def validate_state(self, document, scenario):
-        self.snapshots.validate_state(document, scenario)
+        try:
+            self.snapshots.validate_state(document, scenario)
+        except ImportError as error:
+            raise SavedGameIncompatibleError(
+                "ppo_artifact_unavailable"
+            ) from error
 
     def restore_state(self, game, document):
         self.snapshots.restore_state(game, document)
