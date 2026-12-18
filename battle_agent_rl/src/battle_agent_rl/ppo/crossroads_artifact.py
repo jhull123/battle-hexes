@@ -3,9 +3,11 @@
 import hashlib
 import json
 from pathlib import Path
+import platform
+import sys
+from threading import Lock
 
-from .artifacts import digest, policy_digest
-from .playable_artifact import load_model, validate_artifact
+from .artifacts import compatible_versions, digest, policy_digest
 from .scenario_manifest import provenance_record
 from .scenario_policy import ScenarioPolicy
 
@@ -19,9 +21,24 @@ CAMPAIGN_DIR = (
 )
 
 
+def _serving_versions(recorded, current):
+    if (sys.platform == "linux" and platform.machine() in ("aarch64", "arm64")
+            and isinstance(recorded, dict)
+            and recorded.get("torch") == "2.5.1+cpu"
+            and current.get("torch") == "2.5.1"):
+        current = {**current, "torch": "2.5.1+cpu"}
+    return compatible_versions(recorded, current)
+
+
 class CrossroadsArtifact:
-    def __init__(self, root=CAMPAIGN_DIR):
+    def __init__(self, root=CAMPAIGN_DIR, *, serving=False):
         self.root = Path(root)
+        self._serving = serving
+        self._check_versions = (
+            _serving_versions if serving else compatible_versions
+        )
+        self._load_lock = Lock()
+        self._loaded = None
 
     def _selection(self, task, bound_digest):
         if (
@@ -82,8 +99,14 @@ class CrossroadsArtifact:
 
     def validate(self, task, bound_digest):
         selected, identity, trusted = self._selection(task, bound_digest)
+        return self._validate_selection(task, selected, identity, trusted)
+
+    def _validate_selection(self, task, selected, identity, trusted):
+        from .scenario_artifact import validate_artifact
+
         manifest = validate_artifact(
-            selected, identity["checkpoint_sha256"], task=task
+            selected, task, identity["checkpoint_sha256"],
+            check_versions=self._check_versions,
         )
         if manifest != trusted:
             raise ValueError("Crossroads manifest changed during validation")
@@ -91,8 +114,29 @@ class CrossroadsArtifact:
 
     def load_policy(self, task, bound_digest=None):
         selected, identity, trusted = self._selection(task, bound_digest)
+        if not self._serving:
+            policy = self._load_policy(task, selected, identity, trusted)
+            return policy, trusted
+
+        # Each game still checks its bound identity and current files. A shared
+        # policy serializes prediction because SB3 reuses its distribution.
+        key = (identity["manifest_sha256"], identity["checkpoint_sha256"],
+               identity["policy_sha256"])
+        with self._load_lock:
+            manifest = self._validate_selection(
+                task, selected, identity, trusted,
+            )
+            if self._loaded is None or self._loaded[0] != key:
+                policy = self._load_policy(task, selected, identity, trusted)
+                self._loaded = (key, policy)
+            return self._loaded[1], manifest
+
+    def _load_policy(self, task, selected, identity, trusted):
+        from .scenario_artifact import load_model
+
         model, manifest = load_model(
-            selected, identity["checkpoint_sha256"], task=task
+            selected, task, identity["checkpoint_sha256"],
+            check_versions=self._check_versions,
         )
         if (
             manifest != trusted
@@ -102,4 +146,4 @@ class CrossroadsArtifact:
             raise ValueError("Crossroads artifact changed during load")
         if policy_digest(model) != identity["policy_sha256"]:
             raise ValueError("Crossroads policy tensor identity mismatch")
-        return ScenarioPolicy(model, task), manifest
+        return ScenarioPolicy(model, task)

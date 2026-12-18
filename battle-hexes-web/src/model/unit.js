@@ -1,4 +1,5 @@
 export class Unit {
+  orderAvailable = true;
   #movePath = [];
   #containingHex = undefined;
   #id;
@@ -138,7 +139,7 @@ export class Unit {
   }
 
   isMovable() {
-    return this.getMovesRemaining() > 0 && this.getOwningPlayer().isHuman();
+    return this.orderAvailable && this.getMovesRemaining() > 0 && this.getOwningPlayer().isHuman();
   }
 
   getCombatOpponents() { return this.#combatOpponents; }

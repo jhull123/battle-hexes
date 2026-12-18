@@ -5,7 +5,9 @@ import uuid
 
 from pydantic import ConfigDict, Field
 
-from battle_hexes_api.agent_integrations.ppo_state import is_ppo_game
+from battle_hexes_api.agent_integrations.crossroads_state import (
+    turn_projection,
+)
 from .api_model import ApiBaseModel
 from .board import BoardModel
 from .combat_results_table import CombatResultsTableModel
@@ -61,6 +63,8 @@ class GameModel(ApiBaseModel):
     combat_results_table: CombatResultsTableModel
     ppo_turn: PpoTurnModel | None = Field(
         default=None, exclude_if=lambda value: value is None)
+    human_pending_unit_ids: list[str] | None = Field(
+        default=None, exclude_if=lambda value: value is None)
 
     @classmethod
     def from_game(
@@ -76,7 +80,8 @@ class GameModel(ApiBaseModel):
         return cls(
             id=game.get_id(),
             game_version=game_version,
-            scenario_version=scenario_version,
+            scenario_version=(scenario_version
+                              or getattr(game, "scenario_version", None)),
             players=[
                 PlayerModel.from_core(player)
                 for player in game.get_players()
@@ -102,8 +107,5 @@ class GameModel(ApiBaseModel):
             combat_results_table=CombatResultsTableModel.from_core(
                 game.get_combat_results_table()
             ),
-            ppo_turn=PpoTurnModel(**{
-                key: game.ppo_state[key] for key in
-                ("pending_unit_ids", "checkpoint_digest", "contract")
-            }) if is_ppo_game(game) else None,
+            **turn_projection(game),
         )

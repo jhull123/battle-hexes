@@ -48,16 +48,6 @@ class SampleHumanPlayer(Player):
         return None
 
 
-class ExperimentalPpoPlayer(Player):
-    """The API's atomic order command, never batch movement, owns this side."""
-
-    def movement(self):
-        raise RuntimeError("Use the live PPO order command")
-
-    def combat_results(self, combat_results):
-        pass
-
-
 class GameCreator:
     """Utility class for constructing game instances."""
 
@@ -80,13 +70,17 @@ class GameCreator:
                                               False)
         except SavedGameIncompatibleError as error:
             raise ValueError(
-                "Experimental PPO requires the first seat, its fixed 9x9 "
-                "scenario and a supported opponent") from error
+                "Crossroads PPO requires Human Airborne and PPO Wehrmacht "
+                "on Crossroads on D-Day") from error
 
-        scenario = load_scenario(scenario_id)
         openings = GameCreator._resolve_scripted_openings(
             player_type_ids, scripted_openings,
         )
+        agent_game = integration.create_game(seed)
+        if agent_game is not None:
+            return agent_game
+
+        scenario = load_scenario(scenario_id)
         game_opening = ScriptedGameOpening(seed)
         players = GameCreator._create_players(
             scenario, player_type_ids, openings, game_opening,
@@ -98,7 +92,6 @@ class GameCreator:
         game.player_type_ids = list(player_type_ids)
         log_scripted_openings(game, openings)
         attach_scripted_assignment_logging(game)
-        integration.initial_state(game)
         return game
 
     @staticmethod
@@ -165,9 +158,9 @@ class GameCreator:
                 board=board,
             )
 
-        if type_id == "ppo-9x9-experimental":
-            return ExperimentalPpoPlayer(name=name, type=PlayerType.CPU,
-                                         factions=factions)
+        if type_id == "ppo-crossroads-frozen":
+            from battle_agent_rl.ppo.crossroads_game import CrossroadsPpoPlayer
+            return CrossroadsPpoPlayer(name)
 
         if type_id == "scripted":
             return ScriptedPlayer(

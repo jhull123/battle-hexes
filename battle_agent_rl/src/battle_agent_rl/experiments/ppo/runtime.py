@@ -41,11 +41,15 @@ def _cpu():
     return platform.processor() or platform.machine()
 
 
-def runtime_record(command):
+def runtime_record(command, *, include_revision=True):
+    revision = (
+        {"git_commit": _git("rev-parse", "HEAD"),
+         "git_dirty": bool(_git("status", "--porcelain"))}
+        if include_revision else {}
+    )
     return {
         "command": command, "python_executable": sys.executable,
-        "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": bool(_git("status", "--porcelain")),
+        **revision,
         "platform": platform.platform(), "architecture": platform.machine(),
         "cpu": _cpu(), "versions": versions(),
         "dependencies": {d.metadata["Name"]: d.version for d in distributions()

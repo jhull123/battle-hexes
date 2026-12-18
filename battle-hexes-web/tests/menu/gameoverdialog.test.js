@@ -37,13 +37,15 @@ describe('game over dialog', () => {
       gameStatus: {
         state: 'completed',
         winnerPlayerName: 'Player 1',
-        message: 'Player 1 wins by objective control.',
+        reason: 'objective_control',
+        message: 'Player 1 wins.',
       },
     });
 
     expect(document.getElementById('gameOverDialog').style.display).toBe('flex');
     expect(document.getElementById('gameOverDialogTitle').textContent).toBe('Game Over');
-    expect(document.getElementById('gameOverDialogMessage').textContent).toBe('Player 1 wins by objective control. Winner: Player 1');
+    expect(document.getElementById('gameOverDialogMessage').textContent)
+      .toBe('Player 1 wins. Result decided by objective control. Winner: Player 1');
   });
 
   test('handles completed games without a winner', () => {

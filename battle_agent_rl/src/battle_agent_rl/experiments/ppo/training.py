@@ -7,8 +7,8 @@ from time import perf_counter
 from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
 from .config import ALGORITHM
 from .store import candidate_path
-from battle_agent_rl.ppo.multi_unit_train import fit
-from battle_agent_rl.ppo.playable_artifact import save_run
+from battle_agent_rl.ppo.scenario_train import fit
+from battle_agent_rl.ppo.scenario_artifact import save_run
 
 
 class CampaignSnapshots:

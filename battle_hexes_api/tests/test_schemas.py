@@ -458,7 +458,7 @@ class TestMovementSchemas(unittest.TestCase):
         original_from_board = SparseBoard.from_board
         try:
             GameModel.from_game = classmethod(
-                lambda cls, core_game: GameModel(
+                lambda cls, core_game, scenario=None: GameModel(
                     id="00000000-0000-0000-0000-000000000000",
                     players=[],
                     board={

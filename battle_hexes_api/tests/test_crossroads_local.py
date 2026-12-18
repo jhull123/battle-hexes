@@ -105,10 +105,16 @@ def test_resume_mid_airborne_after_hold(local):
     _compare_continuations(local, session)
 
 
-def test_resume_mid_wehrmacht_after_frozen_order(local):
+def test_resume_mid_wehrmacht_after_frozen_hold(local):
     session = local.create(190000)
     _enter_wehrmacht(session)
+    while session.ppo_movement:
+        session.play_ppo_order()
+    _enter_wehrmacht(session)
     order = session.play_ppo_order().order
+    unit = session.game.board.get_unit_by_id(order["unit_id"])
+    assert len(order["path"]) == 1
+    assert unit.current_turn_movement_points_remaining == unit.move
     assert session.pending and order["unit_id"] not in session.pending
     _compare_continuations(local, session)
 
@@ -209,14 +215,26 @@ def test_missing_or_replaced_archive_cannot_resume(local, tmp_path):
         SavedGameIncompatibleError, match="ppo_artifact_unavailable"
     ):
         other.resume(snapshot)
-    legacy = CAMPAIGN_DIR.parents[2] / "archive/ppo/x86_64/checkpoint.zip"
-    shutil.copyfile(legacy, archive)
+    archive.write_bytes(b"substituted archive")
     with pytest.raises(
         SavedGameIncompatibleError, match="ppo_artifact_unavailable"
     ):
         other.resume(snapshot)
     with pytest.raises(ValueError, match="Checkpoint digest mismatch"):
         other.create(0)
+
+
+def test_serving_reuses_loaded_policy_but_checks_the_archive(tmp_path):
+    shutil.copyfile(CAMPAIGN_DIR / "freeze.json", tmp_path / "freeze.json")
+    shutil.copytree(CAMPAIGN_DIR / "selected", tmp_path / "selected")
+    local = LocalCrossroads(tmp_path, serving=True)
+    policy, manifest = local.artifact.load_policy(local.task)
+    checkpoint = manifest["checkpoint"]["sha256"]
+    loaded, _ = local.artifact.load_policy(local.task, checkpoint)
+    assert loaded is policy
+    (tmp_path / "selected/checkpoint.zip").write_bytes(b"invalid archive")
+    with pytest.raises(ValueError, match="Checkpoint digest mismatch"):
+        local.artifact.load_policy(local.task, checkpoint)
 
 
 def test_same_space_fire_edit_fails_on_create_and_resume(local, tmp_path):

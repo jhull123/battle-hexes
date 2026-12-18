@@ -11,7 +11,6 @@ const MOCK_PLAYER_TYPES = [
   { id: 'random', name: 'Random Player' },
   { id: 'q-learning', name: 'Q-Learning Player' },
   { id: 'scripted', name: 'Scripted Player' },
-  { id: 'ppo-9x9-experimental', name: 'Trained 9×9 PPO' },
 ];
 
 export class MockBattleHexesService extends BattleHexesService {

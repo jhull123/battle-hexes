@@ -251,10 +251,18 @@ export class Game {
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'ppoTurn')) {
       this.#ppoTurn = state.ppoTurn;
     }
+    if (Object.hasOwn(state, 'humanPendingUnitIds')) {
+      const pending = new Set(state.humanPendingUnitIds);
+      for (const unit of this.#board.getUnits()) {
+        unit.orderAvailable = pending.has(unit.getId());
+      }
+    }
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'combatResultsTable')) {
       this.#combatResultsTable = state.combatResultsTable;
     }
-    if (Object.prototype.hasOwnProperty.call(responseData ?? {}, 'scores')) {
+    if (Object.hasOwn(state, 'scores')) {
+      this.updateScores(state.scores);
+    } else if (Object.hasOwn(responseData, 'scores')) {
       this.updateScores(responseData.scores);
     }
     if (Object.prototype.hasOwnProperty.call(state ?? {}, 'turnLimit')

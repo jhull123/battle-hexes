@@ -9,7 +9,7 @@ import { Board } from "../../src/model/board";
 import { Game } from "../../src/model/game";
 import { Faction } from "../../src/model/faction";
 import { Unit } from "../../src/model/unit";
-import { Player, Players } from "../../src/player/player";
+import { Player, Players, playerTypes } from "../../src/player/player";
 
 let game;
 const phases = ['Movement', 'Combat'];
@@ -242,11 +242,12 @@ describe('resolveCombat', () => {
 
 describe('game status', () => {
   test('reads completed status and pending slots from a PPO order response', () => {
-    const status = { state: 'completed', reason: 'draw', message: 'Scores: 0–0.' };
+    const status = { state: 'completed', reason: 'objective_control', message: 'Scores: 1–2.' };
     game.applyApiState({
       gameVersion: 2,
       game: {
         gameStatus: status,
+        scores: { 'Player 1': 1, 'Player 2': 2 },
         ppoTurn: { pendingUnitIds: [], checkpointDigest: 'digest', contract: 'v2' },
         activePlayer: null,
         currentPhase: null,
@@ -255,9 +256,22 @@ describe('game status', () => {
 
     expect(game.isGameOver()).toBe(true);
     expect(game.getGameStatus()).toEqual(status);
+    expect(game.getScores()).toEqual({ 'Player 1': 1, 'Player 2': 2 });
     expect(game.ppoTurn.pendingUnitIds).toEqual([]);
     expect(game.getCurrentPlayer()).toBeNull();
     expect(game.getCurrentPhase()).toBeNull();
+  });
+
+  test('pending Airborne orders govern movement even when a hold leaves full movement', () => {
+    const faction = new Faction('Airborne', 'Airborne', '#556b2f');
+    new Player('Player 1', playerTypes.HUMAN, [faction]);
+    const unit = new Unit('Airborne A', 'Airborne A', faction, null, 1, 1, 5);
+    game.getBoard().addUnit(unit, 0, 0);
+    game.applyApiState({ humanPendingUnitIds: [unit.getId()] });
+    expect(unit.isMovable()).toBe(true);
+    game.applyApiState({ humanPendingUnitIds: [] });
+    expect(unit.getMovesRemaining()).toBe(5);
+    expect(unit.isMovable()).toBe(false);
   });
 
   test('is not over when backend status is in progress regardless of local board state', () => {

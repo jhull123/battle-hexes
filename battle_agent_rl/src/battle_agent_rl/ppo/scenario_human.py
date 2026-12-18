@@ -69,7 +69,7 @@ def main():
     args = parser.parse_args()
     task = ScenarioTask.load(args.scenario, learner_seat=args.learner_seat,
                              scenario_dir=args.scenario_dir)
-    from .playable_artifact import load_model
+    from .scenario_artifact import load_model
     model, _ = load_model(args.run_dir, task=task)
 
     def scripted_orders(binding, pending):

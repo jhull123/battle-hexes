@@ -3,8 +3,8 @@
 This is the active schedule, beginning at 07. Increments 01–06 are completed
 foundation work; their specifications and evidence remain in the
 [foundation schedule](implementation-schedule.md). Increments 07–11 are
-complete; increment 12 is planned. Mark
-completion only after delivery and verification of the evidence.
+complete; increment 12 is in release verification. Mark completion only
+after delivery and verification of the evidence.
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
 select and play against through core/API/UI on
@@ -14,9 +14,8 @@ One explicitly declared PPO side is sufficient. The fixed 9×9 prototype from
 human-visible integration slice in 07. That slice uses a **trained, saved and
 reloaded** multi-unit checkpoint, not an initialized policy. Smoke training
 proves plumbing, not playing strength; its input contract and weights do not
-transfer to Crossroads. The 9×9 selection remains visibly experimental until the
-Crossroads release in 12, when it is hidden or retired rather than left as a
-permanent player option.
+transfer to Crossroads. Increment 12 removes the 9×9 prototype, including its
+public selection and serving artifacts.
 Measured weakness is an acceptable evaluation result. Demonstrated playing
 strength belongs to [schedule 3](crossroads-strength-schedule.md), which will
 be defined only after this schedule is fully implemented and verified.
@@ -45,8 +44,9 @@ model; old saved-game digests fail clearly in API logs and the browser.
 Unit and API tests include a completed HTTP game and an
 in-memory repository restart simulation. The mandatory browser-visible
 playthrough against the deployed, configured-durable backend is verified in
-the acceptance record above. See [PPO.md](../../battle_agent_rl/PPO.md#experimental-trained-99-game-increment-07-complete)
-for local commands and measured smoke outcomes.
+the acceptance record above. See the
+[historical 9×9 guide](https://github.com/jhull123/battle-hexes/blob/fb8800a/battle_agent_rl/PPO.md#experimental-trained-99-game-increment-07-complete)
+for the original commands and measured smoke outcomes.
 
 **Objective:** Train and reload a compatible 9×9 multi-unit policy, then prove
 live human-versus-PPO play end to end before the Crossroads campaign.
@@ -236,14 +236,18 @@ Crossroads and 9×9 workflows.
 
 **Specification:** [12-promote-crossroads-playable-path.md](12-promote-crossroads-playable-path.md).
 
+**Status:** Local browser play and durable resume, ARM64 parity, and the
+ARM64 image smoke check have passed. The hosted release browser run remains
+outstanding. See the [increment 12 evidence](evidence/12-crossroads-playable.md).
+
 **Objective:** Make the evaluated Crossroads player the selectable human-versus-
 PPO target through the API/UI path proven in 07.
 
 **Bounded scope:** Extend 07's selection, live decision, reload/resume and
 terminal display to the declared Crossroads side and 09's evaluated, frozen
 artifact; enforce scenario/seat and artifact compatibility. Do not rebuild the
-UI integration. At this Crossroads release, hide or retire the experimental
-9×9 opponent selection (retaining only useful internal verification coverage).
+UI integration. Delete the experimental 9×9 prototype with no support for
+its old saves.
 
 **Dependencies:** 07–11.
 

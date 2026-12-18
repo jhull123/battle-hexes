@@ -16,7 +16,7 @@ import './styles/menu.css';
 import './styles/gameoverdialog.css';
 import { GameCreator } from './model/game-creator.js';
 import { battleHexesService } from './service/service-factory.js';
-import { applyMovementResponse } from './model/movement-response-handler.js';
+import { animateLiveOrder, applyMovementResponse } from './model/movement-response-handler.js';
 import { showPpoCheckpointError } from './ppo-checkpoint-error.js';
 import {
   getLastLoadedConfig,
@@ -52,6 +52,27 @@ if (gameData) new p5((p) => {
   let menu;
 
   const configureMovementHandling = () => {
+    if (game.ppoTurn) {
+      const board = game.getBoard();
+      board.liveOrderHandler = async (unit, destination) => {
+        const request = board.sparseBoard();
+        const orderedUnit = request.units.find(({ id }) => id === unit.getId());
+        orderedUnit.row = destination.getRow();
+        orderedUnit.column = destination.getColumn();
+        request.orderedUnitId = orderedUnit.id;
+        try {
+          const response = await battleHexesService.resolveHumanMove(game.getId(), request);
+          await animateLiveOrder(board, unit, response.plans[0]);
+          applyMovementResponse(board, response);
+          game.applyApiState(response);
+          battleHexesService.acknowledgeResponseApplication(game.getId());
+        } catch (error) {
+          showPpoCheckpointError(error);
+          throw error;
+        }
+      };
+      return;
+    }
     game.getBoard().movementHandler = async () => {
       const movementResponse = await battleHexesService.resolveHumanMove(
         game.getId(),

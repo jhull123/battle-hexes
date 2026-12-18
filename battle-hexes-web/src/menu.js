@@ -6,6 +6,7 @@ import { ReinforcementsMenu } from './reinforcements-menu.js';
 import { GameLogMenu } from './game-log/game-log-menu.js';
 import { CombatResultsTableMenu } from './combat-results-table-menu.js';
 import { createPlayerSwatch, getPlayerSwatchColor } from './faction-swatch.js';
+import { showPpoCheckpointError } from './ppo-checkpoint-error.js';
 
 export class Menu {
   #game;
@@ -372,7 +373,8 @@ export class Menu {
   }
 
   async doEndPhase() {
-    if (this.#game.isGameOver() || this.#commandInFlight) {
+    if (this.#game.isGameOver() || this.#commandInFlight
+        || this.#game.getBoard().movementInProgress) {
       return;
     }
     this.#commandInFlight = true;
@@ -380,6 +382,8 @@ export class Menu {
     try {
       if (this.#isCombatPhase()) await this.#handleCombatPhase();
       else await this.#finishPhase();
+    } catch (error) {
+      if (!showPpoCheckpointError(error)) throw error;
     } finally {
       this.#commandInFlight = false;
       this.#disableOrEnableActionButton();
@@ -415,7 +419,7 @@ export class Menu {
         eventBus.emit('redraw');
         this.#service.acknowledgeResponseApplication?.(this.#game.getId());
       } catch (err) {
-        console.error('Failed to update movement state', err);
+        if (!showPpoCheckpointError(err)) console.error('Failed to update movement state', err);
       }
       return;
     }
@@ -433,7 +437,7 @@ export class Menu {
         this.#service.acknowledgeResponseApplication?.(this.#game.getId());
         if (!this.#game.isGameOver()) this.#game.getCurrentPlayer().play(this.#game);
       } catch (err) {
-        console.error('Failed to update game state', err);
+        if (!showPpoCheckpointError(err)) console.error('Failed to update game state', err);
       }
     }
   }
@@ -441,6 +445,7 @@ export class Menu {
   #disableOrEnableActionButton() {
     const endPhaseBtn = document.getElementById('endPhaseBtn');
     endPhaseBtn.disabled = this.#commandInFlight || this.#game.isGameOver()
+      || this.#game.getBoard().movementInProgress
       || !this.#game.getCurrentPlayer().isHuman();
   }
 

@@ -12,7 +12,7 @@ from battle_hexes_core.scenario.scenario_loader import (
 
 from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
 from .config import ALGORITHM, CampaignConfig, PROTOCOL
-from battle_agent_rl.ppo.playable_artifact import load_model
+from battle_agent_rl.ppo.scenario_artifact import load_model
 from battle_agent_rl.ppo.scenario_manifest import (
     interface_record, provenance_record,
 )
@@ -98,7 +98,7 @@ class CampaignRun:
         if manifest_digest != identity["manifest_sha256"]:
             raise ValueError("Checkpoint manifest digest mismatch")
         model, manifest = load_model(
-            directory, identity["checkpoint_sha256"], task=self.task,
+            directory, self.task, identity["checkpoint_sha256"],
         )
         config = self.config
         training = manifest["training"]

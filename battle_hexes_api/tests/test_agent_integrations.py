@@ -5,7 +5,7 @@ import json
 import pytest
 
 from battle_hexes_api.agent_integrations import (
-    AgentIntegrations, ExperimentalPpoIntegration, NoAgentIntegration,
+    AgentIntegrations, CrossroadsIntegration, NoAgentIntegration,
 )
 from battle_hexes_api.gamecreator import GameCreator
 from battle_hexes_api.persistence import (
@@ -16,10 +16,11 @@ from battle_hexes_core.scenario.scenario_loader import load_scenario_data
 
 @pytest.mark.parametrize("scenario,players,present,expected", [
     ("elim_1", ["human", "random"], False, NoAgentIntegration),
-    ("ppo_9x9_experimental", ["ppo-9x9-experimental", "human"], False,
-     ExperimentalPpoIntegration),
-    ("ppo_9x9_experimental", ["ppo-9x9-experimental", "random"], True,
-     ExperimentalPpoIntegration),
+    ("d_day_crossroads", ["human", "random"], False, NoAgentIntegration),
+    ("d_day_crossroads", ["human", "ppo-crossroads-frozen"], False,
+     CrossroadsIntegration),
+    ("d_day_crossroads", ["human", "ppo-crossroads-frozen"], True,
+     CrossroadsIntegration),
 ])
 def test_selects_authoritative_configuration(scenario, players, present,
                                              expected):
@@ -29,11 +30,10 @@ def test_selects_authoritative_configuration(scenario, players, present,
 
 @pytest.mark.parametrize("scenario,players,present", [
     ("elim_1", ["human", "random"], True),
-    ("elim_1", ["ppo-9x9-experimental", "human"], False),
-    ("ppo_9x9_experimental", ["human", "random"], False),
-    ("ppo_9x9_experimental", ["human", "ppo-9x9-experimental"], True),
-    ("ppo_9x9_experimental", ["ppo-9x9-experimental", "human",
-                              "random"], True),
+    ("elim_1", ["human", "ppo-crossroads-frozen"], False),
+    ("d_day_crossroads", ["ppo-crossroads-frozen", "human"], False),
+    ("d_day_crossroads", ["random", "ppo-crossroads-frozen"], True),
+    ("d_day_crossroads", ["human", "random"], True),
 ])
 def test_rejects_unsupported_agent_configurations(scenario, players, present):
     with pytest.raises(SavedGameIncompatibleError):

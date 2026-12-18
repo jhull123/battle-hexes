@@ -11,6 +11,9 @@ from battle_hexes_api.schemas import (
     SparseBoard,
 )
 from battle_hexes_api.schemas.api_model import api_model_json_bytes
+from battle_hexes_api.agent_integrations.crossroads_state import (
+    crossroads_scenario,
+)
 
 
 def _response(model):
@@ -32,9 +35,9 @@ class GameResponseSerializer:
         scenario_version = self._scenario_version
         if scenario_version is None:
             scenario_version = load_scenario_data(game.scenario_id).version
-        scenario = None
-        if self._scenario_loader is not None:
-            scenario = self._scenario_loader(game.scenario_id)
+        scenario = (self._scenario_loader(game.scenario_id)
+                    if self._scenario_loader is not None
+                    else crossroads_scenario(game))
         return _response(GameModel.from_game(
             game,
             scenario,
@@ -62,6 +65,7 @@ class MovementResponseSerializer:
             list(result.plans),
             result.movement_resolution,
             game_version=resulting_version,
+            scenario=crossroads_scenario(game),
             scenario_version=(
                 self._scenario_version
                 or load_scenario_data(game.scenario_id).version
