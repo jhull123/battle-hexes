@@ -8,14 +8,16 @@ from battle_hexes_core.unit.faction import Faction
 from battle_hexes_core.unit.unit import Unit
 
 
-def setup_board(rows, columns, objectives=(), limit=None):
+def setup_board(rows, columns, objectives=(), limit=None, **scripted_options):
     board = Board(rows, columns)
     board.set_stacking_limit(limit)
     for coords in objectives:
         board.get_hex(*coords).objectives.append(Objective(coords, 1, "hold"))
     red = Faction("red", "Red", "#C81010")
     blue = Faction("blue", "Blue", "#1010C8")
-    scripted = ScriptedPlayer("Scripted", factions=[red], board=board)
+    scripted = ScriptedPlayer(
+        "Scripted", factions=[red], board=board, **scripted_options,
+    )
     opponent = Player("Opponent", PlayerType.HUMAN, [blue])
     return board, scripted, opponent
 

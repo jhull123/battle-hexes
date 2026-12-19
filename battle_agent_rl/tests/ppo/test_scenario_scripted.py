@@ -1,15 +1,48 @@
 """Scripted seat lifecycle and live order execution through reset/step."""
 
 import random
+from unittest.mock import Mock
 
 import pytest
 
+from battle_agent_rl.ppo import scenario_environment
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
-from battle_agent_rl.scripted import ScriptedOpening, ScriptedPlayer
+from battle_agent_rl.scripted import (
+    ScriptedGameOpening, ScriptedOpening, ScriptedPlayer,
+)
 
 from .scenario_env_helpers import finish_cycle, hold
+
+
+@pytest.fixture
+def configure_stochastic_player(monkeypatch):
+    default_factory = scenario_environment.scripted_player_factory
+
+    def configure(stochastic_seat, epsilon, movement_rng_factory):
+        def factory(learner_seat, learner_policy, opponent_policy, seed,
+                    config):
+            standard_player = default_factory(
+                learner_seat, learner_policy, opponent_policy, seed, config,
+            )
+            opening = ScriptedGameOpening(seed)
+
+            def player_for_seat(seat, name):
+                if seat != stochastic_seat:
+                    return standard_player(seat, name)
+                return ScriptedPlayer(
+                    name, opening_sampler=opening.for_seat(seat, config),
+                    epsilon=epsilon, movement_rng=movement_rng_factory(),
+                )
+
+            return player_for_seat
+
+        monkeypatch.setattr(
+            scenario_environment, "scripted_player_factory", factory,
+        )
+
+    return configure
 
 
 def test_opening_is_fresh_and_independent_of_other_seat(crossroads_task):
@@ -105,12 +138,22 @@ def test_overflow_redirects_before_first_scripted_order(small_scenario):
     assert state.info["orders"][0]["path"] == ((0, 0),)
 
 
-@pytest.mark.parametrize(("roll", "outcome", "scout_end", "support_end"), [
-    (0.0, "retreated", (3, 0), (2, 1)),
-    (0.99, "noEffect", (2, 1), (2, 0)),
+@pytest.mark.parametrize((
+    "stochastic", "roll", "outcome", "scout_end", "support_end",
+), [
+    (False, 0.0, "retreated", (3, 0), (2, 1)),
+    (False, 0.99, "noEffect", (2, 1), (2, 0)),
+    (True, 0.0, "retreated", (3, 0), (2, 1)),
+    (True, 0.99, "noEffect", (2, 1), (3, 0)),
 ])
 def test_second_scripted_order_uses_resolved_occupancy(
-        small_scenario, roll, outcome, scout_end, support_end):
+        small_scenario, configure_stochastic_player, stochastic, roll,
+        outcome, scout_end, support_end):
+    if stochastic:
+        rng = Mock(spec=random.Random)
+        # Support's same index selects a different destination after retreat.
+        rng.randrange.side_effect = [0, 7]
+        configure_stochastic_player(0, 1, lambda: rng)
     units = list(small_scenario.units)
     units[1] = units[1].model_copy(update={"movement": 3})
     scenario = small_scenario.model_copy(update={"units": units})
@@ -119,7 +162,9 @@ def test_second_scripted_order_uses_resolved_occupancy(
     before = env.reset(17, learner_policy=SCRIPTED_LIVE)
     env.rng.random = lambda: roll
 
+    rng_before_selection = env.rng.getstate()
     first = env.choose_learner_action()
+    assert env.rng.getstate() == rng_before_selection
     assert before.legal_action_mask[first]
     after = env.step(first)
     assert after.info["orders"][0]["path"][-1] == (2, 1)
@@ -127,7 +172,9 @@ def test_second_scripted_order_uses_resolved_occupancy(
     assert shot.outcome == outcome
     assert env.binding.learner_slots[0].get_coords() == scout_end
 
+    rng_before_selection = env.rng.getstate()
     second = env.choose_learner_action()
+    assert env.rng.getstate() == rng_before_selection
     assert after.legal_action_mask[second]
     result = env.step(second)
     order = result.info["orders"][0]
@@ -154,7 +201,13 @@ def test_missing_target_holds_but_an_illegal_destination_fails(
     assert state.info["orders"][0]["path"] == ((4, 0),)
 
 
-def test_empty_scripted_turn_closes_without_an_order(small_scenario):
+@pytest.mark.parametrize("stochastic", [False, True])
+def test_empty_scripted_turn_closes_without_an_order(
+    small_scenario, configure_stochastic_player, stochastic,
+):
+    rng = Mock(spec=random.Random)
+    if stochastic:
+        configure_stochastic_player(0, 0.5, lambda: rng)
     payload = small_scenario.model_dump(mode="json")
     payload["hex_data"] = payload["hex_data"][1:]
     payload["reinforcements"].append({
@@ -167,6 +220,33 @@ def test_empty_scripted_turn_closes_without_an_order(small_scenario):
     assert env.game.current_player is env.learner
     assert not state.info["orders"]
     assert state.info["scripted_openings"][0]["assignments"] == {}
+    assert not rng.mock_calls
+
+
+def test_sampled_live_hold_spends_pending_order(
+    small_scenario, configure_stochastic_player,
+):
+    rng = Mock(spec=random.Random)
+    rng.randrange.side_effect = lambda stop: stop - 1
+    configure_stochastic_player(0, 1, lambda: rng)
+    env = small_scripted_env(
+        small_scenario, (4, 6), (0, 0), (2, 2), [(2, 1)],
+    )
+    env.reset(17, learner_policy=SCRIPTED_LIVE)
+    scout, support = env.binding.learner_slots
+    core_rng_state = env.rng.getstate()
+
+    action = env.choose_learner_action()
+    assert env.rng.getstate() == core_rng_state
+    state = env.step(action)
+    order, = state.info["orders"]
+    assert order["unit_id"] == scout.id
+    assert order["path"] == ((4, 6),)
+    assert scout.current_turn_movement_points_remaining == scout.move
+    assert env.pending == {support.id}
+    assert not state.legal_action_mask[action]
+    next_state = env.step(env.choose_learner_action())
+    assert next_state.info["orders"][0]["unit_id"] == support.id
 
 
 def test_turn_one_arrival_is_part_of_scripted_opening(small_scenario):
@@ -183,8 +263,13 @@ def test_turn_one_arrival_is_part_of_scripted_opening(small_scenario):
     assert state.observation["pending"].tolist() == [1, 1]
 
 
+@pytest.mark.parametrize("stochastic", [False, True])
 def test_scripted_reinforcements_assign_only_after_successful_wrap(
-        crossroads_task):
+        crossroads_task, configure_stochastic_player, stochastic):
+    if stochastic:
+        rng = Mock(spec=random.Random)
+        rng.randrange.return_value = 0
+        configure_stochastic_player(1, 1, lambda: rng)
     env = ScenarioEnvironment(crossroads_task, opponent_policy="hold")
     env.reset(17, learner_policy=SCRIPTED_LIVE)
     blocker = env.binding.learner_slots[0]
@@ -203,6 +288,7 @@ def test_scripted_reinforcements_assign_only_after_successful_wrap(
         assert [e.outcome for e in state.info["reinforcements"]] == ["blocked"]
         assert env.game.turn_number == turn
         assert not arrivals
+        assert reserves.isdisjoint(env.pending)
         assert reserves.isdisjoint(env.learner.objective_assignments())
     blocker.set_coords(3, 15)
     state = hold(env)
@@ -215,3 +301,48 @@ def test_scripted_reinforcements_assign_only_after_successful_wrap(
     assert set(assignments) == reserves
     assert reserves <= env.pending
     assert reserves <= env.learner.objective_assignments().keys()
+
+    if stochastic:
+        assert_first_reserve_samples(env, reserves, coords, rng)
+
+
+def assert_first_reserve_samples(env, reserves, entry, rng):
+    while min(env.pending) not in reserves:
+        hold(env)
+    action = env.choose_learner_action()
+    assert env.action_masks()[action]
+    order, = env.step(action).info["orders"]
+    assert order["unit_id"] in reserves
+    assert order["path"][0] == entry
+    assert order["path"][-1] != entry
+    rng.randrange.assert_called_once()
+
+
+def scripted_crossroads_trace(task):
+    env = ScenarioEnvironment(task, opponent_policy=SCRIPTED_LIVE)
+    state = env.reset(17, learner_policy=SCRIPTED_LIVE)
+    trace = [state.info]
+    while not env.done:
+        action = env.choose_learner_action()
+        assert state.legal_action_mask[action]
+        state = env.step(action)
+        trace.append(state.info)
+    assert state.terminated
+    return trace
+
+
+def test_seeded_stochastic_crossroads_replay(
+    crossroads_task, configure_stochastic_player,
+):
+    default_trace = scripted_crossroads_trace(crossroads_task)
+    configure_stochastic_player(0, 0, lambda: random.Random(1700))
+    assert scripted_crossroads_trace(crossroads_task) == default_trace
+
+    configure_stochastic_player(0, 0.5, lambda: random.Random(1700))
+    trace = scripted_crossroads_trace(crossroads_task)
+    assert trace == scripted_crossroads_trace(crossroads_task)
+    openings = trace[0]["scripted_openings"]
+    assert openings == default_trace[0]["scripted_openings"]
+    assert trace[0]["orders"] != default_trace[0]["orders"]
+    assert any(entry["defensive_fire"] for entry in trace)
+    assert any(entry["combats"] for entry in trace)
