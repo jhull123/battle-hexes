@@ -1,4 +1,6 @@
-"""Destination heuristic for projected batch and live scripted orders."""
+"""Destination choices for projected batch and live scripted orders."""
+
+from random import Random
 
 from battle_hexes_core.game.board import Board
 from battle_hexes_core.game.hex import Hex
@@ -25,11 +27,11 @@ def objective_destination(
     return start
 
 
-def objective_path(
-    board: Board, unit: Unit, start: Hex, target: Hex,
-) -> list[Hex]:
-    movement = MovementCalculator(board)
-    destination = objective_destination(movement, unit, start, target)
-    if destination == start:
-        return []
-    return movement.shortest_path(unit, start, destination)
+def random_destination(
+    movement: MovementCalculator, unit: Unit, start: Hex, rng: Random,
+) -> Hex:
+    reachable = movement.get_reachable_hex_costs(
+        unit, start, unit.current_turn_movement_points_remaining,
+    )
+    candidates = sorted(reachable, key=lambda hex_: (hex_.row, hex_.column))
+    return candidates[rng.randrange(len(candidates))]

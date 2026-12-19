@@ -194,6 +194,21 @@ settings and realized assignments appear in the reset trace, and orders are
 recorded as they execute. Seat-local opening streams do not consume game RNG.
 See [09a evidence](../specs/ppo-agent/evidence/09a-live-benchmark-controllers.md).
 
+## Stochastic scripted player (increment 13 complete)
+
+Python callers can construct `ScriptedPlayer` with `epsilon` in `[0, 1]`
+and a dedicated `movement_rng=Random(seed)` for reproducible movement. Each
+eligible mobile unit's order follows the objective script unless selected
+to sample uniformly from its legal destinations, including hold. Batch
+planning uses projected occupancy; live orders use the board after the
+previous order resolves. The opening sampler and core fire and combat rolls
+use independent streams.
+
+Existing callers, including `scripted-live` and the browser, use the default
+`epsilon=0`. Curriculum wiring is planned for increment 14. See
+[increment 13 evidence](../specs/ppo-agent/evidence/13-stochastic-scripted-player.md)
+for the seeded replay and historical compatibility checks.
+
 ## Reusable scenario campaign (09b complete)
 
 The [09 campaign workflow](../specs/ppo-agent/09-crossroads-training-setup.md)

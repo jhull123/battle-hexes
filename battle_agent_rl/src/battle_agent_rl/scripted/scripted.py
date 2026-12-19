@@ -3,6 +3,7 @@
 import logging
 from collections import Counter
 from collections.abc import Callable
+from random import Random
 
 from battle_hexes_core.combat.combatresults import CombatResults
 from battle_hexes_core.game.board import Board
@@ -14,8 +15,8 @@ from battle_hexes_core.unit.faction import Faction
 from battle_hexes_core.unit.unit import Unit
 
 from .balanced_assignment import balanced_target_indices, exact_target_indices
+from .movement_destination import objective_destination, random_destination
 from .movement_projection import MovementProjection
-from .objective_movement import objective_destination, objective_path
 from .opening import OpeningSampler
 from .overflow_assignment import overflow_redirects
 
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 class ScriptedPlayer(Player):
-    """Advance each unit toward its assigned objective."""
+    """Advance toward assigned objectives, with optional random orders."""
 
     def __init__(
         self,
@@ -37,10 +38,17 @@ class ScriptedPlayer(Player):
         board: Board | None = None,
         *,
         opening_sampler: OpeningSampler | None = None,
+        epsilon: int | float = 0.0,
+        movement_rng: Random | None = None,
     ) -> None:
+        if (isinstance(epsilon, bool) or not isinstance(epsilon, (int, float))
+                or not 0 <= epsilon <= 1):
+            raise ValueError("Epsilon must be between 0 and 1")
         super().__init__(name, PlayerType.CPU, factions or [])
         self._board = board
         self._opening_sampler = opening_sampler
+        self._epsilon = epsilon
+        self._movement_rng = movement_rng
         self._assignments: dict[str, Coords] = {}
         self.on_reinforcement_assignments: (
             ReinforcementAssignmentObserver | None
@@ -159,17 +167,21 @@ class ScriptedPlayer(Player):
 
     def movement(self) -> list[UnitMovementPlan]:
         board = self._board
-        if board is None or not (objectives := self._objective_hexes()):
+        if board is None:
+            return []
+        objectives = self._objective_hexes()
+        if not objectives and self._epsilon == 0:
             return []
 
         projection = MovementProjection(board)
+        movement = MovementCalculator(projection.board)
         plans = []
         for unit, start in self._mobile_units():
-            target_coords = self._assignments.get(_unit_id(unit))
-            target = objectives.get(target_coords)
-            if target is None:
+            target = objectives.get(self._assignments.get(_unit_id(unit)))
+            destination = self._destination(movement, unit, start, target)
+            if destination == start:
                 continue
-            path = objective_path(projection.board, unit, start, target)
+            path = movement.shortest_path(unit, start, destination)
             if path:
                 plan = UnitMovementPlan(unit, path)
                 projection.accept(plan)
@@ -187,13 +199,25 @@ class ScriptedPlayer(Player):
             return coords
         target_coords = self._assignments.get(_unit_id(unit))
         target = self._objective_hexes().get(target_coords)
-        if target is None:
-            return coords
         start = board.get_hex(*coords)
-        destination = objective_destination(
+        destination = self._destination(
             MovementCalculator(board), unit, start, target,
         )
         return destination.row, destination.column
+
+    def _destination(
+        self, movement: MovementCalculator, unit: Unit, start: Hex,
+        target: Hex | None,
+    ) -> Hex:
+        if self._epsilon > 0:
+            if self._movement_rng is None:
+                self._movement_rng = Random()
+            rng = self._movement_rng
+            if self._epsilon == 1 or rng.random() < self._epsilon:
+                return random_destination(movement, unit, start, rng)
+        if target is None:
+            return start
+        return objective_destination(movement, unit, start, target)
 
     def _mobile_units(self) -> list[tuple[Unit, Hex]]:
         return [(unit, start) for unit, start in self._deployed_units()

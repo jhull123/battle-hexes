@@ -20,6 +20,12 @@ for this experiment.
 
 **Specification:** [13-stochastic-scripted-player.md](13-stochastic-scripted-player.md).
 
+**Status: complete.** `ScriptedPlayer` supports per-order epsilon sampling
+with a dedicated movement RNG in both batch and live play. The default
+remains zero. The [completion evidence](evidence/13-stochastic-scripted-player.md)
+records seeded replay, all 36 matching 09c audit games, and full server-side
+checks.
+
 **Objective:** Extend the existing `ScriptedPlayer` with an epsilon (ε)
 parameter representing the probability of sampling a random action.
 

@@ -103,6 +103,15 @@ Unlike the ordinary batch player, this version chooses one move at a time: if
 defensive fire forces the first unit back, the next unit chooses from the board
 as it really is, not where the first unit expected to end up.
 
+Increment 13 lets Python callers give the scripted player a chance to pick a
+random legal destination for each mobile unit. This chance is called
+**epsilon**. At 0, the player follows its usual script. At 1, each mobile
+unit samples a destination, which can be its current hex or even the one
+the script would have chosen. A unit that cannot move still holds. This
+setting leaves opening assignments and fire and combat rolls on their own
+random streams. Today's browser and inspection games still use 0; using
+epsilon in PPO training is planned for increment 14.
+
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.
 
