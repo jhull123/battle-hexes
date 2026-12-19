@@ -18,6 +18,8 @@ for this experiment.
 
 ## 13 — Stochastic scripted player
 
+**Specification:** [13-stochastic-scripted-player.md](13-stochastic-scripted-player.md).
+
 **Objective:** Extend the existing `ScriptedPlayer` with an epsilon (ε)
 parameter representing the probability of sampling a random action.
 
