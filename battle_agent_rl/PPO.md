@@ -8,11 +8,11 @@ Crossroads contract from release verification and later strength work.
 
 ## Status
 
-The fixed 5×5 engine was retired in increment 11. Increment 12 removes the
-experimental 9×9 prototype and makes the evaluated Crossroads Wehrmacht
-opponent selectable in the API and web client. See the
-[active schedule](../specs/ppo-agent/playable-player-schedule.md) for release
-verification status. Core remains authoritative for rules and results.
+[Schedule 2](../specs/ppo-agent/playable-player-schedule.md) is complete.
+Increment 11 retired the fixed 5×5 engine. Increment 12 removed the
+experimental 9×9 prototype and made the evaluated Crossroads Wehrmacht
+opponent selectable in the API and web client. Core remains authoritative
+for rules and results.
 Training uses SB3-Contrib `MaskablePPO`; browser games use the frozen checkpoint
 from the [Crossroads benchmark](#crossroads-benchmark-increment-09-complete).
 
@@ -335,4 +335,4 @@ Keep training and inference on the same observation/action contract, with
 scenario data and runtime learner selection in shared decision machinery;
 core remains responsible for rules and victory. A generalized implementation
 does not establish a policy's ability to play other scenarios. Strength work
-is deferred to [schedule 3](../specs/ppo-agent/crossroads-strength-schedule.md).
+is planned in [Schedule 3](../specs/ppo-agent/crossroads-strength-schedule.md).

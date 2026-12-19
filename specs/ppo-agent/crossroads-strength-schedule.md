@@ -1,8 +1,8 @@
 # PPO Schedule 3 — Crossroads Playing Strength
 
 This schedule covers measurable improvements to Crossroads PPO playing
-strength, including tactical play and objective control. Begin after the
-[Schedule 2 release-verification gate](playable-player-schedule.md) closes.
+strength, including tactical play and objective control. The playable
+Crossroads release is complete in [Schedule 2](playable-player-schedule.md).
 Write a focused numbered specification for each increment before implementation.
 
 ## First intervention: Opponent curriculum (13–15)

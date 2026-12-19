@@ -1,10 +1,9 @@
 # PPO Schedule 2 — Playable Crossroads Player
 
-This is the active schedule, beginning at 07. Increments 01–06 are completed
-foundation work; their specifications and evidence remain in the
-[foundation schedule](implementation-schedule.md). Increments 07–11 are
-complete; increment 12 is in release verification. Mark completion only
-after delivery and verification of the evidence.
+**Schedule 2 is complete.** This schedule records increments 07–12.
+Increments 01–06 are documented in the
+[foundation schedule](implementation-schedule.md). Follow-on work is planned
+in [Schedule 3 — Crossroads Playing Strength](crossroads-strength-schedule.md).
 
 The finish line is a trained, evaluated, frozen PPO player that a human can
 select and play against through core/API/UI on
@@ -236,9 +235,11 @@ Crossroads and 9×9 workflows.
 
 **Specification:** [12-promote-crossroads-playable-path.md](12-promote-crossroads-playable-path.md).
 
-**Status:** Local browser play and durable resume, ARM64 parity, and the
-ARM64 image smoke check have passed. Hosted Dev browser verification (AC-004)
-also passed on `750f34f`. See the [increment 12 evidence](evidence/12-crossroads-playable.md).
+**Status: complete.** The playable Crossroads release shipped in
+[PR #434](https://github.com/jhull123/battle-hexes/pull/434). Local browser play
+and durable resume, ARM64 parity, and the ARM64 image smoke check passed.
+Hosted Dev browser verification (AC-004) passed on `750f34f`. See the
+[increment 12 evidence](evidence/12-crossroads-playable.md).
 
 **Objective:** Make the evaluated Crossroads player the selectable human-versus-
 PPO target through the API/UI path proven in 07.
