@@ -84,6 +84,8 @@ but doesn't train them.
 | --- | --- |
 | `DYNAMODB_ENABLED=false` (default) | In one API process. Good for local play and tests. |
 | `DYNAMODB_ENABLED=true` with `DDB_TABLE_NAME` set | In DynamoDB, so API tasks can share and resume games across restarts. Startup checks the table's key schema; there is no fallback to memory. |
+| `BATTLE_HEXES_ACCESS_LOG=errors` (default) | Log failed HTTP responses only. `/v1/models` probe requests are always suppressed. |
+| `BATTLE_HEXES_ACCESS_LOG=all` | Restore access logging for successful and failed requests (except `/v1/models`). |
 
 Games expire 24 hours after the last successful change; reading a game or
 replaying a command does not extend its lifetime. For table requirements,
