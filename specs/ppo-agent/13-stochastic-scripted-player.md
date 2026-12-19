@@ -44,6 +44,11 @@ is needed.
   draw at both endpoints. Eligibility means a deployed, living friendly unit
   with a positive base movement allowance that the existing path selects for
   an order. Objective assignment is not a prerequisite for random movement.
+  At positive epsilon, both entry points can sample even on a board with no
+  objectives: batch movement still considers its mobile units, and live
+  movement still considers the supplied pending unit. The scripted branch
+  holds without a target. At zero epsilon, an objective-free board still
+  produces no batch plans and a live hold, with no movement RNG draws.
   An immobile unit stays put without a draw. An eligible unit with no reachable
   destination beyond its starting hex holds.
 - **REQ-003 — Legal destinations.** Sample uniformly from the distinct hexes
@@ -96,7 +101,9 @@ is needed.
   epsilon, including equality at the threshold. Candidate coverage includes
   hold and the scripted destination and excludes unreachable hexes. Test both
   movement entry points, immobile units, hold-only occupancy, and an eligible
-  unit with no assigned objective.
+  unit with no assigned objective. On a board with no objectives, verify both
+  entry points can select a non-hold at positive epsilon with a controlled
+  draw and retain their existing no-plan or hold behavior at zero epsilon.
 - **AC-004:** Batch coverage shows a later legal choice depends on projected
   occupancy. Live coverage shows a later choice depends on the board after
   defensive fire resolves the first order and that consumed holds cannot be
@@ -114,9 +121,10 @@ is needed.
 Add focused Python unit tests under `battle_agent_rl/tests/scripted` using
 small boards and controlled draws; avoid statistical thresholds. Exercise a
 stochastically configured player through the existing live controller and core
-order flow in `battle_agent_rl/tests/ppo` using a test-supplied player factory.
-Use a bounded seeded scenario replay and retain the zero-epsilon benchmark
-regressions. Run `./server-side-checks.sh` for core, agent and API regressions.
+order flow in `battle_agent_rl/tests/ppo`. In the test, replace the
+`scripted_player_factory` used by `scenario_environment` with one that builds
+the seeded stochastic player. Do not add an environment setting or a public
+factory override for this test. Use a bounded seeded scenario replay and retain the zero-epsilon benchmark regressions. Run `./server-side-checks.sh` for core, agent and API regressions.
 
 ## 7. Rationale & Context
 
