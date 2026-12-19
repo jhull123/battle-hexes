@@ -1,31 +1,20 @@
 # PPO Schedule 3 — Crossroads Playing Strength
 
-The first strength intervention is **stochastic scripted opponent training**.
-Build on the delivered Crossroads PPO player and
-[09c benchmark](evidence/09c-crossroads-benchmark.md), which showed that PPO
-won every held-out game against random and hold Airborne but lost every game
-against scripted Airborne. The training campaign alternated random and
-scripted opponents, offering little useful progression between those
-difficulty levels.
-
-Begin implementation after the [schedule 2](playable-player-schedule.md)
-release-verification gate is closed. The increments below are planned.
+This schedule covers measurable improvements to Crossroads PPO playing
+strength, including tactical play and objective control. Begin after the
+[Schedule 2 release-verification gate](playable-player-schedule.md) closes.
 Write a focused numbered specification for each increment before implementation.
 
-## High-level objectives
+## First intervention: Opponent curriculum (13–15)
 
-- Give the existing scripted player a tunable degree of randomness.
-- Train PPO against that player throughout training, gradually reducing its
-  randomness so PPO faces increasingly competent opposition.
-- Measure whether the curriculum improves Wehrmacht's ability to deny and
-  recover objectives against a competent Airborne opponent.
-- Preserve the reusable scenario environment, masked action contract, core
-  game rules and frozen-policy inference path.
+In the [09c benchmark](evidence/09c-crossroads-benchmark.md), PPO won every
+held-out game against random and hold Airborne but lost every game against
+scripted Airborne. Increments 13–15 test whether a gradual shift toward scripted
+play improves performance against that opponent.
 
-This is a bounded first intervention. Keep the existing terminal rewards and
-model architecture unchanged so the effect of the opponent curriculum can be
-studied independently. Reward shaping, richer observations, self-play and
-additional scenarios may be scheduled separately as evidence warrants.
+Keep the reusable scenario environment, masked action contract, core rules,
+frozen-policy inference path, terminal rewards and model architecture unchanged
+for this experiment.
 
 ## 13 — Stochastic scripted player
 
@@ -135,7 +124,8 @@ Later increments should be chosen using the evidence. The broader goals
 remain defining good Crossroads play beyond win rate, addressing measured
 tactical and objective-control weaknesses, conducting structured human play,
 and preserving human-versus-PPO parity as stronger checkpoints become
-available. Consider reward shaping and other interventions separately.
+available. Candidates include reward shaping, richer observations, self-play,
+and additional scenarios.
 
 After each increment is implemented and verified, update this schedule with
 its specification, delivery status and evidence, and update
