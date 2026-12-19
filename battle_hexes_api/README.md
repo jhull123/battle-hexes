@@ -51,7 +51,7 @@ curl -fsi "$api/games/$game_id"
 | `GET /scenarios`, `GET /player-types` | Discover the choices available for a new match. |
 | `POST /games`, `GET /games/{game_id}` | Create or resume a game. |
 | `POST /games/{game_id}/move` | Submit human movement. |
-| `POST /games/{game_id}/movement` or `/ppo/order` under the same game URL | Run ordinary CPU movement or one experimental PPO order. |
+| `POST /games/{game_id}/movement` or `/ppo/order` under the same game URL | Run ordinary CPU movement or one trained Crossroads PPO order. |
 | `POST` to `/end-movement`, `/combat`, or `/end-turn` under the game URL | Advance the turn through its phases. |
 | `GET /health`, `GET /ready` | Check process liveness or cached readiness. In DynamoDB mode readiness reflects the read path, not write availability. |
 

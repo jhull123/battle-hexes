@@ -246,7 +246,7 @@ schedule, `PPO.md`, `PPO-EXPLAINER.md` and the serving instructions.
 
 ## 11. Related Specifications / Further Reading
 
-- [Active schedule: increment 12](playable-player-schedule.md#12--promote-crossroads-through-the-playable-path)
+- [Schedule 2: increment 12](playable-player-schedule.md#12--promote-crossroads-through-the-playable-path)
 - [07 live-order API and browser path](07-trained-9x9-human-visible-slice.md)
 - [07 serving image and artifact](07-bundled-serving-artifact.md)
 - [API game-agent integration boundary](spec-architecture-game-agent-integration-boundary.md)

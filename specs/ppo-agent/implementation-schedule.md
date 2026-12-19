@@ -1,8 +1,8 @@
 # PPO Agent Implementation Specification Schedule
 
 Increments 01–06 are completed foundation work. This document retains their
-history; the [active playable-player schedule](playable-player-schedule.md)
-continues at 07. The 5×5 runtime was retired in increment 11; its final
+history; the completed [playable-player schedule](playable-player-schedule.md)
+covers 07–12. The 5×5 runtime was retired in increment 11; its final
 pre-removal revision was `4c083b368510f023f83dc56fa6f2e5201373ab58`.
 
 ## Purpose
@@ -230,9 +230,9 @@ extends unchanged.
 
 ## Continuation
 
-The [active playable-player schedule](playable-player-schedule.md) records
+The completed [playable-player schedule](playable-player-schedule.md) records
 the experimental 9×9 core/API/UI slice, Crossroads training and local play,
-the 5×5 engine retirement, and the planned Crossroads browser release.
+the 5×5 engine retirement, and the Crossroads browser release.
 
 ## Open Questions
 

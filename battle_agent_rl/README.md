@@ -13,7 +13,7 @@ checkpoints.
 
 [What PPO sees and chooses](PPO-EXPLAINER.md) ·
 [Detailed PPO workflows](PPO.md) ·
-[Crossroads roadmap](../specs/ppo-agent/playable-player-schedule.md)
+[Crossroads roadmap](../specs/ppo-agent/crossroads-strength-schedule.md)
 
 ## How the pieces fit
 

@@ -22,9 +22,8 @@ orders and results matched the evaluator in nine independent seeded replays.
 Local games can be saved and resumed on either side's turn. Increment 12
 brings that same evaluated checkpoint to the browser and removes the
 experimental 9×9 game. The Crossroads policy uses SB3 2.8.0 and was
-evaluated with the x86_64 CPU runtime. See the
-[active schedule](../specs/ppo-agent/playable-player-schedule.md) for release
-verification status.
+evaluated with the x86_64 CPU runtime. The playable release is complete; see
+[Schedule 2](../specs/ppo-agent/playable-player-schedule.md) for the evidence.
 
 ## The basic loop
 
@@ -383,4 +382,6 @@ silently documenting a new contract.
 For exact bounds, validation requirements, and acceptance criteria, use the
 [08 specification](../specs/ppo-agent/08-crossroads-environment-policy-contract.md).
 For delivered status and later work, use [PPO.md](PPO.md) and the
-[active schedule](../specs/ppo-agent/playable-player-schedule.md).
+[Schedule 2](../specs/ppo-agent/playable-player-schedule.md) for the playable
+release and [Schedule 3](../specs/ppo-agent/crossroads-strength-schedule.md) for
+planned strength work.
