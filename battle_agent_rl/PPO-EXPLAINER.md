@@ -109,8 +109,12 @@ random legal destination for each mobile unit. This chance is called
 unit samples a destination, which can be its current hex or even the one
 the script would have chosen. A unit that cannot move still holds. This
 setting leaves opening assignments and fire and combat rolls on their own
-random streams. Today's browser and inspection games still use 0; using
-epsilon in PPO training is planned for increment 14.
+random streams. In the browser, choose Scripted and set **ε (random move
+probability)** below that player's type. Each seat starts at 0 and keeps its
+chosen value for the whole game. Resuming picks up each seat's movement draws
+where it left off. Starting a rematch, manually or automatically, keeps the
+same slider settings and starts new movement draws. Inspection games still
+use 0 by default; using epsilon in PPO training is planned for increment 14.
 
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.

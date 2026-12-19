@@ -1,6 +1,5 @@
 import p5 from 'p5';
 import { eventBus } from './event-bus.js';
-import { Game } from './model/game.js';
 import { HexDrawer } from './drawer/hex-drawer.js';
 import { UnitDrawer } from './drawer/unit-drawer.js';
 import { SelectionDrawer } from './drawer/selection-drawer.js';
@@ -19,9 +18,9 @@ import { battleHexesService } from './service/service-factory.js';
 import { applyMovementResponse } from './model/movement-response-handler.js';
 import { showPpoCheckpointError } from './ppo-checkpoint-error.js';
 import {
-  getLastLoadedConfig,
   loadGameData,
   rememberLoadedGameData,
+  startNewGameWithLoadedConfig,
   updateUrlWithGameId,
 } from './model/game-loader.js';
 
@@ -70,15 +69,7 @@ if (gameData) new p5((p) => {
   configureMovementHandling();
 
   const createNewGameAndLoad = async () => {
-    const cachedConfig = getLastLoadedConfig();
-    const scenarioId = game.getScenarioId() ?? cachedConfig.scenarioId;
-    const playerTypes = game.getPlayerTypeIds() ?? cachedConfig.playerTypes;
-    const newGameData = await Game.newGameFromServer({
-      scenarioId,
-      playerTypes,
-    });
-    updateUrlWithGameId(newGameData.id);
-    rememberLoadedGameData(newGameData);
+    const newGameData = await startNewGameWithLoadedConfig();
     game = new GameCreator().createGame(newGameData);
     logLoadedScenario(newGameData, game);
     configureMovementHandling();

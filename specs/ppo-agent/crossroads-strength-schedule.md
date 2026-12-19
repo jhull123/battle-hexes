@@ -26,6 +26,14 @@ remains zero. The [completion evidence](evidence/13-stochastic-scripted-player.m
 records seeded replay, all 36 matching 09c audit games, and full server-side
 checks.
 
+**Browser follow-up: complete.** New browser games can set epsilon per
+Scripted seat. Saves preserve the setting and its dedicated movement RNG.
+Title-screen tests cover the controls and request; a seeded API game verifies
+the actual destination, replay of a retried command, and the next choice after
+reload. Manual and automatic rematches reuse the loaded seat settings with
+fresh movement streams. The frontend build and Python 3.12 server-side
+checks passed.
+
 **Objective:** Extend the existing `ScriptedPlayer` with an epsilon (ε)
 parameter representing the probability of sampling a random action.
 

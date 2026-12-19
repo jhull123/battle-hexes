@@ -57,7 +57,8 @@ def test_existing_adapters_reject_completed_game_before_mutation(adapter):
 def test_creation_returns_scenario_metadata_after_creating_game():
     calls = []
     request = SimpleNamespace(scenario_id="scenario",
-                              player_types=["human", "random"])
+                              player_types=["human", "random"],
+                              scripted_epsilons={})
     scenario = SimpleNamespace(version="7")
     created_game = object()
     creator = MagicMock()

@@ -11,6 +11,7 @@ let lastLoadedConfig = {
 const cloneConfig = (config) => ({
   scenarioId: config?.scenarioId ?? DEFAULT_SCENARIO_ID,
   playerTypes: [...(config?.playerTypes ?? DEFAULT_PLAYER_TYPES)],
+  ...(config?.scriptedEpsilons && { scriptedEpsilons: { ...config.scriptedEpsilons } }),
 });
 
 const isStringArray = (value) =>
@@ -91,10 +92,11 @@ const updateLastLoadedConfig = (gameData) => {
     lastLoadedConfig?.playerTypes ??
     DEFAULT_PLAYER_TYPES;
 
-  lastLoadedConfig = {
+  lastLoadedConfig = cloneConfig({
     scenarioId,
-    playerTypes: [...derivedPlayerTypes],
-  };
+    playerTypes: derivedPlayerTypes,
+    scriptedEpsilons: gameData?.scriptedEpsilons,
+  });
 
   return cloneConfig(lastLoadedConfig);
 };
@@ -131,17 +133,20 @@ export const updateUrlWithGameId = (gameId) => {
   }
 };
 
+const rememberAndShowGame = (gameData) => {
+  updateUrlWithGameId(gameData.id);
+  rememberLoadedGameData(gameData);
+  return gameData;
+};
+
+export const startNewGameWithLoadedConfig = async () =>
+  rememberAndShowGame(await Game.newGameFromServer(getLastLoadedConfig()));
+
 export const loadGameData = async () => {
   const existingGameId = extractGameIdFromLocation();
   if (existingGameId) {
-    const gameData = await Game.fetchGameFromServer(existingGameId);
-    updateUrlWithGameId(gameData.id);
-    rememberLoadedGameData(gameData);
-    return gameData;
+    return rememberAndShowGame(await Game.fetchGameFromServer(existingGameId));
   }
 
-  const defaultGame = await Game.newGameFromServer();
-  updateUrlWithGameId(defaultGame.id);
-  rememberLoadedGameData(defaultGame);
-  return defaultGame;
+  return rememberAndShowGame(await Game.newGameFromServer());
 };

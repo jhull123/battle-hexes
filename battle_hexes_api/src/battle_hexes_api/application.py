@@ -1,8 +1,11 @@
 """FastAPI application composition for game persistence."""
 
 from contextlib import asynccontextmanager
+import math
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -62,6 +65,21 @@ def create_app(
         _request: Request, error: CommandServiceError
     ):
         return JSONResponse(error.as_dict(), status_code=error.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _request: Request, error: RequestValidationError,
+    ):
+        # The JSON parser accepts NaN/Infinity, but JSON responses cannot
+        # echo those numbers in the validation error's input.
+        detail = jsonable_encoder(
+            error.errors(),
+            custom_encoder={
+                float: lambda value: value if math.isfinite(value)
+                else str(value),
+            },
+        )
+        return JSONResponse({"detail": detail}, status_code=422)
 
     app.include_router(health_router)
     app.include_router(game_router)

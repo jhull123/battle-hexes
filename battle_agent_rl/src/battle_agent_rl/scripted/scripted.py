@@ -61,6 +61,16 @@ class ScriptedPlayer(Player):
         self._board = board
         self._initialize_assignments(self._opening_sampler)
 
+    @property
+    def epsilon(self) -> int | float:
+        return self._epsilon
+
+    def movement_rng_state(self) -> tuple | None:
+        """Read the dedicated movement stream without advancing it."""
+        if self._movement_rng is not None:
+            return self._movement_rng.getstate()
+        return None
+
     def initialize_objective_assignments(self) -> None:
         """Balance assignments deterministically on a restored legacy board."""
         self._initialize_assignments(None)

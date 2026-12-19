@@ -35,6 +35,11 @@ class CreateGameAdapter:
         options = {}
         if openings:
             options["scripted_openings"] = openings
+        if self._request.scripted_epsilons:
+            options["scripted_epsilons"] = {
+                int(seat): epsilon
+                for seat, epsilon in self._request.scripted_epsilons.items()
+            }
         game = self._game_creator.create_sample_game(
             self._request.scenario_id,
             player_types,
