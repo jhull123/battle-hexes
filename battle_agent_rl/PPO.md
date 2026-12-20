@@ -204,8 +204,14 @@ planning uses projected occupancy; live orders use the board after the
 previous order resolves. The opening sampler and core fire and combat rolls
 use independent streams.
 
-Existing callers, including `scripted-live` and the browser, use the default
-`epsilon=0`. Curriculum wiring is planned for increment 14. See
+The browser title screen offers a separate epsilon slider for each Scripted
+seat. `POST /games` accepts `scriptedEpsilons` keyed by zero-based seat (for
+example `{"0": 0.25}`); omitted seats use `0`. The setting stays fixed for
+the game. Saves keep each seat's epsilon and movement RNG state, and older
+saves use zero. Manual and automatic rematches take the saved epsilon values
+from the game response and start fresh movement streams. `scripted-live`
+still defaults to zero. Curriculum wiring
+is planned for increment 14. See
 [increment 13 evidence](../specs/ppo-agent/evidence/13-stochastic-scripted-player.md)
 for the seeded replay and historical compatibility checks.
 

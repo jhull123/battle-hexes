@@ -11,6 +11,7 @@ from battle_hexes_core.game.game import Game
 
 # Inherit the server's configured log level and handler under Uvicorn.
 opening_logger = logging.getLogger("uvicorn.error.scripted_opening")
+startup_logger = logging.getLogger("uvicorn.error.scripted_startup")
 reinforcement_logger = logging.getLogger(
     "uvicorn.error.scripted_reinforcements"
 )
@@ -23,6 +24,10 @@ def log_scripted_openings(
     for seat, player in enumerate(game.players):
         if not isinstance(player, ScriptedPlayer):
             continue
+        startup_logger.info(
+            "Scripted player started: game=%s seat=%s player=%s ε=%s",
+            game.id, seat + 1, player.name, player.epsilon,
+        )
         counts = player.objective_assignment_counts()
         if counts:
             split = "/".join(map(str, counts.values()))

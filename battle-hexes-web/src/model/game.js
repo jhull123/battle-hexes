@@ -322,9 +322,14 @@ export class Game {
   static async newGameFromServer({
     scenarioId = 'elim_1',
     playerTypes = ['human', 'random'],
+    scriptedEpsilons,
     service = battleHexesService,
   } = {}) {
-    return service.createGame({ scenarioId, playerTypes });
+    return service.createGame({
+      scenarioId,
+      playerTypes,
+      ...(scriptedEpsilons && { scriptedEpsilons }),
+    });
   }
 
   static async fetchGameFromServer(gameId, { service = battleHexesService } = {}) {

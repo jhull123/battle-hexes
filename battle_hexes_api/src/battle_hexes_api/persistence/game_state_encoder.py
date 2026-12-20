@@ -83,10 +83,16 @@ class GameStateEncoder:
 
     @staticmethod
     def _players(game):
-        return [
-            {"name": player.name, "type_id": type_id}
-            for player, type_id in zip(game.players, game.player_type_ids)
-        ]
+        players = []
+        for player, type_id in zip(game.players, game.player_type_ids):
+            saved = {"name": player.name, "type_id": type_id}
+            if type_id == "scripted":
+                saved["scripted_movement"] = {
+                    "epsilon": player.epsilon,
+                    "rng_state": player.movement_rng_state(),
+                }
+            players.append(saved)
+        return players
 
     @staticmethod
     def _scores(game):

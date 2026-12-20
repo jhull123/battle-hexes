@@ -4,6 +4,16 @@ import { initializePlayerTypePicker, populatePlayerTypeOptions } from './title-s
 import { initializeScenarioPicker } from './title-screen-scenarios.js';
 import { battleHexesService } from './service/service-factory.js';
 
+const bindEpsilonControl = (select) => {
+  const control = select.nextElementSibling;
+  const slider = control.querySelector('input');
+  const valueDisplay = control.querySelector('output');
+  const sync = () => { control.hidden = select.value !== 'scripted'; };
+  select.addEventListener('change', sync);
+  slider.addEventListener('input', () => { valueDisplay.value = slider.value; });
+  return { slider, sync };
+};
+
 export const initializeTitleScreen = ({
   documentRef = document,
   service = battleHexesService,
@@ -17,6 +27,9 @@ export const initializeTitleScreen = ({
     documentRef,
     service,
   });
+  const selectElements = playerPicker?.selectElements ?? [];
+  const epsilonControls = selectElements.map(bindEpsilonControl);
+  playerPicker?.ready.then(() => epsilonControls.forEach(({ sync }) => sync()));
 
   if (scenarioPicker && playerPicker) {
     playerPicker.ready.then((types) => {
@@ -25,9 +38,11 @@ export const initializeTitleScreen = ({
       const ppoId = 'ppo-crossroads-frozen';
       const ordinary = types.filter(({ id }) => id !== ppoId);
       populatePlayerTypeOptions(first, ordinary, first.value);
+      epsilonControls[0].sync();
       const selectForScenario = () => {
         const crossroads = scenarioPicker.selectElement.value === 'd_day_crossroads';
         populatePlayerTypeOptions(second, crossroads ? types : ordinary, second.value);
+        epsilonControls[1].sync();
       };
       scenarioPicker.selectElement.addEventListener('change', selectForScenario);
       selectForScenario();
@@ -45,7 +60,6 @@ export const initializeTitleScreen = ({
       event.preventDefault();
 
       const scenarioId = scenarioPicker?.selectElement?.value;
-      const selectElements = playerPicker?.selectElements ?? [];
       const playerTypes = selectElements.map((select) => select.value).filter(Boolean);
 
       if (!scenarioId || playerTypes.length !== selectElements.length) {
@@ -55,10 +69,17 @@ export const initializeTitleScreen = ({
       enterBattleButton.disabled = true;
       enterBattleButton.textContent = 'Preparing battle…';
 
+      const scriptedEpsilons = {};
+      playerTypes.forEach((type, seat) => {
+        if (type === 'scripted') {
+          scriptedEpsilons[seat] = epsilonControls[seat].slider.valueAsNumber;
+        }
+      });
       try {
         const game = await service.createGame({
           scenarioId,
           playerTypes,
+          ...(Object.keys(scriptedEpsilons).length ? { scriptedEpsilons } : {}),
         });
         locationRef.assign(`battle.html?gameId=${encodeURIComponent(game.id)}`);
       } catch (error) {

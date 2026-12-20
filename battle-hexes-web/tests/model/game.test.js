@@ -31,6 +31,21 @@ describe('constructor', () => {
 });
 
 describe('configuration metadata', () => {
+  test('sends the loaded Scripted epsilon settings when requesting a new game', async () => {
+    const service = { createGame: jest.fn() };
+    await Game.newGameFromServer({
+      scenarioId: 'elim_2',
+      playerTypes: ['human', 'scripted'],
+      scriptedEpsilons: { 1: 0.82 },
+      service,
+    });
+    expect(service.createGame).toHaveBeenCalledWith({
+      scenarioId: 'elim_2',
+      playerTypes: ['human', 'scripted'],
+      scriptedEpsilons: { 1: 0.82 },
+    });
+  });
+
   test('retains and replaces the authoritative combat results table', () => {
     const initialTable = { dieRolls: [1], rows: [] };
     const replacementTable = { dieRolls: [1, 2], rows: [] };

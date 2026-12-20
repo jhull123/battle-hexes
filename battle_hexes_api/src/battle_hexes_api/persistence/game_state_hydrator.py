@@ -1,6 +1,7 @@
 """Hydrate a detached core game from a validated persistence document."""
 
 import uuid
+from random import Random
 
 from battle_hexes_api.gamecreator import GameCreator
 from battle_hexes_api.scripted_assignment_logging import (
@@ -37,10 +38,7 @@ class GameStateHydrator:
         return game
 
     def _build_baseline(self, document, scenario_data):
-        players = [
-            self._player_factory(player.type_id, player.name, [], None)
-            for player in document.players
-        ]
+        players = [self._restore_player(player) for player in document.players]
         _, players, _, game = CoreCreator().build_game_components(
             scenario_data.to_core(), players, initialize_players=False,
         )
@@ -49,6 +47,19 @@ class GameStateHydrator:
         game.scenario_version = document.scenario_version
         game.player_type_ids = [player.type_id for player in document.players]
         return game, players
+
+    def _restore_player(self, saved):
+        options = {}
+        movement = saved.scripted_movement
+        if movement is not None:
+            rng = None
+            if movement.rng_state is not None:
+                # Construct directly from the snapshot without seeding.
+                rng = Random.__new__(Random)
+                rng.setstate(movement.rng_state)
+            options = {"epsilon": movement.epsilon, "movement_rng": rng}
+        return self._player_factory(saved.type_id, saved.name, [], None,
+                                    **options)
 
     @staticmethod
     def _index_units(game):

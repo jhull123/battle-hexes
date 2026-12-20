@@ -133,6 +133,23 @@
       gap: 0.35rem;
     }
 
+    .scripted-epsilon:not([hidden]) {
+      display: grid;
+      grid-template-columns: 1fr 3ch;
+      gap: 0.25rem 0.75rem;
+      align-items: center;
+    }
+
+    .scripted-epsilon label {
+      grid-column: 1 / -1;
+      text-transform: none;
+      letter-spacing: normal;
+    }
+
+    .scripted-epsilon output {
+      text-align: right;
+    }
+
     #title-background {
       position: fixed;
       inset: 0;
@@ -172,12 +189,22 @@
         <select id="player1-type" name="player1" aria-describedby="player-type-status">
           <option>Loading player types…</option>
         </select>
+        <div class="scripted-epsilon" hidden>
+          <label for="player1-epsilon">ε (random move probability)</label>
+          <input id="player1-epsilon" type="range" min="0" max="1" step="0.01" value="0">
+          <output for="player1-epsilon">0</output>
+        </div>
       </div>
       <div class="player-type-picker__group">
         <label for="player2-type">Player 2</label>
         <select id="player2-type" name="player2" aria-describedby="player-type-status">
           <option>Loading player types…</option>
         </select>
+        <div class="scripted-epsilon" hidden>
+          <label for="player2-epsilon">ε (random move probability)</label>
+          <input id="player2-epsilon" type="range" min="0" max="1" step="0.01" value="0">
+          <output for="player2-epsilon">0</output>
+        </div>
       </div>
       <p id="player-type-status" class="player-type-picker__status" aria-live="polite">Choose who commands each side.</p>
     </div>

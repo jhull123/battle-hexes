@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from random import Random
 
 from battle_agent_rl.qlearningplayer import QLearningPlayer
 from battle_agent_rl.scripted import (
@@ -57,6 +58,7 @@ class GameCreator:
         player_type_ids: Sequence[str],
         *,
         scripted_openings: Mapping[int, ScriptedOpening] | None = None,
+        scripted_epsilons: Mapping[int, float] | None = None,
         seed: int | None = None,
     ) -> Game:
         """Create a game with per-seat options and one opening seed."""
@@ -76,13 +78,20 @@ class GameCreator:
         openings = GameCreator._resolve_scripted_openings(
             player_type_ids, scripted_openings,
         )
+        epsilons = scripted_epsilons or {}
+        if any(type(seat) is not int or seat not in openings
+               for seat in epsilons):
+            raise ValueError("Epsilon requires a scripted seat")
         game_opening = ScriptedGameOpening(seed)
 
         def player_factory(seat, name):
+            epsilon = epsilons.get(seat, 0.0)
             return GameCreator._create_player(
                 player_type_ids[seat], name, [], None,
                 opening_sampler=game_opening.for_seat(seat, openings[seat])
                 if seat in openings else None,
+                epsilon=epsilon,
+                movement_rng=Random() if epsilon else None,
             )
 
         game = integration.create_game(seed, player_factory)
@@ -141,6 +150,8 @@ class GameCreator:
         board: Board | None,
         *,
         opening_sampler: OpeningSampler | None = None,
+        epsilon: float = 0.0,
+        movement_rng: Random | None = None,
     ) -> Player:
         """Instantiate a player for ``type_id``."""
 
@@ -159,6 +170,7 @@ class GameCreator:
             return ScriptedPlayer(
                 name=name, factions=factions, board=board,
                 opening_sampler=opening_sampler,
+                epsilon=epsilon, movement_rng=movement_rng,
             )
 
         if type_id == "random":

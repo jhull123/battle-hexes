@@ -5,6 +5,7 @@ import uuid
 
 from pydantic import ConfigDict, Field
 
+from battle_agent_rl.scripted import ScriptedPlayer
 from battle_hexes_api.agent_integrations.crossroads_state import (
     turn_projection,
 )
@@ -51,6 +52,9 @@ class GameModel(ApiBaseModel):
     scenario_name: str | None = None
     stacking_limit: int | None = None
     player_type_ids: list[str] | None = None
+    scripted_epsilons: dict[str, float] = Field(
+        default_factory=dict, exclude_if=lambda value: not value,
+    )
     game_status: GameStatus | None = None
     active_player: str | None = None
     current_phase: str | None = None
@@ -76,6 +80,7 @@ class GameModel(ApiBaseModel):
         """Create a ``GameModel`` instance from the core ``Game`` object."""
 
         ppo_turn = turn_projection(game)
+        players = game.get_players()
         return cls(
             id=game.get_id(),
             game_version=game_version,
@@ -83,7 +88,7 @@ class GameModel(ApiBaseModel):
                               or getattr(game, "scenario_version", None)),
             players=[
                 PlayerModel.from_core(player)
-                for player in game.get_players()
+                for player in players
             ],
             board=BoardModel.from_board(
                 game.get_board(), scenario,
@@ -100,6 +105,11 @@ class GameModel(ApiBaseModel):
             scenario_name=getattr(scenario, "name", None),
             stacking_limit=getattr(scenario, "stacking_limit", None),
             player_type_ids=getattr(game, "player_type_ids", None),
+            scripted_epsilons={
+                str(seat): player.epsilon
+                for seat, player in enumerate(players)
+                if isinstance(player, ScriptedPlayer)
+            },
             game_status=GameStatus.from_core(game.get_game_status()),
             active_player=getattr(game.get_current_player(), "name", None),
             current_phase=getattr(game, "current_phase", None),
