@@ -136,14 +136,81 @@ Publish the outcome, including inconclusive or negative results. A win-rate
 increase against a decaying training opponent alone does not demonstrate
 improved play.
 
+## Second intervention: Objective-control reward shaping (16–18)
+
+Keep the terminal win/loss/draw reward and use intermediate objective control
+to improve credit assignment. Crossroads credits Wehrmacht for every
+objective Airborne does not occupy, including empty ones. Shape actual
+control under that rule. Objective security (positioning, threats, and
+reinforcement potential) and combat-power shaping are separate interventions.
+
+## 16 — Objective-control reward shaping
+
+**Objective:** Give PPO meaningful feedback when control improves or worsens
+during a game.
+
+**Bounded scope:** Implement an optional potential-based shaping term using
+normalized learner-relative objective margin. Read current occupation at
+learner decision boundaries, including intervening opponent actions and
+resolved combat; respect the configured scoring side and core scoring rules.
+Use the PPO discount factor, zero potential at true termination, and correct
+bootstrapping semantics at external truncation. Initialize from the first
+actual learner state after opening play. Keep the base terminal reward, core
+rules, observations and inference unchanged. Leave the exact potential scale
+and transition handling to the specification.
+
+**Dependencies:** 15.
+
+**Observable completion evidence:** Add and update unit tests for both seats,
+empty objectives, gains and losses, holds, terminal and truncated transitions,
+reset isolation, and discounted shaping totals. Zero shaping reproduces the
+existing reward contract.
+
+## 17 — Configure and inspect shaped training
+
+**Objective:** Make shaping tunable and reproducible in both PPO training
+entry points.
+
+**Bounded scope:** Add a validated shaping weight, with zero selecting the
+terminal-only baseline. Record the reward definition, weight and discount
+factor in campaign and checkpoint provenance. Expose base and shaping reward
+components separately in training and inspection evidence. Preserve existing
+artifact loading and historical audit replay. Update training documentation.
+
+**Dependencies:** 16.
+
+**Observable completion evidence:** Add and update unit tests for settings,
+reward accounting and artifact compatibility. Seeded masked training runs
+with shaping enabled and disabled produce legal orders, reproducible reward
+traces and reloadable checkpoints.
+
+## 18 — Evaluate objective-control reward shaping
+
+**Objective:** Determine whether shaping improves Crossroads playing strength.
+
+**Bounded scope:** Compare terminal-only training with objective-control
+shaping under the same opponent curriculum, training budget, model seeds and
+architecture. Predeclare shaping weights and selection criteria; select on
+validation games and freeze before fresh held-out evaluation against fully
+scripted Airborne. Report win/loss/draw, final objective margin, objective
+control over time and paired uncertainty. Keep the serving checkpoint unchanged
+pending a separate promotion decision.
+
+**Dependencies:** 17.
+
+**Observable completion evidence:** Run the declared comparison across
+multiple training seeds, retain reproducible evidence and report positive,
+negative or inconclusive results using actual game outcomes. Add and update
+unit tests for any changed evaluation and reporting behavior.
+
 ## Further strength work
 
 Later increments should be chosen using the evidence. The broader goals
 remain defining good Crossroads play beyond win rate, addressing measured
 tactical and objective-control weaknesses, conducting structured human play,
 and preserving human-versus-PPO parity as stronger checkpoints become
-available. Candidates include reward shaping, richer observations, self-play,
-and additional scenarios.
+available. Candidates include objective-security and combat-power shaping, richer
+observations, self-play, and additional scenarios.
 
 After each increment is implemented and verified, update this schedule with
 its specification, delivery status and evidence, and update
