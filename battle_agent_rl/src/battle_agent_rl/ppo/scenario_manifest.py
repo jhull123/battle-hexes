@@ -7,6 +7,10 @@ import json
 import numpy as np
 from gymnasium import spaces
 
+from .episode_schedule import (
+    CurriculumReset, OpponentCurriculum, OpponentSchedule,
+)
+
 
 POLICY_KWARGS = {"net_arch": {"pi": [64, 64], "vf": [64, 64]}}
 REWARD = {"win": 1, "loss": -1, "draw": 0, "cutoff": 0,
@@ -56,3 +60,39 @@ def provenance_record(task):
     snapshot = task.scenario.model_dump(mode="json")
     digest = hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode())
     return {"scenario_data": snapshot, "sha256": digest.hexdigest()}
+
+
+def validate_training_opponent(training, learner_seat):
+    opponent = training["opponent_policy"]
+    if isinstance(opponent, dict) and opponent.get("version") == 2:
+        curriculum = OpponentCurriculum.model_validate(opponent)
+        if not OpponentCurriculum.model_fields.keys() <= opponent.keys():
+            raise ValueError("Checkpoint needs fully resolved curriculum")
+        _validate_curriculum_resets(training, curriculum, 1 - learner_seat)
+    elif isinstance(opponent, dict):
+        OpponentSchedule.model_validate(opponent)
+    elif opponent not in ("random", "hold"):
+        raise ValueError("Incompatible scenario PPO opponent schedule")
+
+
+def _validate_curriculum_resets(training, curriculum, opponent_seat):
+    rows = training.get("episode_resets")
+    seeds = training["episode_seeds"]
+    steps = training["actual_timesteps"]
+    if (not isinstance(rows, list) or not rows or not isinstance(seeds, list)
+            or len(rows) != len(seeds)
+            or any(type(seed) is not int for seed in seeds)
+            or len(set(seeds)) != len(seeds)
+            or type(steps) is not int or steps < 1):
+        raise ValueError("Invalid checkpoint curriculum reset log")
+
+    previous = -1
+    for row, seed in zip(rows, seeds, strict=True):
+        record = CurriculumReset.model_validate(row)
+        progress = record.accepted_orders_at_reset
+        expected = curriculum.reset_record(seed, opponent_seat, progress)
+        if (not previous < progress <= steps
+                or (previous == -1 and progress != 0)
+                or record != expected):
+            raise ValueError("Checkpoint reset disagrees with curriculum")
+        previous = progress

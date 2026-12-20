@@ -21,7 +21,8 @@ def trained(tmp_path_factory):
     task = ScenarioTask.load("d_day_crossroads", learner_seat=1)
     directory = tmp_path_factory.mktemp("scenario") / "smoke"
     model, manifest = train(23, 16, 16, 8, directory, task=task,
-                            cycle_limit=2, opponent_policy="hold")
+                            cycle_limit=2, epsilon_start=1.0,
+                            epsilon_decay_steps=12)
     return directory, model, manifest, task
 
 
@@ -47,8 +48,21 @@ def test_real_masked_learning_reload_and_frozen_legal_replay(trained):
     assert training["actual_timesteps"] == 16
     assert training["optimizer_updates"] == 20
     assert training["ppo_epochs"] == 10
-    assert training["episode_seeds"] == [23, 24, 25]
-    assert sum(training["outcomes"].values()) == 2
+    resets = training["episode_resets"]
+    assert resets[0] == {
+        "seed": 23, "opponent": "scripted-live", "accepted_orders_at_reset": 0,
+        "epsilon": 1.0,
+        "movement_seed": "battle-hexes:ppo-curriculum:v2:movement:23:0",
+    }
+    assert training["episode_seeds"] == list(range(23, 23 + len(resets)))
+    assert resets[-1]["accepted_orders_at_reset"] <= 16
+    assert training["opponent_policy"] == {
+        "version": 2, "epsilon_start": 1.0, "epsilon_end": 0.0,
+        "epsilon_decay_steps": 12,
+        "scripted_opening": {
+            "mode": "randomized", "balanced_probability": 0.5,
+        },
+    }
     assert manifest["learner_seat"] == 1
     assert manifest["core_player_order"] == ["Player 1", "Player 2"]
     assert manifest["provenance"]["scenario_data"]["id"] == task.scenario_id
@@ -93,6 +107,48 @@ def test_legacy_artifacts_cannot_be_relabeled(trained, tmp_path):
             load_model(tmp_path, task=task)
 
 
+@pytest.mark.parametrize("opponent", [
+    "random", "hold",
+    {"version": 1, "cycle": ["random", "scripted-live"],
+     "scripted_opening": {"mode": "randomized", "balanced_probability": 0.5}},
+])
+def test_legacy_opponent_provenance_remains_readable(trained, tmp_path,
+                                                     opponent):
+    _, _, manifest, task = trained
+    legacy = deepcopy(manifest)
+    del legacy["training"]["episode_resets"]
+    legacy["training"]["opponent_policy"] = opponent
+    (tmp_path / "manifest.json").write_text(json.dumps(legacy))
+    assert read_manifest(tmp_path, task=task) == legacy
+
+
+@pytest.mark.parametrize("damage", [
+    lambda training: training.pop("episode_resets"),
+    lambda training: training.update(episode_resets=[]),
+    lambda training: training["episode_seeds"].__setitem__(0, 24),
+    lambda training: training["opponent_policy"].pop("epsilon_end"),
+    lambda training: training["episode_resets"][0].pop("opponent"),
+    lambda training: training["episode_resets"][0].update(opponent="hold"),
+    lambda training: training["episode_resets"][0].update(epsilon=0.5),
+    lambda training: training["episode_resets"][0].update(epsilon=True),
+    lambda training: training["episode_resets"][0].update(movement_seed="bad"),
+    lambda training: training["episode_resets"][0].update(
+        accepted_orders_at_reset=1),
+    lambda training: training["episode_resets"][1].update(
+        accepted_orders_at_reset=0),
+    lambda training: training["episode_resets"][1].update(
+        accepted_orders_at_reset=17),
+])
+def test_inconsistent_curriculum_provenance_is_rejected(trained, tmp_path,
+                                                        damage):
+    _, _, manifest, task = trained
+    changed = deepcopy(manifest)
+    damage(changed["training"])
+    (tmp_path / "manifest.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError):
+        read_manifest(tmp_path, task=task)
+
+
 def test_archive_binding_spaces_and_digest_are_independently_checked(
         trained, tmp_path):
     directory, model, manifest, task = trained
@@ -132,8 +188,14 @@ def test_unregistered_task_uses_same_trainer_and_artifact_interface(
     task = ScenarioTask.load("editor-policy", learner_seat=seat,
                              scenario_dir=tmp_path)
     directory = tmp_path / "trained"
-    _, manifest = train(7, 2, 2, 2, directory, task=task,
-                        cycle_limit=1, opponent_policy="hold")
+    _, manifest = train(7, 2, 2, 2, directory, task=task, cycle_limit=1)
+    training = manifest["training"]
+    assert training["opponent_policy"]["epsilon_start"] == 0.0
+    assert training["episode_seeds"] == [7, 8, 9]
+    assert [(row["accepted_orders_at_reset"], row["epsilon"])
+            for row in training["episode_resets"]] == [
+                (0, 0.0), (1, 0.0), (2, 0.0),
+            ]
     model, loaded = load_model(directory, task=task)
     assert loaded == manifest and manifest["learner_seat"] == seat
     env = ScenarioEnvironment(task, opponent_policy="hold")

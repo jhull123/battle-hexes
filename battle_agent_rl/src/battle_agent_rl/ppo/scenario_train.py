@@ -8,6 +8,10 @@ from sb3_contrib import MaskablePPO
 from stable_baselines3.common.callbacks import BaseCallback
 
 from .artifacts import policy_digest
+from .episode_schedule import (
+    DEFAULT_CURRICULUM, DEFAULT_EPSILON_DECAY_STEPS, DEFAULT_EPSILON_END,
+    DEFAULT_EPSILON_START, OpponentCurriculum,
+)
 from .scenario_artifact import save_run
 from .scenario_gym import MaskedScenarioEnv
 from .scenario_manifest import POLICY_KWARGS, interface_record
@@ -56,11 +60,13 @@ def _learn(model, recorder, total_timesteps):
 
 
 def fit(seed, total_timesteps, n_steps, batch_size, *, task,
-        cycle_limit=None, opponent_policy="random", episode_plan=None,
+        cycle_limit=None, curriculum=None, episode_plan=None,
         after_update=None, algorithm_kwargs=None):
     """Run the existing single CPU trainer with optional campaign hooks."""
-    env = MaskedScenarioEnv(task, cycle_limit, opponent_policy, seed,
-                            episode_plan=episode_plan)
+    if episode_plan is None and curriculum is None:
+        curriculum = DEFAULT_CURRICULUM
+    env = MaskedScenarioEnv(task, cycle_limit, training_seed=seed,
+                            episode_plan=episode_plan, curriculum=curriculum)
     algorithm = SnapshotPPO if after_update is not None else MaskablePPO
     model = algorithm("MultiInputPolicy", env, seed=seed, device="cpu",
                       n_steps=n_steps, batch_size=batch_size, verbose=0,
@@ -90,12 +96,19 @@ def _validate_training_config(seed, total_timesteps, n_steps, batch_size,
 
 
 def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
-          cycle_limit=None, opponent_policy="random"):
+          cycle_limit=None, epsilon_start=DEFAULT_EPSILON_START,
+          epsilon_end=DEFAULT_EPSILON_END,
+          epsilon_decay_steps=DEFAULT_EPSILON_DECAY_STEPS):
     _validate_training_config(seed, total_timesteps, n_steps, batch_size,
                               run_dir)
+    curriculum = OpponentCurriculum(
+        scripted_opening=DEFAULT_CURRICULUM.scripted_opening,
+        epsilon_start=epsilon_start, epsilon_end=epsilon_end,
+        epsilon_decay_steps=epsilon_decay_steps,
+    )
     model, env, recorder, changed = fit(
         seed, total_timesteps, n_steps, batch_size, task=task,
-        cycle_limit=cycle_limit, opponent_policy=opponent_policy,
+        cycle_limit=cycle_limit, curriculum=curriculum,
     )
     optimizer_steps = recorder.optimizer_steps
     manifest = save_run(run_dir, model, seed=seed,
@@ -104,7 +117,8 @@ def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
                         outcomes=dict(recorder.outcomes), changed=changed,
                         optimizer_updates=optimizer_steps, task=task,
                         cycle_limit=cycle_limit,
-                        opponent_policy=opponent_policy)
+                        opponent_policy=curriculum.model_dump(),
+                        episode_resets=env.episode_resets)
     print(f"manifest={run_dir}/manifest.json steps={model.num_timesteps} "
           f"optimizer_updates={optimizer_steps} epochs={model._n_updates} "
           f"legal={recorder.legal_actions} "
@@ -124,8 +138,14 @@ def main():
     parser.add_argument("--learner-seat", type=int, choices=(0, 1),
                         required=True)
     parser.add_argument("--cycle-limit", type=int)
-    parser.add_argument("--opponent-policy", choices=("random", "hold"),
-                        default="random")
+    parser.add_argument("--epsilon-start", type=float,
+                        default=argparse.SUPPRESS,
+                        help="initial scripted movement epsilon (default: 0)")
+    parser.add_argument("--epsilon-end", type=float, default=argparse.SUPPRESS,
+                        help="final scripted movement epsilon (default: 0)")
+    parser.add_argument("--epsilon-decay-steps", type=int,
+                        default=argparse.SUPPRESS,
+                        help="decay length in accepted orders (default: 1)")
     args = vars(parser.parse_args())
     scenario = args.pop("scenario")
     scenario_dir = args.pop("scenario_dir")

@@ -1,6 +1,7 @@
 """Live benchmark policies and their game-local scripted opening state."""
 
 from dataclasses import asdict
+from random import Random
 
 import numpy as np
 
@@ -22,11 +23,22 @@ def validate_controller(policy):
         raise ValueError("Expected random, hold, scripted-live or a callable")
 
 
+def movement_seed(game_seed, opponent_seat):
+    return (f"battle-hexes:ppo-curriculum:v2:movement:"
+            f"{game_seed}:{opponent_seat}")
+
+
 def scripted_player_factory(learner_seat, learner_policy, opponent_policy,
-                            seed, config):
+                            seed, config, *, opponent_epsilon=0.0):
     """Return fresh scripted players by core seat; other seats use defaults."""
+    if (type(opponent_epsilon) not in (int, float)
+            or not 0 <= opponent_epsilon <= 1):
+        raise ValueError("Opponent epsilon must be between 0 and 1")
+    if opponent_epsilon and opponent_policy != SCRIPTED_LIVE:
+        raise ValueError("Opponent epsilon requires scripted-live")
+    opponent_seat = 1 - learner_seat
     policies = ((learner_seat, learner_policy),
-                (1 - learner_seat, opponent_policy))
+                (opponent_seat, opponent_policy))
     seats = {seat for seat, policy in policies
              if policy == SCRIPTED_LIVE}
     if not seats:
@@ -37,8 +49,12 @@ def scripted_player_factory(learner_seat, learner_policy, opponent_policy,
 
     def player_for_seat(seat, name):
         if seat in seats:
+            epsilon = opponent_epsilon if seat == opponent_seat else 0.0
             return ScriptedPlayer(
                 name, opening_sampler=opening.for_seat(seat, config),
+                epsilon=epsilon,
+                movement_rng=Random(movement_seed(seed, seat)) if epsilon
+                else None,
             )
         return None
 
