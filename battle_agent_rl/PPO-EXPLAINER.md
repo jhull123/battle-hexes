@@ -114,7 +114,16 @@ probability)** below that player's type. Each seat starts at 0 and keeps its
 chosen value for the whole game. Resuming picks up each seat's movement draws
 where it left off. Starting a rematch, manually or automatically, keeps the
 same slider settings and starts new movement draws. Inspection games still
-use 0 by default; using epsilon in PPO training is planned for increment 14.
+use 0 by default.
+
+Standalone PPO training (increment 14A) uses this live scripted opponent
+every game. By default it follows the script and still varies its opening
+with the game seed. With decay configured, each new game gets an epsilon
+based on how many orders PPO has already played. The opponent uses that
+value from its first order to the end of the game; only PPO's accepted
+orders move the count forward. Saved checkpoints record the setting used
+at each reset. The campaign will adopt this in increment 14B; whether it
+improves playing strength is a separate experiment.
 
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.

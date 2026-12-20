@@ -52,10 +52,10 @@ class ScenarioEnvironment:
         self.done = False
 
     def reset(self, seed=None, *, opponent_policy=None, learner_policy=None,
-              scripted_opening=DEFAULT_SCRIPTED_OPENING):
+              scripted_opening=DEFAULT_SCRIPTED_OPENING, opponent_epsilon=0.0):
         """Start an episode, optionally selecting its live controllers."""
         self._create_episode(seed, learner_policy, opponent_policy,
-                             scripted_opening)
+                             scripted_opening, opponent_epsilon)
         opening = scripted_openings(self.game, seed, scripted_opening)
         self.learner = self.binding.learner
         spec = self.task.spec
@@ -75,7 +75,8 @@ class ScenarioEnvironment:
             transition.info["scripted_openings"] = opening
         return transition
 
-    def _create_episode(self, seed, learner_policy, opponent_policy, opening):
+    def _create_episode(self, seed, learner_policy, opponent_policy, opening,
+                        opponent_epsilon):
         opponent = (self.opponent_policy if opponent_policy is None
                     else opponent_policy)
         validate_controller(opponent)
@@ -83,6 +84,7 @@ class ScenarioEnvironment:
             validate_controller(learner_policy)
         factory = scripted_player_factory(
             self.task.learner_seat, learner_policy, opponent, seed, opening,
+            opponent_epsilon=opponent_epsilon,
         )
         self._opponent_override = opponent_policy
         self.learner_policy = learner_policy

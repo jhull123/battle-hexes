@@ -22,9 +22,10 @@ def configure_stochastic_player(monkeypatch):
 
     def configure(stochastic_seat, epsilon, movement_rng_factory):
         def factory(learner_seat, learner_policy, opponent_policy, seed,
-                    config):
+                    config, **kwargs):
             standard_player = default_factory(
                 learner_seat, learner_policy, opponent_policy, seed, config,
+                **kwargs,
             )
             opening = ScriptedGameOpening(seed)
 

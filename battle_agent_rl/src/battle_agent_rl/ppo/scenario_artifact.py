@@ -11,9 +11,9 @@ import torch
 
 from .artifact_validation_cache import ArtifactValidationCache
 from .artifacts import compatible_versions, digest, versions, write_json
-from .episode_schedule import OpponentSchedule
 from .scenario_manifest import (
     POLICY_KWARGS, interface_record, provenance_record,
+    validate_training_opponent,
 )
 from .scenario_policy import ScenarioPolicy
 
@@ -36,8 +36,22 @@ def _algorithm_record(model):
 def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
              batch_size, episode_seeds, outcomes, changed,
              optimizer_updates=None, cycle_limit=None,
-             opponent_policy="random"):
+             opponent_policy="random", episode_resets=None):
     ScenarioPolicy(model, task)  # Reject a mislabeled model before publishing.
+    training = {
+        "total_timesteps": total_timesteps, "n_steps": n_steps,
+        "batch_size": batch_size, "actual_timesteps": model.num_timesteps,
+        "optimizer_updates": optimizer_updates,
+        "ppo_epochs": model._n_updates, "episode_seeds": list(episode_seeds),
+        "outcomes": outcomes, "parameters_changed": changed,
+        "cycle_limit": cycle_limit or task.spec.turn_limit,
+        "opponent_policy": opponent_policy,
+        "torch_num_threads": torch.get_num_threads(),
+        "algorithm": _algorithm_record(model),
+    }
+    if episode_resets is not None:
+        training["episode_resets"] = [row.copy() for row in episode_resets]
+    validate_training_opponent(training, task.learner_seat, training_seed=seed)
     directory = Path(run_dir)
     directory.mkdir(parents=True, exist_ok=False)
     archive = directory / "checkpoint.zip"
@@ -47,17 +61,7 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
         "provenance": provenance_record(task),
         "device": "cpu", "versions": versions(), "training_seed": seed,
         "policy": {"name": "MultiInputPolicy", "kwargs": POLICY_KWARGS},
-        "training": {
-            "total_timesteps": total_timesteps, "n_steps": n_steps,
-            "batch_size": batch_size, "actual_timesteps": model.num_timesteps,
-            "optimizer_updates": optimizer_updates,
-            "ppo_epochs": model._n_updates, "episode_seeds": episode_seeds,
-            "outcomes": outcomes, "parameters_changed": changed,
-            "cycle_limit": cycle_limit or task.spec.turn_limit,
-            "opponent_policy": opponent_policy,
-            "torch_num_threads": torch.get_num_threads(),
-            "algorithm": _algorithm_record(model),
-        },
+        "training": training,
         "checkpoint": {"path": archive.name, "sha256": digest(archive)},
     }
     write_json(directory / "manifest.json", manifest)
@@ -72,11 +76,10 @@ def _validate_manifest(manifest, task, runtime, check_versions):
     # Provenance is self-consistent evidence, NOT an exact-gameplay gate.
     snapshot_digest = hashlib.sha256(json.dumps(
         provenance["scenario_data"], sort_keys=True).encode()).hexdigest()
-    opponent = training["opponent_policy"]
-    if isinstance(opponent, dict):
-        OpponentSchedule.model_validate(opponent)
-    elif opponent not in ("random", "hold"):
-        raise ValueError("Incompatible scenario PPO opponent schedule")
+    validate_training_opponent(
+        training, task.learner_seat,
+        training_seed=manifest.get("training_seed"),
+    )
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
             manifest["device"] != "cpu" or

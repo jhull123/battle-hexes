@@ -137,6 +137,15 @@ mask to a rollout collector. Structural inspection still supports such endings.
 
 The `scenario_train` trainer requires an explicit `--scenario` plus
 `--learner-seat`; `--scenario-dir` loads editor JSON without registration.
+Standalone training uses `scripted-live` opponents with the usual seeded
+opening variation. Set `--epsilon-start`, `--epsilon-end` and
+`--epsilon-decay-steps` to configure linear decay by accepted PPO orders.
+Their independent defaults are `0.0`, `0.0` and `1`, so omitting all flags
+uses ordinary scripted movement throughout. Epsilon is chosen at reset and
+stays fixed through the game. The checkpoint records the resolved curriculum
+and the game seed, movement seed, accepted-order count and epsilon at each
+actual reset.
+
 The initial scenario baseline uses `MultiInputPolicy`, separate `pi`/`vf`
 `[64,64]` networks, default Tanh and the standard flatten/concatenate extractor.
 
@@ -154,10 +163,10 @@ From the repository root, with `.venv312` active and the `PYTHONPATH` above:
 ```sh
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 # Choose a fresh temporary run directory; never replace a committed model.
-python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --total-timesteps 16 --n-steps 16 --batch-size 8 --cycle-limit 2 --opponent-policy hold --run-dir /tmp/opencode/08c-crossroads-smoke
-python -m battle_agent_rl.ppo.scenario_human --run-dir /tmp/opencode/08c-crossroads-smoke --scenario d_day_crossroads --learner-seat 1 --seed 1000
+python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --total-timesteps 16 --n-steps 16 --batch-size 8 --cycle-limit 2 --run-dir /tmp/opencode/standalone-crossroads-smoke
+python -m battle_agent_rl.ppo.scenario_human --run-dir /tmp/opencode/standalone-crossroads-smoke --scenario d_day_crossroads --learner-seat 1 --seed 1000
 # Optional explicit validation substitute, not interactive human play:
-python -m battle_agent_rl.ppo.scenario_human --run-dir /tmp/opencode/08c-crossroads-smoke --scenario d_day_crossroads --learner-seat 1 --seed 1000 --scripted-human hold
+python -m battle_agent_rl.ppo.scenario_human --run-dir /tmp/opencode/standalone-crossroads-smoke --scenario d_day_crossroads --learner-seat 1 --seed 1000 --scripted-human hold
 ```
 
 The local driver waits for each explicit first-seat human order, using human-local
@@ -166,7 +175,7 @@ automatic human holds. PPO only predicts after the handoff to its movement phase
 Both human and substitute orders use the environment's shared conversion and core
 execution, including scoring, reinforcements and empty turns.
 
-The verified smoke collected 16 legal steps, changed weights in 20 optimizer
+The historical 08c smoke collected 16 legal steps, changed weights in 20 optimizer
 updates, and saved/reloaded only temporary artifacts. Seed-1000 scripted replay
 completed turn 8 in 36 legal learner orders with unchanged weights; repeat runs
 matched. This proves plumbing, **not strength**. Commands, configuration and
@@ -210,8 +219,9 @@ example `{"0": 0.25}`); omitted seats use `0`. The setting stays fixed for
 the game. Saves keep each seat's epsilon and movement RNG state, and older
 saves use zero. Manual and automatic rematches take the saved epsilon values
 from the game response and start fresh movement streams. `scripted-live`
-still defaults to zero. Curriculum wiring
-is planned for increment 14. See
+still defaults to zero. Increment 14A adds the standalone training curriculum
+described above. The campaign cutover and campaign replay evidence are
+scheduled for 14B. See
 [increment 13 evidence](../specs/ppo-agent/evidence/13-stochastic-scripted-player.md)
 for the seeded replay and historical compatibility checks.
 
