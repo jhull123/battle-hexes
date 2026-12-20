@@ -97,7 +97,18 @@ existing checkpoint. Checkpoint promotion is outside this increment.
 
 The campaign keeps its existing `opponent_schedule` key with a version `2`
 descriptor. `scripted_opening` retains its existing schema and is required in
-campaign JSON. Example:
+campaign JSON. All three epsilon fields are optional. This minimal descriptor
+uses ordinary scripted movement for every episode, with no movement randomness
+and no decay:
+
+```json
+{
+  "version": 2,
+  "scripted_opening": {"mode": "randomized", "balanced_probability": 0.5}
+}
+```
+
+To configure decay, supply explicit settings:
 
 ```json
 {
@@ -115,12 +126,14 @@ campaign JSON. Example:
 | `epsilon_end` | `--epsilon-end` | `0.0` |
 | `epsilon_decay_steps` | `--epsilon-decay-steps` | `1` |
 
-These defaults mean fixed, ordinary scripted movement for both trainers.
-Standalone training uses the existing default scripted opening (randomized,
-balanced probability `0.5`). A reset-time opponent epsilon defaults to zero
-for existing scenario environment callers and applies only to the live
-scripted opponent. Share the schedule in `episode_schedule.py`, reset progress
-in `scenario_gym.py`, and opponent construction in `scenario_controllers.py`;
+Defaults apply to each omitted campaign field and standalone flag. When all
+three are omitted, the resolved endpoints are both `0.0`, so the decay
+interval is unused and epsilon stays at zero. This does not change opening
+randomization. Standalone training uses the existing default scripted opening
+(randomized, balanced probability `0.5`). A reset-time opponent epsilon
+defaults to zero for existing scenario environment callers and applies only
+to the live scripted opponent. Share the schedule in `episode_schedule.py`,
+reset progress in `scenario_gym.py`, and construction in `scenario_controllers.py`;
 keep campaign verification and persistence in the existing campaign layer.
 
 Keep the checkpoint manifest format version `3`. New manifests add
@@ -142,9 +155,11 @@ plan, manifest and checkpoint digest checks still apply.
 
 ## 5. Acceptance Criteria
 
-- **AC-001 — Configuration:** Both trainers resolve the same defaults, accept
-  fixed and decaying examples, and reject invalid settings before creating
-  artifacts. New training rejects legacy opponent selection.
+- **AC-001 — Configuration:** A campaign descriptor without epsilon fields
+  and a standalone invocation without epsilon flags both resolve to zero
+  epsilon at every reset. Both trainers accept fixed and decaying examples
+  and reject invalid settings before creating artifacts. New training rejects
+  legacy opponent selection.
 - **AC-002 — Timing and endpoints:** A controlled episode starting before the
   decay boundary keeps its epsilon beyond that boundary. The following reset
   includes the previous episode's last accepted order, including when it
