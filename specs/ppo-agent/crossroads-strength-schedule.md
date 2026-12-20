@@ -67,6 +67,8 @@ scripted, core and API regressions pass.
 
 ## 14 — PPO opponent curriculum and epsilon decay
 
+**Specification:** [14-ppo-opponent-curriculum-and-epsilon-decay.md](14-ppo-opponent-curriculum-and-epsilon-decay.md).
+
 **Objective:** Replace the alternating opponent schedule with a curriculum
 using stochastic scripted play for every new PPO training episode.
 
