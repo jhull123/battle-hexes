@@ -51,7 +51,7 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     }
     if episode_resets is not None:
         training["episode_resets"] = [row.copy() for row in episode_resets]
-    validate_training_opponent(training, task.learner_seat)
+    validate_training_opponent(training, task.learner_seat, training_seed=seed)
     directory = Path(run_dir)
     directory.mkdir(parents=True, exist_ok=False)
     archive = directory / "checkpoint.zip"
@@ -76,7 +76,10 @@ def _validate_manifest(manifest, task, runtime, check_versions):
     # Provenance is self-consistent evidence, NOT an exact-gameplay gate.
     snapshot_digest = hashlib.sha256(json.dumps(
         provenance["scenario_data"], sort_keys=True).encode()).hexdigest()
-    validate_training_opponent(training, task.learner_seat)
+    validate_training_opponent(
+        training, task.learner_seat,
+        training_seed=manifest.get("training_seed"),
+    )
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
             manifest["device"] != "cpu" or

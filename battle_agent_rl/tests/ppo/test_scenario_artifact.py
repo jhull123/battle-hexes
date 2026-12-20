@@ -118,6 +118,7 @@ def test_legacy_opponent_provenance_remains_readable(trained, tmp_path,
     legacy = deepcopy(manifest)
     del legacy["training"]["episode_resets"]
     legacy["training"]["opponent_policy"] = opponent
+    legacy["training"]["episode_seeds"][1] = 999
     (tmp_path / "manifest.json").write_text(json.dumps(legacy))
     assert read_manifest(tmp_path, task=task) == legacy
 
@@ -146,6 +147,25 @@ def test_inconsistent_curriculum_provenance_is_rejected(trained, tmp_path,
     damage(changed["training"])
     (tmp_path / "manifest.json").write_text(json.dumps(changed))
     with pytest.raises(ValueError):
+        read_manifest(tmp_path, task=task)
+
+
+def test_standalone_curriculum_rejects_consistent_but_wrong_seed(
+        trained, tmp_path):
+    directory, _, manifest, task = trained
+    _, loaded = load_model(directory, task=task)
+    assert loaded == manifest
+
+    changed = deepcopy(manifest)
+    training = changed["training"]
+    assert training["episode_seeds"][1] == changed["training_seed"] + 1 == 24
+    training["episode_seeds"][1] = 999
+    training["episode_resets"][1].update(
+        seed=999,
+        movement_seed="battle-hexes:ppo-curriculum:v2:movement:999:0",
+    )
+    (tmp_path / "manifest.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="standalone training seed sequence"):
         read_manifest(tmp_path, task=task)
 
 
