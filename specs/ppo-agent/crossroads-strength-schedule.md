@@ -5,7 +5,7 @@ strength, including tactical play and objective control. The playable
 Crossroads release is complete in [Schedule 2](playable-player-schedule.md).
 Write a focused numbered specification for each increment before implementation.
 
-## First intervention: Opponent curriculum (13–15)
+## Opponent curriculum (13–15)
 
 In the [09c benchmark](evidence/09c-crossroads-benchmark.md), PPO won every
 held-out game against random and hold Airborne but lost every game against
@@ -123,8 +123,8 @@ improves Crossroads playing strength.
   seeds. Retain the configuration, traces and reproducible comparison
   evidence. Random/hold evaluation may remain as diagnostic controls.
 - Preserve the serving checkpoint until a separate promotion decision based
-  on the evidence. Review the results before specifying the next strength
-  intervention.
+  on the evidence. Review the results before specifying the next change to
+  improve playing strength.
 
 **Dependencies:** 14.
 
@@ -136,13 +136,13 @@ Publish the outcome, including inconclusive or negative results. A win-rate
 increase against a decaying training opponent alone does not demonstrate
 improved play.
 
-## Second intervention: Objective-control reward shaping (16–18)
+## Objective-control reward shaping (16–18)
 
 Keep the terminal win/loss/draw reward and use intermediate objective control
 to improve credit assignment. Crossroads credits Wehrmacht for every
 objective Airborne does not occupy, including empty ones. Shape actual
 control under that rule. Objective security (positioning, threats, and
-reinforcement potential) and combat-power shaping are separate interventions.
+reinforcement potential) and combat-power shaping are outside this scope.
 
 ## 16 — Objective-control reward shaping
 
