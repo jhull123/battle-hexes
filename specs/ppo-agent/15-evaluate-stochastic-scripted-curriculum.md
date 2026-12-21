@@ -135,14 +135,18 @@ Optional random/hold diagnostics are outside the official matrix and verdict.
   the three policies' paired differences within each block. Baseline and
   margin contrasts are descriptive.
 - For each aggregate contrast, report a two-sided 95% percentile interval
-  from 10,000 bootstrap replicates resampling whole evaluation seed blocks
-  with replacement (64 draws per replicate, `random.Random(0)` over
-  ascending seeds; sorted replicate indices `249` and `9749`, zero-based).
-  Keep all model-seed pairs together within each draw. These intervals are
-  conditional on the three trained pairs; they do not estimate uncertainty
-  over new training runs. For a valid run, the primary interval strictly
-  above zero supports the decay arm, strictly below zero favors the fixed
-  arm, and touching or crossing zero is inconclusive. Report comparisons
+  from 10,000 bootstrap replicates. Start a fresh `random.Random(0)` for
+  each contrast and call `rng.choices(ascending_seeds, k=64)` once per
+  replicate. Keep all model-seed pairs together within each draw. Sum
+  integer differences within blocks and across draws, using half-point
+  units for match points and whole objective points for margins. Sort the
+  replicate sums and take zero-based indices `249` and `9749`. These
+  intervals are conditional on the three trained pairs; they do not
+  estimate uncertainty over new training runs. For a valid run, compare
+  the primary endpoint sums to zero before scaling or rounding: strictly
+  above zero supports decay, strictly below zero favors fixed, and touching
+  or crossing zero is inconclusive. Scale the primary estimate and
+  endpoints by dividing by `2 × 3 × 64` for reporting. Report comparisons
   with the serving and tactical baselines separately from that verdict.
 
 ## 4. Interfaces & Data Contracts
@@ -153,8 +157,12 @@ freeze, live game evaluation and paired statistics where applicable. Expose
 documented commands for `train`, `validate`, `held-out`, and held-out
 `--replay-audit` with a supplied non-serving experiment directory. Keep
 the comparison protocol separate from the existing campaign CLI defaults and
-historical v1/v2 plan and audit formats. Collect the objective series through
-read-only boundary sampling; collecting it must not change orders,
+historical v1/v2 plan and audit formats. Capture the start-of-cycle sample
+inside the shared turn-advance path, once when Airborne reaches movement
+after arrivals and before an order or empty-turn advance. Do not reconstruct
+it from the learner states returned by reset or step, which can already
+include Airborne's entire turn. Capture the terminal sample separately when
+core finalizes the game. Sampling is read-only and must not change orders,
 observations, rewards, RNG consumption, scores or endings.
 
 | Evidence | Required contents |
@@ -185,7 +193,8 @@ Add focused Python tests for protocol and split validation, comparison
 ranking and ties, the all-runs freeze gate, corrupt bindings, missing or
 duplicate cells, unexpected cutoffs, and opening mismatch rejection. Use
 synthetic rows to verify epsilon bucket boundaries, partial/reset accounting,
-per-block averaging, interval arithmetic and verdict thresholds. Verify
+per-block averaging, interval arithmetic and verdict thresholds, including
+an exact zero endpoint formed by canceling nonzero block effects. Verify
 cycle samples across arrivals, empty phases and early completion, and compare
 same-seed gameplay with and without sampling. Exercise the normal commands
 with a small fixture; keep the full experiment out of routine unit tests.
