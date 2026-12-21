@@ -210,14 +210,86 @@ multiple training seeds, retain reproducible evidence and report positive,
 negative or inconclusive results using actual game outcomes. Add and update
 unit tests for any changed evaluation and reporting behavior.
 
+## Objective-security reward shaping (19–21)
+
+Objective control alone cannot distinguish a secure objective from one about
+to be lost. In Crossroads, Wehrmacht begins with all three objectives credited
+but must position its forces to deny at least two through game end. Provide
+feedback for establishing defensible positions and retaining the ability to
+recover contested objectives, even before the objective score changes.
+
+## 19 — Objective-security evaluation
+
+**Objective:** Evaluate how securely the learner can retain or recover
+objective credit within the remaining game horizon.
+
+**Bounded scope:** Define and implement a bounded, read-only security score
+per objective. Consider occupation, effective reachability and movement
+costs, terrain, friendly support and enemy threats, and remaining turns.
+Account for feasible reinforcement or counterattack support without treating
+undeployed units as present. Aggregate security to favor securing enough
+objectives to win (two of three in Crossroads), without prescribing which
+ones or assuming the same unit can defend several objectives simultaneously.
+Use scenario-derived roles and core movement semantics. Leave the precise
+heuristic, normalization and aggregation to the specification. Keep the
+evaluation inexpensive enough to run during training.
+
+**Dependencies:** 18.
+
+**Observable completion evidence:** Add and update unit tests and inspect
+representative Crossroads positions with identical objective scores but
+different security, including safe empty objectives, threatened defenders,
+supporting forces, recoverable enemy-held objectives and late-game positions.
+Verify deterministic, bounded scores and no mutation of core state.
+
+## 20 — Objective-security reward shaping
+
+**Objective:** Encourage improvements in objective security during PPO play.
+
+**Bounded scope:** Extend the shaping mechanism from 16–17 with a separate,
+configurable objective-security potential and weight. Reuse its discount,
+reset, termination and truncation semantics. Support security shaping alone
+or combined with objective-control shaping; a zero security weight preserves
+the existing rewards. Record both components separately in training and
+inspection evidence and checkpoint provenance. Keep terminal rewards, core
+rules, observation/action spaces and frozen inference unchanged.
+
+**Dependencies:** 19 and 17.
+
+**Observable completion evidence:** Add and update unit tests for potential
+changes, independent weights, combined rewards, episode boundaries and
+artifact compatibility. Seeded training produces reproducible reward traces,
+legal orders and reloadable checkpoints. Verify disabled-shaping regressions.
+
+## 21 — Evaluate objective-security reward shaping
+
+**Objective:** Determine whether security shaping improves play against
+competent opposition.
+
+**Bounded scope:** Compare the baseline informed by increment 18 with otherwise
+identical training that adds objective-security shaping. Hold the opponent
+curriculum, objective-control weight, training budget, model architecture and
+model seeds constant. Predeclare weights and checkpoint selection; freeze on
+validation before fresh held-out games against fully scripted Airborne.
+Measure actual outcomes, objective margin and control over time, and inspect
+early defensive positioning and responses to threats. Retain paired uncertainty
+and evidence; preserve the serving checkpoint pending a promotion decision.
+
+**Dependencies:** 20.
+
+**Observable completion evidence:** Complete the comparison across multiple
+training seeds and report positive, negative or inconclusive results.
+Add and update unit tests for changed evaluation or reporting behavior.
+Do not use improved security scores alone as evidence of stronger play.
+
 ## Further strength work
 
 Later increments should be chosen using the evidence. The broader goals
 remain defining good Crossroads play beyond win rate, addressing measured
 tactical and objective-control weaknesses, conducting structured human play,
 and preserving human-versus-PPO parity as stronger checkpoints become
-available. Candidates include objective-security and combat-power shaping, richer
-observations, self-play, and additional scenarios.
+available. Candidates include combat-power shaping, richer observations, self-play,
+and additional scenarios.
 
 After each increment is implemented and verified, update this schedule with
 its specification, delivery status and evidence, and update
