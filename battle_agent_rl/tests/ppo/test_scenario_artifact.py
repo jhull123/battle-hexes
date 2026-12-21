@@ -152,10 +152,7 @@ def test_inconsistent_curriculum_provenance_is_rejected(trained, tmp_path,
 
 def test_standalone_curriculum_rejects_consistent_but_wrong_seed(
         trained, tmp_path):
-    directory, _, manifest, task = trained
-    _, loaded = load_model(directory, task=task)
-    assert loaded == manifest
-
+    _, _, manifest, task = trained
     changed = deepcopy(manifest)
     training = changed["training"]
     assert training["episode_seeds"][1] == changed["training_seed"] + 1 == 24

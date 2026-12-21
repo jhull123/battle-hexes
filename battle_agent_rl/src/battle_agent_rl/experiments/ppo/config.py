@@ -1,4 +1,4 @@
-"""Validated, scenario-independent inputs to the v1 campaign protocol."""
+"""Validated scenario-independent inputs and versioned campaign protocols."""
 
 from itertools import combinations
 
@@ -6,9 +6,11 @@ from pydantic import (
     BaseModel, ConfigDict, Field, field_validator, model_validator,
 )
 
-from battle_agent_rl.ppo.episode_schedule import OpponentSchedule
+from battle_agent_rl.ppo.episode_schedule import (
+    OpponentCurriculum, OpponentSchedule,
+)
 from battle_agent_rl.ppo.scenario_controllers import (
-    CONTROLLER_IDS, SCRIPTED_LIVE,
+    CONTROLLER_IDS, MOVEMENT_SEED_FORMAT, SCRIPTED_LIVE,
 )
 from battle_agent_rl.ppo.scenario_manifest import POLICY_KWARGS
 
@@ -46,6 +48,21 @@ PROTOCOL = {
                   "interval_indices": [249, 9749]},
     "audit_seed_count": AUDIT_SEED_COUNT,
 }
+CURRICULUM_PROTOCOL = {
+    **PROTOCOL,
+    "version": 2,
+    "training_opponent": {
+        "controller": SCRIPTED_LIVE,
+        "schedule": "linear epsilon decay by accepted orders at reset",
+        "evaluation_epsilon": 0.0,
+    },
+    "rng": {
+        **PROTOCOL["rng"],
+        "scripted_movement": (
+            f"random.Random({MOVEMENT_SEED_FORMAT}) for positive epsilon"
+        ),
+    },
+}
 
 
 class CampaignConfig(BaseModel):
@@ -64,7 +81,14 @@ class CampaignConfig(BaseModel):
     training_seeds: list[int]
     validation_seeds: list[int]
     held_out_seeds: list[int]
-    opponent_schedule: OpponentSchedule
+    opponent_schedule: OpponentCurriculum | OpponentSchedule
+
+    @field_validator("opponent_schedule", mode="before")
+    @classmethod
+    def require_schedule_version(cls, value):
+        if isinstance(value, dict) and "version" not in value:
+            raise ValueError("An opponent schedule needs a version")
+        return value
 
     @field_validator("training_seeds", "validation_seeds", "held_out_seeds",
                      mode="before")
@@ -93,12 +117,23 @@ class CampaignConfig(BaseModel):
             raise ValueError("Budget and batches must fit whole rollouts")
         return self
 
-    def episode(self, ordinal):
+    @property
+    def protocol(self):
+        return PROTOCOL if self.opponent_schedule.version == 1 \
+            else CURRICULUM_PROTOCOL
+
+    def require_curriculum(self):
+        if not isinstance(self.opponent_schedule, OpponentCurriculum):
+            raise ValueError(
+                "New training requires opponent_schedule version 2; "
+                "use the recorded revision for historical training"
+            )
+        return self.opponent_schedule
+
+    def training_seed_at(self, ordinal):
         if ordinal >= len(self.training_seeds):
             raise RuntimeError("Campaign exhausted its training seed schedule")
-        return (self.training_seeds[ordinal],
-                self.opponent_schedule.policy_at(ordinal),
-                self.opponent_schedule.scripted_opening.controller_settings())
+        return self.training_seeds[ordinal]
 
     def checkpoints(self):
         interval = self.n_steps * self.checkpoint_interval

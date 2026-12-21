@@ -11,8 +11,8 @@ from battle_hexes_core.scenario.scenario_loader import (
 )
 
 from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
-from .config import ALGORITHM, CampaignConfig, PROTOCOL
-from battle_agent_rl.ppo.scenario_artifact import load_model
+from .config import ALGORITHM, CampaignConfig
+from battle_agent_rl.ppo.scenario_artifact import load_model, validate_artifact
 from battle_agent_rl.ppo.scenario_manifest import (
     interface_record, provenance_record,
 )
@@ -64,12 +64,13 @@ class CampaignRun:
         if root.exists():
             raise ValueError("Campaign requires a new run directory")
         config = CampaignConfig.model_validate_json(config_path.read_bytes())
+        config.require_curriculum()
         source = _source(config, config_path)
         raw = source.read_bytes()
         task = _task(config, raw)
         root.mkdir(parents=True)
         (root / "scenario.json").write_bytes(raw)
-        plan = {"config": config.model_dump(), "protocol": PROTOCOL,
+        plan = {"config": config.model_dump(), "protocol": config.protocol,
                 "interface": interface_record(task),
                 "provenance": provenance_record(task), "runtime": runtime,
                 "scenario_source": str(source.resolve())}
@@ -86,20 +87,39 @@ class CampaignRun:
         plan = _read_json(plan_path)
         task = _task(config, raw)
         if (plan["config"] != config.model_dump()
-                or plan["protocol"] != PROTOCOL
+                or plan["protocol"] != config.protocol
                 or plan["provenance"] != provenance_record(task)
                 or plan["interface"] != interface_record(task)):
             raise ValueError("Saved plan does not match campaign inputs")
         return cls(root, config, task, digest(plan_path))
 
-    def load_checkpoint(self, identity, path):
+    def _checkpoint_directory(self, identity, path):
         directory = self.root / path
-        manifest_digest = digest(directory / "manifest.json")
-        if manifest_digest != identity["manifest_sha256"]:
+        if digest(directory / "manifest.json") != identity["manifest_sha256"]:
             raise ValueError("Checkpoint manifest digest mismatch")
+        return directory
+
+    def checkpoint_manifest(self, identity, path):
+        directory = self._checkpoint_directory(identity, path)
+        manifest = validate_artifact(
+            directory, self.task, identity["checkpoint_sha256"],
+            campaign_training_seeds=self.config.training_seeds,
+        )
+        self._check_manifest(identity, manifest)
+        return manifest
+
+    def load_checkpoint(self, identity, path):
+        directory = self._checkpoint_directory(identity, path)
         model, manifest = load_model(
             directory, self.task, identity["checkpoint_sha256"],
+            campaign_training_seeds=self.config.training_seeds,
         )
+        self._check_manifest(identity, manifest)
+        if policy_digest(model) != identity["policy_sha256"]:
+            raise ValueError("Checkpoint does not match its campaign identity")
+        return model, manifest
+
+    def _check_manifest(self, identity, manifest):
         config = self.config
         training = manifest["training"]
         if (manifest["provenance"] != provenance_record(self.task)
@@ -111,18 +131,14 @@ class CampaignRun:
                 or training["cycle_limit"] != self.task.spec.turn_limit
                 or training["algorithm"] != ALGORITHM
                 or training["opponent_policy"] !=
-                config.opponent_schedule.model_dump()
-                or policy_digest(model) != identity["policy_sha256"]):
+                config.opponent_schedule.model_dump()):
             raise ValueError("Checkpoint does not match its campaign identity")
-        return model, manifest
 
-    def begin_validation(self):
+    def validation_destination(self):
         occupied = ("freeze.json", SELECTED, "held-out", "validation")
         if any((self.root / name).exists() for name in occupied):
             raise ValueError("Validation cannot replace an existing selection")
-        path = self.root / "validation"
-        path.mkdir()
-        return path
+        return self.root / "validation"
 
     def freeze(self, ranking):
         winner = ranking[0]["checkpoint"]
@@ -151,8 +167,8 @@ class CampaignRun:
                 != sorted(c["path"] for c in candidates)
                 or any(r["checkpoint"] not in candidates for r in ranking)):
             raise ValueError("Freeze does not match the recorded campaign")
-        model, _ = self.load_checkpoint(chosen, SELECTED)
-        return chosen, model
+        model, manifest = self.load_checkpoint(chosen, SELECTED)
+        return chosen, model, manifest
 
 
 def non_serving_path(path):

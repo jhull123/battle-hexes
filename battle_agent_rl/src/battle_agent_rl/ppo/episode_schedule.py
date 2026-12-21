@@ -43,7 +43,7 @@ class OpeningSettings(BaseModel):
 
 
 class OpponentSchedule(BaseModel):
-    """Version 1 campaign schedule, retained for the existing workflow."""
+    """Version 1 campaign schedule, retained to validate historical runs."""
 
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 

@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from battle_agent_rl.ppo.artifacts import policy_digest
+from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
 from battle_agent_rl.experiments.ppo.config import (
     ALGORITHM, PPO, CampaignConfig,
 )
@@ -18,7 +18,9 @@ from battle_agent_rl.experiments.ppo import store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
 from battle_agent_rl.ppo.scenario_train import fit
-from battle_agent_rl.ppo.scenario_artifact import read_manifest
+from battle_agent_rl.ppo.scenario_artifact import (
+    read_manifest, validate_artifact,
+)
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from battle_agent_rl.scripted import ScriptedOpening
@@ -34,12 +36,14 @@ def river_campaign(small_scenario, tmp_path):
     raw = small_scenario.model_copy(update={"id": name}).model_dump_json()
     (tmp_path / f"{name}.json").write_text(raw, encoding="utf-8")
     config = json.loads(CONFIG.read_text())
+    opening = config["opponent_schedule"]["scripted_opening"]
     config.update(
         scenario_id=name, scenario_revision=None, scenario_dir=".",
         scenario_sha256=sha256(raw.encode()).hexdigest(), learner_seat=0,
         total_timesteps=32, n_steps=16, batch_size=8, checkpoint_interval=1,
         training_seeds="50000:50033", validation_seeds="50100:50102",
         held_out_seeds="50200:50202",
+        opponent_schedule={"version": 2, "scripted_opening": opening},
     )
     path = tmp_path / "campaign.json"
     path.write_text(json.dumps(config), encoding="utf-8")
@@ -73,6 +77,10 @@ def _check_editor_training(directory):
     assert plan["interface"]["turn_limit"] == 4
     assert plan["interface"]["slot_ids"] == [
         "Scout", "Support", "Guard", "Reserve"]
+    assert plan["protocol"]["version"] == 2
+    schedule = plan["config"]["opponent_schedule"]
+    assert schedule["epsilon_start"] == schedule["epsilon_end"] == 0
+    assert schedule["epsilon_decay_steps"] == 1
     training = _read(directory, "training.json")
     assert training["accepted_orders"] == training["collected_steps"] == 32
     candidates = training["candidates"]
@@ -80,11 +88,17 @@ def _check_editor_training(directory):
     assert [c["optimizer_steps"] for c in candidates] == [20, 40]
     assert all(c["policy_sha256"] != training["initial_policy_sha256"]
                for c in candidates)
-    assert sum(e["decisions"] for e in training["episodes"]) == 32
+    progress = 0
     for i, episode in enumerate(training["episodes"]):
         assert episode["seed"] == 50000 + i
-        assert episode["opponent"] == ("random", "scripted-live")[i % 2]
-
+        assert episode["opponent"] == "scripted-live"
+        assert episode["accepted_orders_at_reset"] == progress
+        assert episode["epsilon"] == 0
+        assert episode["movement_seed"] == (
+            f"battle-hexes:ppo-curriculum:v2:movement:{50000 + i}:1"
+        )
+        progress += episode["decisions"]
+    assert progress == 32
     return candidates
 
 
@@ -93,6 +107,25 @@ def _assert_bad_archive_refused(path, directory, archive, original):
     _cli(path, directory, "held-out", error="digest mismatch")
     assert not (directory / "held-out").exists()
     archive.write_bytes(original)
+
+
+def _assert_frozen_reset_disagreement_refused(path, directory):
+    log = directory / "training.json"
+    original = log.read_bytes()
+    training = json.loads(original)
+    episodes = training["episodes"]
+    # Keep the log internally consistent but shift the second reset.
+    assert episodes[0]["decisions"] > 1 and len(episodes) > 1
+    episodes[0]["decisions"] -= 1
+    episodes[-1]["decisions"] += 1
+    for episode in episodes[1:]:
+        episode["accepted_orders_at_reset"] -= 1
+    write_json(log, training)
+    for flags in ((), ("--replay-audit",)):
+        _cli(path, directory, "held-out", *flags,
+             error="Checkpoint disagrees with actual training resets")
+        assert not (directory / "held-out").exists()
+    log.write_bytes(original)
 
 
 def test_editor_workflow_and_immutable_freeze(river_campaign):
@@ -110,6 +143,7 @@ def test_editor_workflow_and_immutable_freeze(river_campaign):
     frozen = [(directory / name).read_bytes() for name in files]
     _assert_bad_archive_refused(path, directory, directory / files[-1],
                                 frozen[-1])
+    _assert_frozen_reset_disagreement_refused(path, directory)
     # Neither the original scenario path nor candidate archives are needed.
     path.with_name("editor-created-river-map.json").unlink()
     for candidate in candidates:
@@ -154,6 +188,22 @@ def test_exact_scenario_pin_precedes_training(river_campaign):
     assert not directory.exists()
 
 
+@pytest.mark.parametrize("settings", [
+    {"version": 1, "cycle": ["random"]},
+    {"version": None}, {"version": 2.0}, {"epsilon_start": "1"},
+    {"epsilon_start": True}, {"epsilon_end": 1}, {"epsilon_start": 1.01},
+    {"epsilon_start": float("inf")}, {"epsilon_decay_steps": 1.0},
+    {"epsilon_decay_steps": False}, {"epsilon_decay_steps": 0},
+])
+def test_invalid_curriculum_precedes_creation(river_campaign, settings):
+    path, directory, config = river_campaign
+    config["opponent_schedule"].update(settings)
+    write_json(path, config)
+    with pytest.raises(ValueError):
+        CampaignRun.start(directory, path, {})
+    assert not directory.exists()
+
+
 def test_symlinked_serving_archive_is_excluded(tmp_path, monkeypatch):
     storage = tmp_path / "serving-storage"
     storage.mkdir()
@@ -171,32 +221,52 @@ def test_symlinked_serving_archive_is_excluded(tmp_path, monkeypatch):
 
 
 def test_gym_seed_cannot_restart_schedule(river_campaign):
-    path, directory, _ = river_campaign
+    path, directory, config = river_campaign
+    config["training_seeds"] = [50032, *range(50000, 50032)]
+    write_json(path, config)
     run = CampaignRun.start(directory, path, {})
-    env = MaskedScenarioEnv(run.task, episode_plan=run.config.episode)
+    env = MaskedScenarioEnv(
+        run.task, episode_seed_at=run.config.training_seed_at,
+        curriculum=run.config.require_curriculum(),
+    )
     _, first = env.reset(seed=123)
     _, second = env.reset(seed=456)
-    assert [first["episode_seed"], second["episode_seed"]] == [50000, 50001]
-    assert not first.get("scripted_openings")
-    assert second["scripted_openings"][0]["seed"] == 50001
+    assert [first["episode_seed"], second["episode_seed"]] == [50032, 50000]
+    assert first["scripted_openings"][0]["seed"] == 50032
+    assert second["scripted_openings"][0]["seed"] == 50000
 
 
 def test_campaign_descriptor_validated_in_checkpoint(river_campaign):
-    # Use the CLI to write a real format-3 artifact, then damage its schedule.
-    path, directory, _ = river_campaign
+    path, directory, config = river_campaign
+    config["training_seeds"] = [50032, *range(50000, 50032)]
+    write_json(path, config)
     _cli(path, directory, "train")
     run = CampaignRun.open(directory, path)
-    snapshot = directory / "candidates/step-000000016"
-    manifest = _read(snapshot, "manifest.json")
+    identity = _read(directory, "training.json")["candidates"][0]
+    snapshot = directory / identity["path"]
+    _, manifest = run.load_checkpoint(identity, identity["path"])
     assert manifest["learner_seat"] == 0
-    manifest["training"]["opponent_policy"]["version"] = 2
-    (snapshot / "manifest.json").write_text(json.dumps(manifest))
+    assert manifest["training"]["episode_seeds"][:2] == [50032, 50000]
+    assert manifest["training_seed"] != 50032
+    # A cached campaign validation can't satisfy standalone or another plan.
+    with pytest.raises(ValueError, match="standalone training seed sequence"):
+        validate_artifact(snapshot, task=run.task)
+    with pytest.raises(ValueError, match="campaign seed plan"):
+        read_manifest(snapshot, task=run.task,
+                      campaign_training_seeds=range(50000, 50033))
+    manifest["training"]["opponent_policy"]["version"] = 1
+    write_json(snapshot / "manifest.json", manifest)
     with pytest.raises(ValueError):
-        read_manifest(snapshot, task=run.task)
+        read_manifest(snapshot, task=run.task,
+                      campaign_training_seeds=run.config.training_seeds)
 
 
 def test_repeat_training_and_replay_snapshot_in_memory(river_campaign):
-    path, directory, _ = river_campaign
+    path, directory, raw = river_campaign
+    raw["opponent_schedule"].update(
+        epsilon_start=1.0, epsilon_end=0.25, epsilon_decay_steps=64,
+    )
+    write_json(path, raw)
     checks = []
     for trial in (directory, directory.with_name("repeat")):
         run = CampaignRun.start(trial, path, {})
@@ -204,7 +274,9 @@ def test_repeat_training_and_replay_snapshot_in_memory(river_campaign):
         writer = CampaignSnapshots(run)
         model, env, recorder, _ = fit(
             config.model_seed, config.total_timesteps, config.n_steps,
-            config.batch_size, task=run.task, episode_plan=config.episode,
+            config.batch_size, task=run.task,
+            curriculum=config.require_curriculum(),
+            episode_seed_at=config.training_seed_at,
             after_update=writer, algorithm_kwargs=ALGORITHM,
         )
         final = writer.entries[-1]
@@ -220,6 +292,39 @@ def test_repeat_training_and_replay_snapshot_in_memory(river_campaign):
         checks.append((recorder.actions, env.episodes,
                        [c["policy_sha256"] for c in writer.entries]))
     assert checks[0] == checks[1]
+
+
+def test_validation_checks_exact_snapshot_reset_prefix(river_campaign):
+    path, directory, config = river_campaign
+    source = path.with_name("editor-created-river-map.json")
+    scenario = {**_read(source.parent, source.name), "turn_limit": 1}
+    write_json(source, scenario)
+    config.update(scenario_sha256=digest(source), total_timesteps=4,
+                  n_steps=2, batch_size=2)
+    config["opponent_schedule"].update(epsilon_start=0.5, epsilon_end=0.5)
+    write_json(path, config)
+    _cli(path, directory, "train")
+    record_path = directory / "training.json"
+    record = _read(directory, "training.json")
+    identity = record["candidates"][0]
+    manifest_path = directory / identity["path"] / "manifest.json"
+    manifest = _read(manifest_path.parent, manifest_path.name)
+    resets = manifest["training"]["episode_resets"]
+    final = _read(directory / record["candidates"][1]["path"], "manifest.json")
+    assert [r["accepted_orders_at_reset"] for r in resets] == [0, 1, 2]
+    future = final["training"]["episode_resets"][3]
+    for rows, error in (
+        (resets[:-1], "Checkpoint disagrees with actual training resets"),
+        ([*resets, future], "Checkpoint reset disagrees with curriculum"),
+    ):
+        manifest["training"].update(episode_resets=rows,
+                                    episode_seeds=[r["seed"] for r in rows])
+        write_json(manifest_path, manifest)
+        identity.update(manifest_sha256=digest(manifest_path),
+                        reset_count=len(rows))
+        write_json(record_path, record)
+        _cli(path, directory, "validate", error=error)
+        assert not (directory / "validation").exists()
 
 
 def test_crossroads_plan_matches_pinned_protocol():

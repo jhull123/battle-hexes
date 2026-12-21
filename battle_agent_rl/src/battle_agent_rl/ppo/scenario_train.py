@@ -60,19 +60,20 @@ def _learn(model, recorder, total_timesteps):
 
 
 def fit(seed, total_timesteps, n_steps, batch_size, *, task,
-        cycle_limit=None, curriculum=None, episode_plan=None,
+        cycle_limit=None, curriculum=None, episode_seed_at=None,
         after_update=None, algorithm_kwargs=None):
     """Run the existing single CPU trainer with optional campaign hooks."""
-    if episode_plan is None and curriculum is None:
+    if curriculum is None:
         curriculum = DEFAULT_CURRICULUM
     env = MaskedScenarioEnv(task, cycle_limit, training_seed=seed,
-                            episode_plan=episode_plan, curriculum=curriculum)
+                            episode_seed_at=episode_seed_at,
+                            curriculum=curriculum)
     algorithm = SnapshotPPO if after_update is not None else MaskablePPO
     model = algorithm("MultiInputPolicy", env, seed=seed, device="cpu",
                       n_steps=n_steps, batch_size=batch_size, verbose=0,
                       policy_kwargs=POLICY_KWARGS, **(algorithm_kwargs or {}))
     model.scenario_interface = interface_record(task)
-    recorder = Recorder(capture_actions=episode_plan is not None)
+    recorder = Recorder(capture_actions=episode_seed_at is not None)
     if after_update is not None:
         model.snapshot_hook = lambda m: after_update(m, env, recorder)
     try:

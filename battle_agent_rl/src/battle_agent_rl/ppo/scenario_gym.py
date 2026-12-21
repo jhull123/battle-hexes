@@ -10,15 +10,13 @@ class MaskedScenarioEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, task, cycle_limit=None, opponent_policy="random",
-                 training_seed=0, *, episode_plan=None, curriculum=None):
+                 training_seed=0, *, episode_seed_at=None, curriculum=None):
         super().__init__()
-        if episode_plan is not None and curriculum is not None:
-            raise ValueError("Choose an episode plan or a curriculum")
         self.game_env = ScenarioEnvironment(task, cycle_limit, opponent_policy)
         self.observation_space = task.observation_space()
         self.action_space = task.action_space()
         self._next_seed = training_seed
-        self._episode_plan = episode_plan
+        self._episode_seed_at = episode_seed_at
         self._curriculum = curriculum
         self.accepted_orders = 0
         self.episode_resets = []
@@ -30,7 +28,10 @@ class MaskedScenarioEnv(gym.Env):
         super().reset(seed=seed)
         if seed is not None:
             self.action_space.seed(seed)
-        episode_seed, result = self._reset_game(seed)
+        episode_seed = self._game_seed(seed)
+        result = (self.game_env.reset(episode_seed)
+                  if self._curriculum is None
+                  else self._reset_curriculum(episode_seed))
         self.episode_seeds.append(episode_seed)
         # Gym reset has no ending flags. Do not let a rollout collector predict
         # on an episode that core already completed during the opening turn.
@@ -39,27 +40,14 @@ class MaskedScenarioEnv(gym.Env):
         return result.observation, {
             **result.info, "episode_seed": episode_seed}
 
-    def _reset_game(self, seed):
-        if self._episode_plan is None:
-            if seed is not None:
-                self._next_seed = seed
-            episode_seed = self._next_seed
-            self._next_seed += 1
-            if self._curriculum is None:
-                return episode_seed, self.game_env.reset(episode_seed)
-            return episode_seed, self._reset_curriculum(episode_seed)
-        episode_seed, opponent, opening = self._episode_plan(
-            len(self.episode_seeds))
-        result = self.game_env.reset(
-            episode_seed, opponent_policy=opponent, scripted_opening=opening,
-        )
-        self.episodes.append({
-            "seed": episode_seed, "opponent": opponent, "decisions": 0,
-            "outcome": result.info["outcome"],
-            "scripted_openings": result.info.get("scripted_openings", []),
-            "opening_orders": result.info["orders"],
-        })
-        return episode_seed, result
+    def _game_seed(self, seed):
+        if self._episode_seed_at is not None:
+            return self._episode_seed_at(len(self.episode_seeds))
+        if seed is not None:
+            self._next_seed = seed
+        episode_seed = self._next_seed
+        self._next_seed += 1
+        return episode_seed
 
     def _reset_curriculum(self, seed):
         curriculum = self._curriculum
@@ -71,7 +59,14 @@ class MaskedScenarioEnv(gym.Env):
             opponent_epsilon=record.epsilon,
             scripted_opening=curriculum.scripted_opening.controller_settings(),
         )
-        self.episode_resets.append(record.model_dump())
+        reset = record.model_dump()
+        self.episode_resets.append(reset)
+        if self._episode_seed_at is not None:
+            self.episodes.append({
+                **reset, "decisions": 0, "outcome": result.info["outcome"],
+                "scripted_openings": result.info["scripted_openings"],
+                "opening_orders": result.info["orders"],
+            })
         return result
 
     def step(self, action):
@@ -81,7 +76,7 @@ class MaskedScenarioEnv(gym.Env):
         self.last_action_legal = True
         # The vector wrapper can reset immediately after this step returns.
         self.accepted_orders += 1
-        if self._episode_plan is not None:
+        if self.episodes:
             self.episodes[-1].update(
                 decisions=result.info["decision_count"],
                 outcome=result.info["outcome"],

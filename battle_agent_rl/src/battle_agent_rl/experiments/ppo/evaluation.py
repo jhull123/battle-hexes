@@ -15,7 +15,7 @@ from .metrics import (
 )
 from .report import held_out_text
 from .store import SELECTED
-from .training import check_checkpoint_resets, read_training
+from .training_evidence import check_checkpoint_resets, read_training
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 
 
@@ -46,12 +46,15 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
 def validate_campaign(run, runtime):
     start = perf_counter()
     training = read_training(run)
-    directory = run.begin_validation()
+    directory = run.validation_destination()
+    for identity in training["candidates"]:
+        manifest = run.checkpoint_manifest(identity, identity["path"])
+        check_checkpoint_resets(identity, manifest, training)
+    directory.mkdir()
     seeds = run.config.validation_seeds
     rankings = []
     for identity in training["candidates"]:
-        model, manifest = run.load_checkpoint(identity, identity["path"])
-        check_checkpoint_resets(identity, manifest, training)
+        model, _ = run.load_checkpoint(identity, identity["path"])
         rows, _, error = _evaluate(
             run, model, identity, seeds, VALIDATION_OPPONENTS, (PPO,),
         )
@@ -87,7 +90,8 @@ def held_out_campaign(run, runtime, *, replay_audit=False):
         raise ValueError("Held-out evaluation requires a frozen selection")
     freeze_sha256 = digest(freeze_path)
     training = read_training(run)
-    identity, model = run.frozen_checkpoint(training["candidates"])
+    identity, model, manifest = run.frozen_checkpoint(training["candidates"])
+    check_checkpoint_resets(identity, manifest, training)
     directory = run.root / "held-out"
     if replay_audit:
         return _replay_audit(run, directory, identity, model, freeze_sha256)

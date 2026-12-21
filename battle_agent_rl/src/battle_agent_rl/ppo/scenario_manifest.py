@@ -62,18 +62,22 @@ def provenance_record(task):
     return {"scenario_data": snapshot, "sha256": digest.hexdigest()}
 
 
-def validate_training_opponent(training, learner_seat, *, training_seed):
+def validate_training_opponent(training, learner_seat, *, training_seed,
+                               campaign_training_seeds=None):
     opponent = training["opponent_policy"]
     if isinstance(opponent, dict) and opponent.get("version") == 2:
         curriculum = OpponentCurriculum.model_validate(opponent)
         if not OpponentCurriculum.model_fields.keys() <= opponent.keys():
             raise ValueError("Checkpoint needs fully resolved curriculum")
+        if type(training_seed) is not int:
+            raise ValueError("Checkpoint needs an integer model seed")
         _validate_curriculum_resets(training, curriculum, 1 - learner_seat)
-        # Only standalone training writes v2. Campaigns use their plan's seeds.
-        if type(training_seed) is not int or any(
-            seed != training_seed + index
-            for index, seed in enumerate(training["episode_seeds"])
-        ):
+        seeds = training["episode_seeds"]
+        if campaign_training_seeds is not None:
+            if tuple(seeds) != tuple(campaign_training_seeds[:len(seeds)]):
+                raise ValueError("Checkpoint violates the campaign seed plan")
+        elif any(seed != training_seed + ordinal
+                 for ordinal, seed in enumerate(seeds)):
             raise ValueError(
                 "Checkpoint violates the standalone training seed sequence"
             )
