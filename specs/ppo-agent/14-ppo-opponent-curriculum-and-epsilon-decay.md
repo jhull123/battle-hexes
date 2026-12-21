@@ -74,8 +74,9 @@ existing checkpoint. Checkpoint promotion is outside this increment.
   and the resets seen when each checkpoint was saved in its manifest.
   Verify reset progress against preceding episode decisions, the game seed
   against reset order, and epsilon and movement seed against the curriculum
-  and seat. Campaign validation and held-out replay must reject inconsistent
-  evidence rather than silently correcting it.
+  and seat. Campaign validation checks each candidate; held-out evaluation
+  and audit replay check the frozen selected manifest against the campaign
+  training log. Reject inconsistent reset evidence before playing games.
 - **REQ-006 — Preserve historical replay.** Reject the old cycle descriptor
   for new campaign training and remove the standalone training
   `--opponent-policy` option. Continue to read historical configuration and
@@ -140,12 +141,24 @@ Keep the checkpoint manifest format version `3`. New manifests add
 `training.episode_resets`, an ordered list of objects with `seed`, `opponent`
 (`"scripted-live"`), `accepted_orders_at_reset`, `epsilon` and `movement_seed`.
 Campaign episode rows include those same fields alongside their existing
-opening and outcome records. A checkpoint's rows must match the corresponding
-campaign prefix, including a reset at exactly its step count if it already
-occurred. Do not copy future resets or mutable episode outcomes into snapshot
-reset provenance. For a version 2 descriptor, require the reset list, match
-its seeds to `training.episode_seeds`, and validate its progress and values
-when reading the manifest. Older manifests do not need this field.
+opening and outcome records. For the single-environment, post-update
+campaign trainer, a checkpoint's reset rows must match the exact campaign
+prefix with `accepted_orders_at_reset <= training.actual_timesteps`. This
+includes an eager reset at exactly the checkpoint step, even if the learner
+has not acted in that episode. Derive the prefix from the validated episode
+log, not the checkpoint's recorded reset count, and require that count to match
+the derived length. Do not copy future resets or mutable episode outcomes
+into snapshot reset provenance.
+
+For a version 2 descriptor, the manifest reader requires a nonempty reset
+list with seeds matching `training.episode_seeds` in order. Reset progress
+must be integer, start at zero, increase strictly, and never exceed
+`training.actual_timesteps`. Verify each row's opponent, epsilon and movement
+seed against the descriptor, recorded game seed and seat. These checks do not
+require a campaign log. Campaign validation, held-out evaluation and audit
+replay additionally reconstruct exact reset progress from preceding episode
+decision counts and check seed order against the campaign plan. Older
+manifests do not need this field.
 
 Keep the existing evaluation protocol fields and select the saved plan
 protocol by opponent descriptor version. Preserve the version 1 protocol
@@ -173,8 +186,12 @@ plan, manifest and checkpoint digest checks still apply.
   selecting a destination on a fixed board.
 - **AC-004 — Artifacts:** Reload a changed post-update checkpoint and verify
   legal deterministic predictions and matching weights. Reject mismatched
-  reset provenance. Load the committed serving checkpoint and reproduce the
-  36 retained 09c audit games without altering the historical evidence.
+  reset provenance, including an omitted eager reset at the checkpoint step
+  and an extra future reset. Verify that held-out evaluation and audit replay
+  reject disagreement between the frozen selected manifest and campaign
+  training log before playing games. Load the committed serving checkpoint and
+  reproduce the 36 retained 09c audit games without altering the historical
+  evidence.
 
 ## 6. Test Automation Strategy
 
@@ -211,9 +228,11 @@ reset even if the learner never acts in the new episode.
 Run a bounded masked Crossroads campaign with learner seat `1`, for example
 256 accepted orders, rollout size 64, batch size 32, a snapshot after each
 update, and the example curriculum in §4. Show only live scripted training
-opponents, initial/intermediate/clamped epsilon values at actual resets,
-legal rollouts and changed, reloadable weights. Repeat in a fresh directory
-on the same CPU runtime. Retain the commands, config, reset comparisons and
+opponents, schedule-correct epsilon at every actual reset, legal rollouts
+and changed, reloadable weights. Use controlled reset tests to demonstrate
+initial, intermediate and clamped epsilon; the Crossroads smoke need not
+hit all three ranges because episode lengths determine when resets occur.
+Repeat in a fresh directory on the same CPU runtime. Retain the commands, config, reset comparisons and
 checkpoint checks as implementation evidence. Run `./server-side-checks.sh`.
 After verification, update the strength schedule, `PPO.md` and
 `PPO-EXPLAINER.md` with delivery status and current training commands.
