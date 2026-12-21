@@ -111,6 +111,8 @@ executes legal orders and produces updated, reloadable checkpoint weights.
 
 ## 15 — Evaluate the stochastic scripted curriculum
 
+**Specification:** [15-evaluate-stochastic-scripted-curriculum.md](15-evaluate-stochastic-scripted-curriculum.md).
+
 **Objective:** Establish whether gradually increasing opponent strength
 improves Crossroads playing strength.
 
