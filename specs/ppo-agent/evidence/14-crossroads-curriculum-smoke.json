@@ -1,0 +1,20 @@
+{
+  "scenario_id": "d_day_crossroads",
+  "scenario_sha256": "325d4c799884b1b15251b2ea167a32868e82d5d2627dd7d08fb5793b0b5bfe68",
+  "learner_seat": 1,
+  "model_seed": 9009,
+  "total_timesteps": 256,
+  "n_steps": 64,
+  "batch_size": 32,
+  "checkpoint_interval": 1,
+  "training_seeds": "20000:20257",
+  "validation_seeds": "30000:30002",
+  "held_out_seeds": "190000:190003",
+  "opponent_schedule": {
+    "version": 2,
+    "scripted_opening": {"mode": "randomized", "balanced_probability": 0.5},
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.0,
+    "epsilon_decay_steps": 128
+  }
+}

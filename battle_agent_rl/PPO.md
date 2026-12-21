@@ -13,8 +13,10 @@ Increment 11 retired the fixed 5×5 engine. Increment 12 removed the
 experimental 9×9 prototype and made the evaluated Crossroads Wehrmacht
 opponent selectable in the API and web client. Core remains authoritative
 for rules and results.
-Training uses SB3-Contrib `MaskablePPO`; browser games use the frozen checkpoint
-from the [Crossroads benchmark](#crossroads-benchmark-increment-09-complete).
+Training uses SB3-Contrib `MaskablePPO` against a live scripted opponent with
+an [optional epsilon curriculum](#opponent-curriculum-increment-14-complete).
+Browser games use the frozen checkpoint from the
+[Crossroads benchmark](#crossroads-benchmark-increment-09-complete).
 
 ## Data-driven environment (increment 08 complete)
 
@@ -219,11 +221,29 @@ example `{"0": 0.25}`); omitted seats use `0`. The setting stays fixed for
 the game. Saves keep each seat's epsilon and movement RNG state, and older
 saves use zero. Manual and automatic rematches take the saved epsilon values
 from the game response and start fresh movement streams. `scripted-live`
-still defaults to zero. Increment 14A adds the standalone training curriculum
-described above. The campaign cutover and campaign replay evidence are
-scheduled for 14B. See
+still defaults to zero. See
 [increment 13 evidence](../specs/ppo-agent/evidence/13-stochastic-scripted-player.md)
 for the seeded replay and historical compatibility checks.
+
+## Opponent curriculum (increment 14 complete)
+
+Both the standalone trainer and the campaign use a fresh `scripted-live`
+opponent on every reset. Epsilon decays linearly with accepted learner orders
+and stays fixed through each episode, including the opening turn. Epsilon
+defaults to zero; seeded opening assignments still vary independently. Each
+checkpoint records the resolved settings and actual resets, including an
+automatic reset on the checkpoint's last order. Validation and held-out
+evaluation use the configured openings and epsilon zero.
+
+New campaigns require `opponent_schedule` version `2` with `scripted_opening`.
+Omitted `epsilon_start`, `epsilon_end`, and `epsilon_decay_steps` resolve to
+`0.0`, `0.0`, and `1`; equal endpoints keep epsilon fixed. See the
+[Crossroads smoke config](../specs/ppo-agent/evidence/14-crossroads-curriculum-smoke.json)
+for a decay example and the
+[completion evidence](../specs/ppo-agent/evidence/14-crossroads-curriculum.md)
+for repeat training, checkpoint reloads and the 09c audit replay. Use the
+recorded revision to reproduce version 1 training. Existing version 1 plans
+and manifests still support validation and frozen held-out replay.
 
 ## Reusable scenario campaign (09b complete)
 
@@ -254,6 +274,8 @@ export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 Commands share the same config and a fresh, non-serving run directory:
 
 ```sh
+config=specs/ppo-agent/evidence/14-crossroads-curriculum-smoke.json
+run="$(mktemp -d /tmp/opencode/crossroads-curriculum.XXXXXX)/run"
 python -m battle_agent_rl.experiments.ppo.cli train --config "$config" --run-dir "$run"
 python -m battle_agent_rl.experiments.ppo.cli validate --config "$config" --run-dir "$run"
 python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "$run"
@@ -262,13 +284,15 @@ python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-
 
 `plan.json` records the resolved settings and runtime, `training.json` records
 the legal orders and reset log, and `validation/` records the candidate games
-and ranking. Under `held-out/`, `games.json` and `report.json` contain score,
-ending and paired uncertainty data; `report.txt` is the readable summary.
+and ranking. Before games begin, the campaign checks the checkpoint reset
+records against the training log. Under `held-out/`, `games.json` and
+`report.json` contain score, ending and paired uncertainty data; `report.txt`
+is the readable summary.
 `audit.json` holds the first three held-out seed blocks for replay. The
 `scenario_dir` in a config, if supplied, is relative to the config file.
 
-The [unregistered river-map smoke](../specs/ppo-agent/evidence/09b-scenario-campaign.md)
-exercises these exact commands.
+The [09b river-map smoke](../specs/ppo-agent/evidence/09b-scenario-campaign.md)
+first exercised these commands with a version 1 plan on an unregistered map.
 
 ## Crossroads benchmark (increment 09 complete)
 

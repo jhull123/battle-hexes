@@ -24,6 +24,8 @@ brings that same evaluated checkpoint to the browser and removes the
 experimental 9×9 game. The Crossroads policy uses SB3 2.8.0 and was
 evaluated with the x86_64 CPU runtime. The playable release is complete; see
 [Schedule 2](../specs/ppo-agent/playable-player-schedule.md) for the evidence.
+Increment 14 adds the same opponent curriculum to standalone and campaign
+training. Browser games still use the evaluated Crossroads checkpoint.
 
 ## The basic loop
 
@@ -116,14 +118,16 @@ where it left off. Starting a rematch, manually or automatically, keeps the
 same slider settings and starts new movement draws. Inspection games still
 use 0 by default.
 
-Standalone PPO training (increment 14A) uses this live scripted opponent
-every game. By default it follows the script and still varies its opening
-with the game seed. With decay configured, each new game gets an epsilon
-based on how many orders PPO has already played. The opponent uses that
-value from its first order to the end of the game; only PPO's accepted
-orders move the count forward. Saved checkpoints record the setting used
-at each reset. The campaign will adopt this in increment 14B; whether it
-improves playing strength is a separate experiment.
+Both PPO trainers use this live scripted opponent every game. By default it
+follows the script and still varies its opening with the game seed. With decay
+configured, each new game gets an epsilon based on how many orders PPO has
+already played. The opponent uses that value from its first order to the end
+of the game. An accepted hold counts; an invalid order or an opponent order
+doesn't. If the last training order ends a game and immediately starts another,
+the saved checkpoint records that reset too. Evaluation always uses zero
+epsilon for scripted play. See the
+[training commands](PPO.md#opponent-curriculum-increment-14-complete).
+Whether the curriculum improves playing strength is a separate experiment.
 
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.

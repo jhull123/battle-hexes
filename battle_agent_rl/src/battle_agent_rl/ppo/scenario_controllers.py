@@ -16,6 +16,9 @@ from .decision_controller import choose_action
 SCRIPTED_LIVE = "scripted-live"
 CONTROLLER_IDS = ("random", "hold", SCRIPTED_LIVE)
 DEFAULT_SCRIPTED_OPENING = ScriptedOpening(mode="randomized")
+MOVEMENT_SEED_FORMAT = (
+    "battle-hexes:ppo-curriculum:v2:movement:{game_seed}:{opponent_core_seat}"
+)
 
 
 def validate_controller(policy):
@@ -24,8 +27,9 @@ def validate_controller(policy):
 
 
 def movement_seed(game_seed, opponent_seat):
-    return (f"battle-hexes:ppo-curriculum:v2:movement:"
-            f"{game_seed}:{opponent_seat}")
+    return MOVEMENT_SEED_FORMAT.format(
+        game_seed=game_seed, opponent_core_seat=opponent_seat,
+    )
 
 
 def scripted_player_factory(learner_seat, learner_policy, opponent_policy,

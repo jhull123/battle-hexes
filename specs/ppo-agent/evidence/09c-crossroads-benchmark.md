@@ -140,8 +140,10 @@ retains these records:
   artifact, full [machine report](../../../battle_agent_rl/campaigns/ppo/09-crossroads/held-out/report.json),
   per-game rows including opening records, audit traces and replay verification.
 
-To run a new campaign from the repository root, use a fresh workspace and
-predeclare the held-out range through the wrapper's start-seed argument:
+To retrain the historical version 1 benchmark, use the recorded training
+revision, a fresh workspace, and a predeclared held-out range through the
+wrapper's start-seed argument. New versions of the trainer require a version 2
+curriculum; see the [current training commands](../../../battle_agent_rl/HOW_TO_TRAIN_PPO.md).
 
 ```sh
 ./battle_agent_rl/replace-crossroads-benchmark.sh run /tmp/crossroads-campaign 191000

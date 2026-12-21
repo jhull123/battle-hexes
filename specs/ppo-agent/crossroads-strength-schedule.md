@@ -69,6 +69,13 @@ scripted, core and API regressions pass.
 
 **Specification:** [14-ppo-opponent-curriculum-and-epsilon-decay.md](14-ppo-opponent-curriculum-and-epsilon-decay.md).
 
+**Status: complete.** Both training entry points use the shared reset-time
+epsilon curriculum. New campaign plans and snapshots bind the actual reset
+history; validation and frozen replay reject mismatches before playing.
+The [completion evidence](evidence/14-crossroads-curriculum.md) records two
+matching 256-order Crossroads runs, four changed and reloadable snapshots,
+and exact replay of all 36 retained 09c audit games.
+
 **Objective:** Replace the alternating opponent schedule with a curriculum
 using stochastic scripted play for every new PPO training episode.
 

@@ -114,6 +114,23 @@ def test_vec_auto_reset_counts_ending_order(crossroads_task, cap):
     assert env.reset()[1]["episode_seed"] == 100
 
 
+def test_live_resets_use_initial_intermediate_and_clamped_epsilon(
+        small_scenario):
+    task = ScenarioTask(small_scenario, 0)
+    env = MaskedScenarioEnv(
+        task, cycle_limit=1,
+        curriculum=curriculum(epsilon_start=1, epsilon_decay_steps=2),
+    )
+    vector = DummyVecEnv([lambda: env])
+    vector.reset()
+    for epsilon in (1.0, 0.5, 0.0, 0.0):
+        assert env.game_env.binding.opponent.epsilon == epsilon
+        _, _, done, _ = vector.step(np.array([hold_action(env)]))
+        assert done[0]
+    assert [row["accepted_orders_at_reset"] for row in env.episode_resets] \
+        == [0, 1, 2, 3, 4]
+
+
 def test_seeded_movement_isolated_from_core_and_opening(crossroads_task):
     task = ScenarioTask(crossroads_task.scenario, 0)
     env = MaskedScenarioEnv(task, curriculum=curriculum(epsilon_start=1))
