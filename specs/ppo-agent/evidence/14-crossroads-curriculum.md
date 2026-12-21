@@ -18,8 +18,8 @@ batch size `32`, and epsilon `1 → 0` over `128` accepted orders.
 | 20004 | 123 | 0.0390625 | 25 | Loss |
 | 20005 | 148 | 0.0 | 24 | Loss |
 | 20006 | 172 | 0.0 | 26 | Loss |
-| 20007 | 198 | 0.0 | 26 | Loss |
-| 20008 | 219 | 0.0 | 21 | Loss |
+| 20007 | 198 | 0.0 | 21 | Loss |
+| 20008 | 219 | 0.0 | 29 | Loss |
 | 20009 | 248 | 0.0 | 8 | In progress |
 
 Each movement seed was `battle-hexes:ppo-curriculum:v2:movement:<game_seed>:0`.

@@ -37,6 +37,7 @@ class CampaignSnapshots:
             optimizer_updates=recorder.optimizer_steps,
             opponent_policy=config.opponent_schedule.model_dump(),
             episode_resets=env.episode_resets,
+            campaign_training_seeds=config.training_seeds,
         )
         self.entries.append({
             "path": path, "steps": steps, "rollouts": steps // config.n_steps,

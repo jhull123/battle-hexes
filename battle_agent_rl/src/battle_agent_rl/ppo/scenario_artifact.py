@@ -36,7 +36,8 @@ def _algorithm_record(model):
 def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
              batch_size, episode_seeds, outcomes, changed,
              optimizer_updates=None, cycle_limit=None,
-             opponent_policy="random", episode_resets=None):
+             opponent_policy="random", episode_resets=None,
+             campaign_training_seeds=None):
     ScenarioPolicy(model, task)  # Reject a mislabeled model before publishing.
     training = {
         "total_timesteps": total_timesteps, "n_steps": n_steps,
@@ -51,7 +52,10 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     }
     if episode_resets is not None:
         training["episode_resets"] = [row.copy() for row in episode_resets]
-    validate_training_opponent(training, task.learner_seat, training_seed=seed)
+    validate_training_opponent(
+        training, task.learner_seat, training_seed=seed,
+        campaign_training_seeds=campaign_training_seeds,
+    )
     directory = Path(run_dir)
     directory.mkdir(parents=True, exist_ok=False)
     archive = directory / "checkpoint.zip"
@@ -68,7 +72,8 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     return manifest
 
 
-def _validate_manifest(manifest, task, runtime, check_versions):
+def _validate_manifest(manifest, task, runtime, check_versions,
+                       campaign_training_seeds):
     expected = interface_record(task)
     training = manifest["training"]
     entry = manifest["checkpoint"]
@@ -79,6 +84,7 @@ def _validate_manifest(manifest, task, runtime, check_versions):
     validate_training_opponent(
         training, task.learner_seat,
         training_seed=manifest.get("training_seed"),
+        campaign_training_seeds=campaign_training_seeds,
     )
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
@@ -97,11 +103,13 @@ def _validate_manifest(manifest, task, runtime, check_versions):
 
 
 def read_manifest(run_dir, task, *, runtime=None,
-                  check_versions=compatible_versions):
+                  check_versions=compatible_versions,
+                  campaign_training_seeds=None):
+    """Read a standalone manifest or validate it with a campaign seed plan."""
     try:
         manifest = json.loads((Path(run_dir) / "manifest.json").read_text())
         _validate_manifest(manifest, task, runtime or versions(),
-                           check_versions)
+                           check_versions, campaign_training_seeds)
         return manifest
     except (OSError, KeyError, TypeError, AttributeError,
             json.JSONDecodeError) as error:
@@ -110,13 +118,18 @@ def read_manifest(run_dir, task, *, runtime=None,
 
 
 def validate_artifact(run_dir, task, checkpoint_digest=None, *,
-                      check_versions=compatible_versions):
+                      check_versions=compatible_versions,
+                      campaign_training_seeds=None):
     runtime = versions()
     interface = json.dumps(interface_record(task), sort_keys=True)
+    if campaign_training_seeds is not None:
+        campaign_training_seeds = tuple(campaign_training_seeds)
 
     def validate(directory):
-        manifest = read_manifest(directory, task, runtime=runtime,
-                                 check_versions=check_versions)
+        manifest = read_manifest(
+            directory, task, runtime=runtime, check_versions=check_versions,
+            campaign_training_seeds=campaign_training_seeds,
+        )
         if digest(directory / "checkpoint.zip") != \
                 manifest["checkpoint"]["sha256"]:
             raise ValueError("Checkpoint digest mismatch")
@@ -124,7 +137,8 @@ def validate_artifact(run_dir, task, checkpoint_digest=None, *,
 
     try:
         manifest = _validation_cache.validate(
-            run_dir, (runtime, interface, check_versions), validate,
+            run_dir, (runtime, interface, check_versions,
+                      campaign_training_seeds), validate,
         )
     except OSError as error:
         raise ValueError(f"Missing scenario checkpoint: {error}") from error
@@ -134,9 +148,12 @@ def validate_artifact(run_dir, task, checkpoint_digest=None, *,
 
 
 def load_model(run_dir, task, checkpoint_digest=None, *,
-               check_versions=compatible_versions):
-    manifest = validate_artifact(run_dir, task, checkpoint_digest,
-                                 check_versions=check_versions)
+               check_versions=compatible_versions,
+               campaign_training_seeds=None):
+    manifest = validate_artifact(
+        run_dir, task, checkpoint_digest, check_versions=check_versions,
+        campaign_training_seeds=campaign_training_seeds,
+    )
     try:
         archive = Path(run_dir) / "checkpoint.zip"
         model = MaskablePPO.load(archive, device="cpu")

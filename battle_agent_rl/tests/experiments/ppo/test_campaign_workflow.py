@@ -18,7 +18,9 @@ from battle_agent_rl.experiments.ppo import store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
 from battle_agent_rl.ppo.scenario_train import fit
-from battle_agent_rl.ppo.scenario_artifact import read_manifest
+from battle_agent_rl.ppo.scenario_artifact import (
+    read_manifest, validate_artifact,
+)
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from battle_agent_rl.scripted import ScriptedOpening
@@ -235,17 +237,28 @@ def test_gym_seed_cannot_restart_schedule(river_campaign):
 
 
 def test_campaign_descriptor_validated_in_checkpoint(river_campaign):
-    # Use the CLI to write a real format-3 artifact, then damage its schedule.
-    path, directory, _ = river_campaign
+    path, directory, config = river_campaign
+    config["training_seeds"] = [50032, *range(50000, 50032)]
+    write_json(path, config)
     _cli(path, directory, "train")
     run = CampaignRun.open(directory, path)
-    snapshot = directory / "candidates/step-000000016"
-    manifest = _read(snapshot, "manifest.json")
+    identity = _read(directory, "training.json")["candidates"][0]
+    snapshot = directory / identity["path"]
+    _, manifest = run.load_checkpoint(identity, identity["path"])
     assert manifest["learner_seat"] == 0
+    assert manifest["training"]["episode_seeds"][:2] == [50032, 50000]
+    assert manifest["training_seed"] != 50032
+    # A cached campaign validation can't satisfy standalone or another plan.
+    with pytest.raises(ValueError, match="standalone training seed sequence"):
+        validate_artifact(snapshot, task=run.task)
+    with pytest.raises(ValueError, match="campaign seed plan"):
+        read_manifest(snapshot, task=run.task,
+                      campaign_training_seeds=range(50000, 50033))
     manifest["training"]["opponent_policy"]["version"] = 1
-    (snapshot / "manifest.json").write_text(json.dumps(manifest))
+    write_json(snapshot / "manifest.json", manifest)
     with pytest.raises(ValueError):
-        read_manifest(snapshot, task=run.task)
+        read_manifest(snapshot, task=run.task,
+                      campaign_training_seeds=run.config.training_seeds)
 
 
 def test_repeat_training_and_replay_snapshot_in_memory(river_campaign):

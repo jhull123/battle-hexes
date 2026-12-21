@@ -103,6 +103,7 @@ class CampaignRun:
         directory = self._checkpoint_directory(identity, path)
         manifest = validate_artifact(
             directory, self.task, identity["checkpoint_sha256"],
+            campaign_training_seeds=self.config.training_seeds,
         )
         self._check_manifest(identity, manifest)
         return manifest
@@ -111,6 +112,7 @@ class CampaignRun:
         directory = self._checkpoint_directory(identity, path)
         model, manifest = load_model(
             directory, self.task, identity["checkpoint_sha256"],
+            campaign_training_seeds=self.config.training_seeds,
         )
         self._check_manifest(identity, manifest)
         if policy_digest(model) != identity["policy_sha256"]:

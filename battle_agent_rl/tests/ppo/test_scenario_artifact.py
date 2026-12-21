@@ -150,6 +150,22 @@ def test_inconsistent_curriculum_provenance_is_rejected(trained, tmp_path,
         read_manifest(tmp_path, task=task)
 
 
+def test_standalone_curriculum_rejects_consistent_but_wrong_seed(
+        trained, tmp_path):
+    _, _, manifest, task = trained
+    changed = deepcopy(manifest)
+    training = changed["training"]
+    assert training["episode_seeds"][1] == changed["training_seed"] + 1 == 24
+    training["episode_seeds"][1] = 999
+    training["episode_resets"][1].update(
+        seed=999,
+        movement_seed="battle-hexes:ppo-curriculum:v2:movement:999:0",
+    )
+    (tmp_path / "manifest.json").write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="standalone training seed sequence"):
+        read_manifest(tmp_path, task=task)
+
+
 def test_archive_binding_spaces_and_digest_are_independently_checked(
         trained, tmp_path):
     directory, model, manifest, task = trained
