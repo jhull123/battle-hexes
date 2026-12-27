@@ -194,6 +194,8 @@ existing reward contract.
 
 ## 17 — Configure and inspect shaped training
 
+**Specification:** [17-configure-and-inspect-shaped-training.md](17-configure-and-inspect-shaped-training.md).
+
 **Objective:** Make shaping tunable and reproducible in both PPO training
 entry points.
 
