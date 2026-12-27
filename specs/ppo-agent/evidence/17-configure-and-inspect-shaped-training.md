@@ -24,12 +24,12 @@ from the repository root.
 ```sh
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
 export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-root="$(mktemp -d /tmp/opencode/ppo17-crossroads.XXXXXX)"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/ppo17-crossroads.XXXXXX")" || exit 1
 source_config=specs/ppo-agent/evidence/14-crossroads-curriculum-smoke.json
 
 for weight in 0 0.5; do
     for trial in 0 1; do
-        config="$root/campaign-$weight-$trial.json"
+        config="$scratch/campaign-$weight-$trial.json"
         python - "$source_config" "$config" "$weight" "$trial" <<'PY'
 import json
 import sys
@@ -45,11 +45,11 @@ PY
         python -m battle_agent_rl.experiments.ppo.cli train --config "$config" --run-dir "${config%.json}"
         set -- --objective-control-weight "$weight"
         if [ "$weight-$trial" = "0-0" ]; then set --; fi
-        python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --total-timesteps 30 --n-steps 16 --batch-size 8 --cycle-limit 2 --run-dir "$root/standalone-$weight-$trial" "$@"
+        python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --total-timesteps 30 --n-steps 16 --batch-size 8 --cycle-limit 2 --run-dir "$scratch/standalone-$weight-$trial" "$@"
     done
 done
 
-config="$root/campaign-0.5-0.json"
+config="$scratch/campaign-0.5-0.json"
 python -m battle_agent_rl.experiments.ppo.cli validate --config "$config" --run-dir "${config%.json}"
 python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "${config%.json}"
 python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "${config%.json}" --replay-audit

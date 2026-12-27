@@ -368,8 +368,12 @@ Set `--objective-control-weight` on `scenario_train` or set the top-level
 in `[0, 1]` and default to `0` (terminal-only). Weight `1` recovers the
 original unit-scale shaping term. Both commands use PPO's discount of `0.99`.
 
+From the repository root, use the
+[pinned CPU environment and exports](#reusable-scenario-campaign-09b-complete):
+
 ```sh
-run="$(mktemp -d /tmp/opencode/ppo-shaped.XXXXXX)/run"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/ppo-shaped.XXXXXX")" || exit 1
+run="$scratch/run"
 python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --objective-control-weight 0.5 --run-dir "$run"
 python -m battle_agent_rl.ppo.scenario_inspection --scenario d_day_crossroads --learner-seat 1 --seed 17 --policy hold --opponent-policy hold --cycle-limit 2 --objective-control-weight 0.5
 ```
