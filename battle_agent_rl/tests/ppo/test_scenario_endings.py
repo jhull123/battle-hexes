@@ -4,6 +4,7 @@ import random
 
 import pytest
 
+from battle_agent_rl.ppo.decision_observation import objective_control
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
@@ -131,7 +132,13 @@ def test_completion_during_opening_movement_returns_terminal_reset(
         return 21  # Red Scout occupies the only objective during movement.
 
     monkeypatch.setattr(random.Random, "choice", choose)
-    env = ScenarioEnvironment(task, cycle_limit=1)
+    samples = []
+
+    def observe(binding, boundary):
+        samples.append((boundary, binding.game.turn_number,
+                        objective_control(binding)))
+
+    env = ScenarioEnvironment(task, cycle_limit=1, observe_boundary=observe)
     transition = env.reset(0)
     assert transition.terminated and not transition.truncated
     assert transition.reward == -1 and transition.info["decision_count"] == 0
@@ -139,4 +146,5 @@ def test_completion_during_opening_movement_returns_terminal_reset(
     assert transition.info["scores"] == [0, 1]
     assert len(transition.info["orders"]) == 1
     assert not transition.info["combats"]
+    assert samples == [("cycle_start", 1, [0]), ("terminal", 1, [1])]
     assert_inputs(env, transition)

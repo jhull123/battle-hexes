@@ -12,11 +12,11 @@ from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 _POINTS = {"win": 2, "draw": 1, "loss": 0}  # Twice the match points.
 
 
-def matrix(rows, seeds, opponents, policies):
+def matrix(rows, seeds, opponents, policies, *, policy_key="evaluated_policy"):
     expected = list(product(seeds, opponents, policies))
     allowed, by_game = set(expected), {}
     for row in rows:
-        key = (row["seed"], row["opponent_policy"], row["evaluated_policy"])
+        key = (row["seed"], row["opponent_policy"], row[policy_key])
         if key not in allowed or key in by_game:
             raise ValueError(f"Unexpected or duplicate matchup: {key}")
         if ((row["outcome"] in _POINTS
@@ -30,8 +30,12 @@ def matrix(rows, seeds, opponents, policies):
     return by_game, [key for key in expected if key not in by_game]
 
 
-def _margin(row):
+def objective_margin(row):
     return row["scores"][0] - row["scores"][1]
+
+
+def match_points_twice(row):
+    return _POINTS[row["outcome"]]
 
 
 def validation_result(checkpoint, rows, seeds, opponents):
@@ -44,19 +48,21 @@ def validation_result(checkpoint, rows, seeds, opponents):
         statistics[opponent] = {
             "games": len(games),
             "match_points_times_two": sum(
-                _POINTS[g["outcome"]] for g in games),
-            "objective_margin_total": sum(_margin(g) for g in games),
+                match_points_twice(g) for g in games),
+            "objective_margin_total": sum(objective_margin(g) for g in games),
         }
     return {"checkpoint": checkpoint, "statistics": statistics}
 
 
-def rank_validation(results):
+def rank_validation(results, *, include_random=True):
     def sort_key(result):
         stats, checkpoint = result["statistics"], result["checkpoint"]
         tactical = stats[SCRIPTED_LIVE]
-        return (-tactical["match_points_times_two"],
-                -tactical["objective_margin_total"],
-                -stats["random"]["match_points_times_two"],
+        tactical_key = (-tactical["match_points_times_two"],
+                        -tactical["objective_margin_total"])
+        random_key = ((-stats["random"]["match_points_times_two"],)
+                      if include_random else ())
+        return (*tactical_key, *random_key,
                 checkpoint["steps"], checkpoint["path"])
     return sorted(results, key=sort_key)
 
@@ -65,7 +71,7 @@ def _mean(values):
     return mean(values) if values else None
 
 
-def _summarize(rows, scheduled):
+def summarize_games(rows, scheduled):
     completed = [r for r in rows if r["scores_final"]]
     cutoffs = [{k: r[k] for k in ("seed", "scores", "cycle_limit",
                                   "cutoff_reason", "scores_final")}
@@ -84,7 +90,7 @@ def _summarize(rows, scheduled):
         ],
         "mean_final_scores": [_mean([r["scores"][i] for r in completed])
                               for i in (0, 1)],
-        "mean_final_margin": _mean([_margin(r) for r in completed]),
+        "mean_final_margin": _mean([objective_margin(r) for r in completed]),
         "cutoff_count": len(cutoffs),
         "cutoff_rate": len(cutoffs) / scheduled,
         "cutoffs": cutoffs,
@@ -95,8 +101,9 @@ def paired_difference(ppo, baseline):
     seeds = sorted(s for s in ppo.keys() & baseline.keys()
                    if ppo[s]["scores_final"] and baseline[s]["scores_final"])
     differences = [
-        ((_POINTS[ppo[s]["outcome"]] - _POINTS[baseline[s]["outcome"]]) / 2,
-         _margin(ppo[s]) - _margin(baseline[s])) for s in seeds
+        ((match_points_twice(ppo[s]) - match_points_twice(baseline[s])) / 2,
+         objective_margin(ppo[s]) - objective_margin(baseline[s]))
+        for s in seeds
     ]
     names = ("match_points", "objective_margin")
     result = {name: None for name in names}
@@ -116,7 +123,7 @@ def paired_difference(ppo, baseline):
     return {"paired_seeds": seeds, "paired_count": len(seeds), **result}
 
 
-def _opening_mismatches(indexed, seeds, opponents, policies, evaluated_seat):
+def opening_mismatches(indexed, seeds, opponents, policies, evaluated_seat):
     if evaluated_seat == 0:
         return []  # The varied policy opens, not the fixed opponent.
     mismatches = []
@@ -132,7 +139,7 @@ def _opening_mismatches(indexed, seeds, opponents, policies, evaluated_seat):
 def held_out_report(rows, seeds, opponents, policies, evaluated_seat,
                     error=None):
     indexed, missing = matrix(rows, seeds, opponents, policies)
-    mismatches = _opening_mismatches(
+    mismatches = opening_mismatches(
         indexed, seeds, opponents, policies, evaluated_seat,
     )
     matchups, contrasts = [], []
@@ -141,8 +148,8 @@ def held_out_report(rows, seeds, opponents, policies, evaluated_seat,
                      if (s, opponent, p) in indexed} for p in policies}
         for policy in policies:
             matchups.append({"opponent": opponent, "policy": policy,
-                             **_summarize(list(games[policy].values()),
-                                          len(seeds))})
+                             **summarize_games(list(games[policy].values()),
+                                               len(seeds))})
             if policy != PPO:
                 differences = paired_difference(games[PPO], games[policy])
                 contrasts.append({"opponent": opponent, "baseline": policy,

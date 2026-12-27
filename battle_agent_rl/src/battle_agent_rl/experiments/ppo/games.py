@@ -20,12 +20,15 @@ def evaluated_seed(game_seed, seat):
 
 
 def play_game(task, seed, evaluated, opponent, opening, *,
-              policy=None, checkpoint=None, cycle_limit=None, audit=False):
+              policy=None, checkpoint=None, cycle_limit=None, audit=False,
+              observe_boundary=None):
     if evaluated == PPO and (policy is None or checkpoint is None):
         raise ValueError("PPO evaluation needs a bound policy and checkpoint")
     if evaluated != PPO and (policy is not None or checkpoint is not None):
         raise ValueError("Baseline evaluation cannot use a PPO checkpoint")
-    env = ScenarioEnvironment(task, cycle_limit, opponent)
+    env = ScenarioEnvironment(
+        task, cycle_limit, opponent, observe_boundary=observe_boundary,
+    )
     state = env.reset(seed, learner_policy=None if policy else evaluated,
                       scripted_opening=opening)
     assignments = state.info.get("scripted_openings", [])

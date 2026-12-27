@@ -1,0 +1,161 @@
+"""Seed-block comparisons and objective-control summaries for increment 15."""
+
+from bisect import bisect_left
+from collections import defaultdict
+import random
+from statistics import mean
+
+from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
+from .config import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED
+from .curriculum_plan import (
+    ARMS, EPSILON_BUCKETS, INTERVAL_INDICES, SERVING, TACTICAL, run_id,
+)
+from .metrics import (
+    match_points_twice, matrix, objective_margin, opening_mismatches,
+    summarize_games,
+)
+
+
+METRICS = {"match_points": match_points_twice,
+           "objective_margin": objective_margin}
+OUTCOMES = ("win", "loss", "draw")
+
+
+def training_buckets(episodes):
+    buckets = [{"epsilon_upper": upper, "learner_orders": 0,
+                "outcomes": dict.fromkeys(OUTCOMES, 0)}
+               for upper in EPSILON_BUCKETS]
+    for episode in episodes:
+        bucket = buckets[bisect_left(EPSILON_BUCKETS, episode["epsilon"])]
+        bucket["learner_orders"] += episode["decisions"]
+        if episode["outcome"] is not None:
+            bucket["outcomes"][episode["outcome"]] += 1
+    return buckets
+
+
+def objective_series(games):
+    groups = defaultdict(list)
+    for game in games:
+        for sample in game["objective_control"]:
+            key = (sample["boundary"], sample["cycle"])
+            groups[key].append(sample["airborne_control"])
+    result = []
+    for (boundary, cycle), controls in sorted(groups.items()):
+        rates = [mean(bits) for bits in zip(*controls, strict=True)]
+        airborne = sum(rates)
+        result.append({"boundary": boundary, "cycle": cycle,
+                       "games": len(controls), "airborne_control_rate": rates,
+                       "mean_objectives": [len(rates) - airborne, airborne]})
+    return result
+
+
+def _check_samples(row, objective_count):
+    samples = row["objective_control"]
+    if any(len(s["airborne_control"]) != objective_count
+           or any(type(bit) is not int or bit not in (0, 1)
+                  for bit in s["airborne_control"]) for s in samples):
+        raise ValueError("Invalid objective occupation bits")
+    ending = row["ending_turn"]
+    boundaries = [(s["boundary"], s["cycle"]) for s in samples]
+    expected = [("cycle_start", cycle) for cycle in range(1, ending + 1)]
+    if row["scores_final"]:
+        expected.append(("terminal", ending))
+    if boundaries != expected:
+        raise ValueError("Objective samples do not match the reached cycles")
+
+
+def bootstrap(block_sums, scale):
+    """Resample sorted whole seed blocks, keeping integer replicate sums."""
+    seeds = sorted(block_sums)
+    rng = random.Random(BOOTSTRAP_SEED)
+    sums = sorted(sum(block_sums[seed] for seed in rng.choices(
+        seeds, k=len(seeds),
+    )) for _ in range(BOOTSTRAP_SAMPLES))
+    endpoints = [sums[index] for index in INTERVAL_INDICES]
+    denominator = scale * len(seeds)
+    return {"mean": sum(block_sums.values()) / denominator,
+            "interval_95": [value / denominator for value in endpoints],
+            "interval_sums": endpoints, "denominator": denominator}
+
+
+def verdict(interval_sums):
+    lower, upper = interval_sums
+    if lower > 0:
+        return "decay supported"
+    if upper < 0:
+        return "fixed favored"
+    return "inconclusive"
+
+
+def _contrast(indexed, seeds, model_seeds, left, right):
+    pairs = [
+        (run_id(left, model_seed),
+         run_id(right, model_seed) if right in ARMS else right)
+        for model_seed in model_seeds
+    ]
+    inputs = {}
+    for seed in sorted(seeds):
+        rows = [(indexed[seed, SCRIPTED_LIVE, a],
+                 indexed[seed, SCRIPTED_LIVE, b]) for a, b in pairs]
+        inputs[seed] = {
+            name: [metric(a) - metric(b) for a, b in rows]
+            for name, metric in METRICS.items()
+        }
+    output = {"left": left, "right": right,
+              "seed_blocks": [{"seed": seed, **values}
+                              for seed, values in inputs.items()]}
+    for name in METRICS:
+        unit = 2 if name == "match_points" else 1
+        block_sums = {seed: sum(values[name])
+                      for seed, values in inputs.items()}
+        output[name] = bootstrap(block_sums, unit * len(model_seeds))
+        output[name]["by_model_seed"] = {
+            str(seed): mean(values[name][i] for values in inputs.values())
+            / unit
+            for i, seed in enumerate(model_seeds)
+        }
+    return output
+
+
+def comparison_report(rows, seeds, model_seeds, objective_count, training,
+                      *, error=None):
+    policies = [run_id(arm, seed) for arm in ARMS for seed in model_seeds]
+    policies.extend((SERVING, TACTICAL))
+    try:
+        return _report(rows, seeds, model_seeds, objective_count, training,
+                       policies, error)
+    except (ValueError, TypeError, KeyError) as problem:
+        return {"valid": False, "verdict": None,
+                "error": str(problem), "training": training}
+
+
+def _report(rows, seeds, model_seeds, objective_count, training, policies,
+            error):
+    indexed, missing = matrix(rows, seeds, (SCRIPTED_LIVE,), policies,
+                              policy_key="policy_id")
+    mismatches = opening_mismatches(indexed, seeds, (SCRIPTED_LIVE,),
+                                    policies, 1)
+    for row in rows:
+        if row["scores_final"]:
+            _check_samples(row, objective_count)
+    matchups = []
+    for policy in policies:
+        games = [r for r in rows if r["policy_id"] == policy]
+        matchups.append({"policy": policy,
+                         **summarize_games(games, len(seeds)),
+                         "objective_control": objective_series(games)})
+    valid = not (error or missing or mismatches
+                 or any(m["cutoff_count"] for m in matchups))
+    result = {"valid": valid, "error": error, "missing": missing,
+              "opening_mismatches": mismatches, "matchups": matchups,
+              "model_seeds": list(model_seeds), "training": training,
+              "verdict": None, "contrasts": []}
+    if valid:
+        comparisons = [("decay", "fixed"), *((arm, baseline) for arm in ARMS
+                       for baseline in (SERVING, TACTICAL))]
+        contrasts = [_contrast(indexed, seeds, model_seeds, left, right)
+                     for left, right in comparisons]
+        result["contrasts"] = contrasts
+        endpoints = contrasts[0]["match_points"]["interval_sums"]
+        result["verdict"] = verdict(endpoints)
+    return result

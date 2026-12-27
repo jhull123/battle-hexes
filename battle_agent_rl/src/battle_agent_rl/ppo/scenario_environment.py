@@ -36,9 +36,12 @@ class ScenarioEnvironment:
     One seeded RNG is shared by core and a random opponent, never the learner.
     An optional opponent controller(binding, pending_ids) supplies one explicit
     order at a time; waiting for human input preserves execution semantics.
+    An optional boundary observer reads the binding at first-seat movement
+    entry and at core completion, before the environment returns to its caller.
     """
 
-    def __init__(self, task, cycle_limit=None, opponent_policy="random"):
+    def __init__(self, task, cycle_limit=None, opponent_policy="random", *,
+                 observe_boundary=None):
         horizon = task.spec.turn_limit
         if cycle_limit is None:
             cycle_limit = horizon
@@ -48,6 +51,7 @@ class ScenarioEnvironment:
         self.task = task
         self.cycle_limit = cycle_limit
         self.opponent_policy = opponent_policy
+        self._observe_boundary = observe_boundary
         self.game = None
         self.done = False
 
@@ -123,6 +127,8 @@ class ScenarioEnvironment:
         while True:
             if self.game.finalize_completed_phase():
                 self.done = True
+                if self._observe_boundary is not None:
+                    self._observe_boundary(self.binding, "terminal")
             elif self.game.turn_number > self.cycle_limit:
                 # Core's wrap (including arrival) is retained, but the next
                 # first-seat turn must not act. Core completion wins this race.
@@ -134,6 +140,10 @@ class ScenarioEnvironment:
                        else self.opponent_binding)
             key = (self.game.turn_number, self.game.current_player)
             if key != self._turn_key:
+                if (self._observe_boundary is not None
+                        and self.game.current_player is self.game.players[0]
+                        and self.game.current_phase == "movement"):
+                    self._observe_boundary(self.binding, "cycle_start")
                 self.pending = set(pending_at_movement_start(binding))
                 self._turn_key = key
             if not self.pending:
