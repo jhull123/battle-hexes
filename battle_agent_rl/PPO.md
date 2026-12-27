@@ -346,6 +346,24 @@ outcomes by realized epsilon. `report` regenerates the summary from the
 retained game and training records. The serving bundle remains the 09c
 checkpoint.
 
+## Objective-control reward shaping (increment 16 complete)
+
+Python callers can opt in at the Gym boundary with
+`MaskedScenarioEnv(task, objective_control_gamma=gamma)`, using the same
+`gamma` as `MaskablePPO`. The unit-scale shaping term is
+`gamma * next_potential - previous_potential`, added to the base reward.
+Potential is the normalized learner-relative objective margin on the live
+board. It starts at the first learner decision, goes to zero at core
+completion, and uses the actual final board at an external cutoff, including
+any arrivals. SB3 bootstraps from that cutoff observation.
+
+Omitting the option or passing `None` keeps terminal-only rewards, including
+in the current standalone and campaign commands. Trainer configuration,
+reward traces, and checkpoint provenance are planned for increment 17;
+playing-strength evaluation is planned for increment 18.
+See the [completion evidence](../specs/ppo-agent/evidence/16-objective-control-reward-shaping.md)
+for seeded reward parity and the cutoff bootstrap test.
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order

@@ -382,15 +382,15 @@ entry, retries, movement resets, and fire readiness.
 Airborne scores occupied objectives; Wehrmacht scores the rest, even empty
 ones. Scores reflect current control, not accumulated captures.
 
-| Core result | PPO reward |
+| Core result | Base PPO reward |
 | --- | --- |
 | Wehrmacht wins | +1 |
 | Airborne wins | -1 |
 | Draw | 0 |
 | Still playing or externally cut off | 0 |
 
-Reward is delivered once at completion, not for each capture. Eliminating a
-side is not automatically victory: core's objective-conditioned rules decide.
+The base reward is delivered once at completion. Eliminating a side is not
+automatically victory: core's objective-conditioned rules decide.
 
 An **external cutoff** stops an experiment early; it is not a completed draw.
 For example, a cap of two cycles stops after Wehrmacht's turn 2, before the
@@ -398,6 +398,25 @@ next Airborne action. Core may already have advanced to turn 3 and deployed
 arrivals; `remaining_cycles` is then `[6]`, not zero. A real core ending takes
 precedence over a cutoff. Ordinary turn-limit completion is at the end of
 Wehrmacht's turn 8.
+
+### Optional training feedback for objective control
+
+[Increment 16](PPO.md#objective-control-reward-shaping-increment-16-complete)
+lets Python callers add feedback to the base reward. At each decision, take
+the learner's objective credit minus the opponent's and divide by the number
+of objectives. For example, if Airborne occupies one of three objectives,
+Wehrmacht gets credit for two and its potential is `(2 - 1) / 3 = 1/3`.
+
+After an order and the phases it triggers, multiply the new potential by PPO's
+discount factor and subtract the old potential. The first comparison starts
+after opening play. At a real ending the new potential is zero; at a cutoff
+it comes from the board where play stopped, including any arrivals. PPO uses
+that cutoff observation to estimate future reward. A hold with unchanged
+control can still have a small shaping term because the new potential is
+discounted.
+
+The standalone and campaign commands still use terminal-only rewards.
+Trainer settings for shaping are planned for increment 17.
 
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final
