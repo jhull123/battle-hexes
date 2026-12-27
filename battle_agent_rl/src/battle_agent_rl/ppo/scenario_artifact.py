@@ -11,6 +11,7 @@ import torch
 
 from .artifact_validation_cache import ArtifactValidationCache
 from .artifacts import compatible_versions, digest, versions, write_json
+from .reward_shaping import TrainingReward, unit_interval
 from .scenario_manifest import (
     POLICY_KWARGS, interface_record, provenance_record,
     validate_training_opponent,
@@ -37,7 +38,7 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
              batch_size, episode_seeds, outcomes, changed,
              optimizer_updates=None, cycle_limit=None,
              opponent_policy="random", episode_resets=None,
-             campaign_training_seeds=None):
+             campaign_training_seeds=None, training_reward=None):
     ScenarioPolicy(model, task)  # Reject a mislabeled model before publishing.
     training = {
         "total_timesteps": total_timesteps, "n_steps": n_steps,
@@ -52,6 +53,9 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     }
     if episode_resets is not None:
         training["episode_resets"] = [row.copy() for row in episode_resets]
+    if training_reward is not None:
+        training["reward"] = training_reward.record()
+        _validate_reward_discount(training, model.gamma)
     validate_training_opponent(
         training, task.learner_seat, training_seed=seed,
         campaign_training_seeds=campaign_training_seeds,
@@ -72,6 +76,13 @@ def save_run(run_dir, model, task, *, seed, total_timesteps, n_steps,
     return manifest
 
 
+def _validate_reward_discount(training, gamma):
+    if "reward" in training:
+        settings = TrainingReward.from_record(training["reward"])
+        if settings.gamma != unit_interval(gamma, "gamma"):
+            raise ValueError("Checkpoint gamma disagrees with training reward")
+
+
 def _validate_manifest(manifest, task, runtime, check_versions,
                        campaign_training_seeds):
     expected = interface_record(task)
@@ -86,6 +97,8 @@ def _validate_manifest(manifest, task, runtime, check_versions,
         training_seed=manifest.get("training_seed"),
         campaign_training_seeds=campaign_training_seeds,
     )
+    if "reward" in training:
+        _validate_reward_discount(training, training["algorithm"]["gamma"])
     if (manifest["format_version"] != 3 or
             any(manifest.get(k) != v for k, v in expected.items()) or
             manifest["device"] != "cpu" or
@@ -163,4 +176,5 @@ def load_model(run_dir, task, checkpoint_digest=None, *,
             f"Missing or damaged PPO checkpoint: {error}",
         ) from error
     ScenarioPolicy(model, task)  # Check the archive's persisted binding too.
+    _validate_reward_discount(manifest["training"], model.gamma)
     return model, manifest

@@ -3,10 +3,13 @@
 import numpy as np
 import pytest
 from sb3_contrib import MaskablePPO
+from stable_baselines3.common.callbacks import ConvertCallback
 
 from battle_agent_rl.ppo.decision_controller import choose_action
+from battle_agent_rl.ppo.reward_shaping import TrainingReward
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
+from battle_agent_rl.ppo.scenario_train import Recorder, fit, train
 
 
 GAMMA = 0.99
@@ -40,6 +43,30 @@ def hold_action(env):
 def test_invalid_discount_rejected_at_construction(crossroads_task, invalid):
     with pytest.raises(ValueError, match="objective_control_gamma"):
         MaskedScenarioEnv(crossroads_task, objective_control_gamma=invalid)
+
+
+@pytest.mark.parametrize("invalid", [
+    True, "0.5", None, -0.01, 1.01, float("nan"), float("inf"),
+])
+def test_invalid_training_weight_does_not_publish(crossroads_task, tmp_path,
+                                                  invalid):
+    directory = tmp_path / "run"
+    with pytest.raises(ValueError, match="objective_control_weight"):
+        train(17, 2, 2, 2, directory, task=crossroads_task,
+              objective_control_weight=invalid)
+    assert not directory.exists()
+
+
+def test_fit_shares_programmatic_discount(crossroads_task):
+    model, env, recorder, _ = fit(
+        17, 2, 2, 2, task=crossroads_task, objective_control_weight=0.5,
+        algorithm_kwargs={"gamma": 0.25, "n_epochs": 1},
+    )
+    assert env.training_reward == TrainingReward(0.5, model.gamma)
+    assert model.gamma == 0.25
+    for step in recorder.reward_steps:
+        assert step["shaping_reward"] == pytest.approx(
+            0.5 * (0.25 * step["phi_after"] - step["phi_before"]))
 
 
 @pytest.mark.parametrize("seat,scoring_side,bits,reward", [
@@ -179,7 +206,7 @@ def test_real_rollout_bootstraps_from_post_arrival_cutoff(
         objectives=[objective(coords) for coords in ([4, 1], [1, 5], [2, 3])],
     )
     env = MaskedScenarioEnv(task, cycle_limit=1, opponent_policy="hold",
-                            objective_control_gamma=GAMMA)
+                            training_reward=TrainingReward(0.5))
     model = MaskablePPO("MultiInputPolicy", env, gamma=GAMMA, seed=17,
                         n_steps=2, batch_size=2, n_epochs=1, device="cpu")
 
@@ -191,7 +218,10 @@ def test_real_rollout_bootstraps_from_post_arrival_cutoff(
     raw_rewards = []
 
     def capture(data, _globals):
-        raw_rewards.append(float(data["rewards"][0]))
+        adapter = env.last_reward_step
+        assert data["rewards"].dtype == np.float32
+        assert data["rewards"][0] == np.float32(adapter["reward"])
+        raw_rewards.append(adapter["reward"])
         info = data["infos"][0]
         assert data["dones"][0] and info["TimeLimit.truncated"] == cutoff
         assert [row["role"] for row in info["orders"]] == ["learner"]
@@ -203,20 +233,29 @@ def test_real_rollout_bootstraps_from_post_arrival_cutoff(
         assert len(info["reinforcements"]) == (2 if cutoff else 0)
         return True
 
-    model.learn(total_timesteps=2, callback=capture)
-    raw_reward = GAMMA / 3 - 1 if cutoff else 0.0
-    assert raw_rewards == pytest.approx([raw_reward] * 2)
-    expected = raw_reward + GAMMA * 3 if cutoff else raw_reward
+    recorder = Recorder()
+    model.learn(total_timesteps=2,
+                callback=[recorder, ConvertCallback(capture)])
+    raw_reward = 0.5 * (GAMMA / 3 - 1) if cutoff else 0.5
+    assert raw_rewards == pytest.approx([raw_reward] * 2, abs=1e-12, rel=0)
+    expected = np.float32(raw_reward) + GAMMA * 3 if cutoff else raw_reward
     assert model.rollout_buffer.rewards[:, 0] == pytest.approx([expected] * 2)
+    assert [row["reward"] for row in recorder.reward_steps] == raw_rewards
+    assert [row["accepted_order"] for row in recorder.reward_steps] == [1, 2]
+    assert len(env.episode_seeds) == 3
+    if cutoff:
+        assert float(np.float32(raw_rewards[0])) != raw_rewards[0]
 
 
 @pytest.mark.parametrize("cap", [None, 2], ids=["completed", "cutoff"])
-def test_discounted_total_and_reward_only_seeded_parity(crossroads_task, cap):
+@pytest.mark.parametrize("weight", [0.5, 1.0])
+def test_discounted_total_and_reward_only_seeded_parity(crossroads_task, cap,
+                                                        weight):
     baseline = MaskedScenarioEnv(crossroads_task, cap)
     disabled = MaskedScenarioEnv(crossroads_task, cap,
                                  objective_control_gamma=None)
     shaped = MaskedScenarioEnv(crossroads_task, cap,
-                               objective_control_gamma=GAMMA)
+                               training_reward=TrainingReward(weight))
     obs, start_info = baseline.reset(seed=17)
     initial_potential = previous = 1 - 2 * obs["objective_control"].sum() / 3
     for env in (disabled, shaped):
@@ -244,7 +283,8 @@ def test_discounted_total_and_reward_only_seeded_parity(crossroads_task, cap):
                 assert reward == base
         current = 0.0 if terminated else 1 - 2 * (
             obs["objective_control"].sum()) / 3
-        assert reward - base == pytest.approx(GAMMA * current - previous)
+        assert reward - base == pytest.approx(
+            weight * (GAMMA * current - previous))
         discounted_shaping += GAMMA ** orders * (reward - base)
         previous = current
         orders += 1
@@ -253,4 +293,4 @@ def test_discounted_total_and_reward_only_seeded_parity(crossroads_task, cap):
 
     assert (terminated, truncated) == (cap is None, cap is not None)
     assert discounted_shaping == pytest.approx(
-        -initial_potential + GAMMA ** orders * current)
+        weight * (-initial_potential + GAMMA ** orders * current))

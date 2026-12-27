@@ -7,12 +7,13 @@ from pathlib import Path
 from sb3_contrib import MaskablePPO
 from stable_baselines3.common.callbacks import BaseCallback
 
-from .artifacts import policy_digest
+from .artifacts import policy_digest, write_json
 from .episode_schedule import (
     DEFAULT_CURRICULUM, DEFAULT_EPSILON_DECAY_STEPS, DEFAULT_EPSILON_END,
     DEFAULT_EPSILON_START, OpponentCurriculum,
 )
 from .scenario_artifact import save_run
+from .reward_shaping import DEFAULT_GAMMA, TrainingReward
 from .scenario_gym import MaskedScenarioEnv
 from .scenario_manifest import POLICY_KWARGS, interface_record
 from .snapshot_ppo import SnapshotPPO
@@ -24,6 +25,7 @@ class Recorder(BaseCallback):
         self.outcomes = Counter()
         self.legal_actions = 0
         self.actions = [] if capture_actions else None
+        self.reward_steps = []
         self.optimizer_steps = 0
 
     def _on_step(self):
@@ -32,8 +34,10 @@ class Recorder(BaseCallback):
         # mask and read-only converter, before core execution.
         if env.last_action_legal:
             self.legal_actions += 1
-        if self.actions is not None:
-            self.actions.append(int(self.locals["actions"][0]))
+            step = env.last_reward_step
+            self.reward_steps.append(step)
+            if self.actions is not None:
+                self.actions.append(step["action"])
         for info in self.locals["infos"]:
             if info.get("outcome") is not None:
                 self.outcomes[info["outcome"]] += 1
@@ -61,17 +65,22 @@ def _learn(model, recorder, total_timesteps):
 
 def fit(seed, total_timesteps, n_steps, batch_size, *, task,
         cycle_limit=None, curriculum=None, episode_seed_at=None,
-        after_update=None, algorithm_kwargs=None):
+        after_update=None, algorithm_kwargs=None,
+        objective_control_weight=0.0):
     """Run the existing single CPU trainer with optional campaign hooks."""
     if curriculum is None:
         curriculum = DEFAULT_CURRICULUM
+    kwargs = dict(algorithm_kwargs or {})
+    reward = TrainingReward(objective_control_weight,
+                            kwargs.pop("gamma", DEFAULT_GAMMA))
     env = MaskedScenarioEnv(task, cycle_limit, training_seed=seed,
                             episode_seed_at=episode_seed_at,
-                            curriculum=curriculum)
+                            curriculum=curriculum, training_reward=reward)
     algorithm = SnapshotPPO if after_update is not None else MaskablePPO
     model = algorithm("MultiInputPolicy", env, seed=seed, device="cpu",
                       n_steps=n_steps, batch_size=batch_size, verbose=0,
-                      policy_kwargs=POLICY_KWARGS, **(algorithm_kwargs or {}))
+                      policy_kwargs=POLICY_KWARGS, gamma=reward.gamma,
+                      **kwargs)
     model.scenario_interface = interface_record(task)
     recorder = Recorder(capture_actions=episode_seed_at is not None)
     if after_update is not None:
@@ -99,7 +108,8 @@ def _validate_training_config(seed, total_timesteps, n_steps, batch_size,
 def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
           cycle_limit=None, epsilon_start=DEFAULT_EPSILON_START,
           epsilon_end=DEFAULT_EPSILON_END,
-          epsilon_decay_steps=DEFAULT_EPSILON_DECAY_STEPS):
+          epsilon_decay_steps=DEFAULT_EPSILON_DECAY_STEPS,
+          objective_control_weight=0.0):
     _validate_training_config(seed, total_timesteps, n_steps, batch_size,
                               run_dir)
     curriculum = OpponentCurriculum(
@@ -110,7 +120,20 @@ def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
     model, env, recorder, changed = fit(
         seed, total_timesteps, n_steps, batch_size, task=task,
         cycle_limit=cycle_limit, curriculum=curriculum,
+        objective_control_weight=objective_control_weight,
     )
+    manifest = _save_training(
+        run_dir, model, env, recorder, task=task, seed=seed,
+        total_timesteps=total_timesteps, n_steps=n_steps,
+        batch_size=batch_size,
+        changed=changed, cycle_limit=cycle_limit, curriculum=curriculum,
+    )
+    return model, manifest
+
+
+def _save_training(run_dir, model, env, recorder, *, task, seed,
+                   total_timesteps, n_steps, batch_size, changed, cycle_limit,
+                   curriculum):
     optimizer_steps = recorder.optimizer_steps
     manifest = save_run(run_dir, model, seed=seed,
                         total_timesteps=total_timesteps, n_steps=n_steps,
@@ -119,12 +142,18 @@ def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
                         optimizer_updates=optimizer_steps, task=task,
                         cycle_limit=cycle_limit,
                         opponent_policy=curriculum.model_dump(),
-                        episode_resets=env.episode_resets)
+                        episode_resets=env.episode_resets,
+                        training_reward=env.training_reward)
+    write_json(Path(run_dir) / "training.json", {
+        "collected_steps": model.num_timesteps,
+        "training_reward": env.training_reward.record(),
+        "reward_steps": recorder.reward_steps,
+    })
     print(f"manifest={run_dir}/manifest.json steps={model.num_timesteps} "
           f"optimizer_updates={optimizer_steps} epochs={model._n_updates} "
           f"legal={recorder.legal_actions} "
           f"outcomes={dict(recorder.outcomes)}")
-    return model, manifest
+    return manifest
 
 
 def main():
@@ -139,6 +168,8 @@ def main():
     parser.add_argument("--learner-seat", type=int, choices=(0, 1),
                         required=True)
     parser.add_argument("--cycle-limit", type=int)
+    parser.add_argument("--objective-control-weight", type=float, default=0.0,
+                        help="objective-control shaping weight (default: 0)")
     parser.add_argument("--epsilon-start", type=float,
                         default=argparse.SUPPRESS,
                         help="initial scripted movement epsilon (default: 0)")
@@ -155,7 +186,10 @@ def main():
     args["task"] = ScenarioTask.load(
         scenario, learner_seat=seat,
         scenario_dir=Path(scenario_dir) if scenario_dir else None)
-    train(**args)
+    try:
+        train(**args)
+    except ValueError as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":

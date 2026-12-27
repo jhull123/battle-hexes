@@ -196,6 +196,14 @@ existing reward contract.
 
 **Specification:** [17-configure-and-inspect-shaped-training.md](17-configure-and-inspect-shaped-training.md).
 
+**Status: complete.** Both trainers expose objective-control weights and record
+raw reward components and checkpoint provenance. The inspector can show the
+same components without training. Versioned campaigns preflight every loaded
+candidate before validation; historical plans still replay. The
+[completion evidence](evidence/17-configure-and-inspect-shaped-training.md)
+records repeated Crossroads runs, new and historical audit replay, and passing
+server-side checks.
+
 **Objective:** Make shaping tunable and reproducible in both PPO training
 entry points.
 

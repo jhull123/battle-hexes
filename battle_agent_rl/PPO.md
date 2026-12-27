@@ -357,12 +357,35 @@ board. It starts at the first learner decision, goes to zero at core
 completion, and uses the actual final board at an external cutoff, including
 any arrivals. SB3 bootstraps from that cutoff observation.
 
-Omitting the option or passing `None` keeps terminal-only rewards, including
-in the current standalone and campaign commands. Trainer configuration,
-reward traces, and checkpoint provenance are planned for increment 17;
-playing-strength evaluation is planned for increment 18.
+Omitting the option or passing `None` keeps terminal-only rewards.
 See the [completion evidence](../specs/ppo-agent/evidence/16-objective-control-reward-shaping.md)
 for seeded reward parity and the cutoff bootstrap test.
+
+## Configure and inspect shaped training (increment 17 complete)
+
+Set `--objective-control-weight` on `scenario_train` or set the top-level
+`"objective_control_weight"` in campaign JSON. Both accept finite weights
+in `[0, 1]` and default to `0` (terminal-only). Weight `1` recovers the
+original unit-scale shaping term. Both commands use PPO's discount of `0.99`.
+
+```sh
+run="$(mktemp -d /tmp/opencode/ppo-shaped.XXXXXX)/run"
+python -m battle_agent_rl.ppo.scenario_train --scenario d_day_crossroads --learner-seat 1 --seed 23 --objective-control-weight 0.5 --run-dir "$run"
+python -m battle_agent_rl.ppo.scenario_inspection --scenario d_day_crossroads --learner-seat 1 --seed 17 --policy hold --opponent-policy hold --cycle-limit 2 --objective-control-weight 0.5
+```
+
+Both trainers write `training.json` with `training_reward` and one
+`reward_steps` row per accepted order. The row separates base and shaping
+rewards and gives the raw Gym total before any vector cast or SB3 cutoff
+bootstrap. Explicitly passing the inspector flag, even at `0`, shows those
+same components without training.
+
+New campaign plans declare their format and reward settings; checkpoint
+manifests store the settings under `training.reward`. Validation checks every
+candidate's loaded discount before playing. Historical unversioned plans and
+the frozen serving checkpoint remain usable. See the
+[verification and campaign commands](../specs/ppo-agent/evidence/17-configure-and-inspect-shaped-training.md).
+Increment 18 owns the strength comparison.
 
 ## Local Crossroads play and resume (increment 10 complete)
 

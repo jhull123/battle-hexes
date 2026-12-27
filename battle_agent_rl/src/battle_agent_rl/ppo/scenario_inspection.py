@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from .decision_audit import audit_decision
+from .reward_shaping import RewardShaper, TrainingReward
 from .scenario_controllers import CONTROLLER_IDS
 from .scenario_environment import ScenarioEnvironment
 from .scenario_task import ScenarioTask
@@ -62,7 +63,8 @@ def _configuration_record(env, seed, policy_seed, policy):
 
 
 def inspect(task, seed=0, policy="random", opponent_policy="random",
-            cycle_limit=None, policy_seed=None, output=print):
+            cycle_limit=None, policy_seed=None, output=print, *,
+            training_reward=None):
     """Print deterministic JSON lines with provenance and live events."""
     if policy not in CONTROLLER_IDS or opponent_policy not in CONTROLLER_IDS:
         raise ValueError("Inspection requires random, hold or scripted-live")
@@ -73,10 +75,16 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
     def emit(kind, **values):
         output(json.dumps({"kind": kind, **values}, sort_keys=True))
 
-    emit("configuration", **_configuration_record(
-        env, seed, policy_seed, policy))
+    config = _configuration_record(env, seed, policy_seed, policy)
+    shaper = None
+    if training_reward is not None:
+        shaper = RewardShaper(training_reward)
+        config["training_reward"] = training_reward.record()
+    emit("configuration", **config)
     transition = env.reset(seed, learner_policy=policy)
     audit_decision(env, transition)
+    if shaper is not None:
+        shaper.reset(transition, env.binding)
     emit("reset", core_player_order=[p.name for p in env.game.players],
          **_result_record(transition))
     bound = len(task.spec.learner_ids) * env.cycle_limit
@@ -88,7 +96,11 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
              **_state_record(env, transition))
         transition = env.step(action)
         audit_decision(env, transition)
-        emit("transition", **_result_record(transition))
+        record = _result_record(transition)
+        if shaper is not None:
+            record.update(shaper.step(
+                transition, env.binding, env.decision_count, action))
+        emit("transition", **record)
     emit("ending", **{**_state_record(env, transition),
                       **_result_record(transition)})
     return transition
@@ -108,11 +120,20 @@ def main():
                         default="random")
     parser.add_argument("--cycle-limit", type=int)
     parser.add_argument("--expect-ending", choices=("completed", "cutoff"))
+    parser.add_argument("--objective-control-weight", type=float,
+                        help="trace reward components using this weight")
     args = parser.parse_args()
+    settings = None
+    if args.objective_control_weight is not None:
+        try:
+            settings = TrainingReward(args.objective_control_weight)
+        except ValueError as error:
+            parser.error(str(error))
     task = ScenarioTask.load(args.scenario, learner_seat=args.learner_seat,
                              scenario_dir=args.scenario_dir)
     final = inspect(task, args.seed, args.policy, args.opponent_policy,
-                    args.cycle_limit, args.policy_seed)
+                    args.cycle_limit, args.policy_seed,
+                    training_reward=settings)
     ending = "completed" if final.terminated else "cutoff"
     if args.expect_ending and ending != args.expect_ending:
         parser.exit(1, f"Expected {args.expect_ending}, got {ending}\n")

@@ -1,9 +1,8 @@
 """Thin optional Gymnasium boundary over the scenario environment."""
 
-from numbers import Real
-
 import gymnasium as gym
 
+from .reward_shaping import RewardShaper, TrainingReward, unit_interval
 from .scenario_controllers import SCRIPTED_LIVE
 from .scenario_environment import ScenarioEnvironment
 
@@ -13,16 +12,16 @@ class MaskedScenarioEnv(gym.Env):
 
     def __init__(self, task, cycle_limit=None, opponent_policy="random",
                  training_seed=0, *, episode_seed_at=None, curriculum=None,
-                 objective_control_gamma: float | None = None):
+                 objective_control_gamma: float | None = None,
+                 training_reward: TrainingReward | None = None):
         super().__init__()
         if objective_control_gamma is not None:
-            if (isinstance(objective_control_gamma, bool)
-                    or not isinstance(objective_control_gamma, Real)
-                    or not 0 <= objective_control_gamma <= 1):
-                raise ValueError("objective_control_gamma must be in [0, 1]")
-            objective_control_gamma = float(objective_control_gamma)
-        self._objective_control_gamma = objective_control_gamma
-        self._objective_potential = 0.0
+            if training_reward is not None:
+                raise ValueError("Specify only one training reward setting")
+            training_reward = TrainingReward(1.0, unit_interval(
+                objective_control_gamma, "objective_control_gamma"))
+        self.training_reward = training_reward or TrainingReward()
+        self._reward_shaper = RewardShaper(self.training_reward)
         self.game_env = ScenarioEnvironment(task, cycle_limit, opponent_policy)
         self.observation_space = task.observation_space()
         self.action_space = task.action_space()
@@ -34,10 +33,10 @@ class MaskedScenarioEnv(gym.Env):
         self.episode_seeds = []
         self.episodes = []
         self.last_action_legal = False
+        self.last_reward_step = None
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
-        self._objective_potential = 0.0
         if seed is not None:
             self.action_space.seed(seed)
         episode_seed = self._game_seed(seed)
@@ -45,12 +44,11 @@ class MaskedScenarioEnv(gym.Env):
                   if self._curriculum is None
                   else self._reset_curriculum(episode_seed))
         self.episode_seeds.append(episode_seed)
+        self._reward_shaper.reset(result, self.game_env.binding)
         # Gym reset has no ending flags. Do not let a rollout collector predict
         # on an episode that core already completed during the opening turn.
         if result.terminated or result.truncated:
             raise RuntimeError("Reset ended before a learner decision")
-        if self._objective_control_gamma is not None:
-            self._objective_potential = self._potential(result.observation)
         return result.observation, {
             **result.info, "episode_seed": episode_seed}
 
@@ -95,27 +93,11 @@ class MaskedScenarioEnv(gym.Env):
                 decisions=result.info["decision_count"],
                 outcome=result.info["outcome"],
             )
-        reward = float(result.reward)
-        gamma = self._objective_control_gamma
-        if gamma is not None:
-            # A cutoff retains the live board for SB3's value bootstrap.
-            next_potential = (0.0 if result.terminated
-                              else self._potential(result.observation))
-            reward += gamma * next_potential - self._objective_potential
-            self._objective_potential = next_potential
-        return (result.observation, reward, result.terminated,
-                result.truncated, dict(result.info))
-
-    def _potential(self, observation):
-        control = observation["objective_control"]
-        if not control.size:
-            return 0.0
-        # The configured scoring side gets occupied objectives; the other
-        # side gets the rest. The score tracker may not have caught up yet.
-        scoring_margin = (2 * int(control.sum()) - control.size) / control.size
-        binding = self.game_env.binding
-        return (scoring_margin if binding.scoring_player is binding.learner
-                else -scoring_margin)
+        # Keep the raw adapter result available after an automatic reset.
+        self.last_reward_step = self._reward_shaper.step(
+            result, self.game_env.binding, self.accepted_orders, action)
+        return (result.observation, self.last_reward_step["reward"],
+                result.terminated, result.truncated, dict(result.info))
 
     def action_masks(self):
         return self.game_env.action_masks()
