@@ -143,3 +143,24 @@ def test_all_airborne_eliminated_is_not_a_fabricated_german_win(env):
         transition = finish_cycle(env)
     assert transition.terminated and transition.reward == 1
     assert transition.info["core_reason"] == "objective_control"
+
+
+def test_cycle_boundary_follows_arrivals_even_with_empty_airborne(
+        crossroads_task):
+    by_cycle = {}
+
+    def observe(binding, boundary):
+        if boundary == "cycle_start":
+            cycle = binding.game.turn_number
+            assert cycle not in by_cycle
+            by_cycle[cycle] = [group.entered
+                               for group in binding.reinforcement_groups]
+
+    env = ScenarioEnvironment(crossroads_task, opponent_policy="hold",
+                              observe_boundary=observe)
+    env.reset(0)
+    env.game.board.remove_units(env.binding.slots[5:])
+    finish_cycle(env)
+    transition = finish_cycle(env)
+    assert [o["role"] for o in transition.info["orders"]] == ["learner"]
+    assert by_cycle == {1: [False], 2: [False], 3: [True]}

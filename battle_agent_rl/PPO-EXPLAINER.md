@@ -25,7 +25,11 @@ experimental 9×9 game. The Crossroads policy uses SB3 2.8.0 and was
 evaluated with the x86_64 CPU runtime. The playable release is complete; see
 [Schedule 2](../specs/ppo-agent/playable-player-schedule.md) for the evidence.
 Increment 14 adds the same opponent curriculum to standalone and campaign
-training. Browser games still use the evaluated Crossroads checkpoint.
+training. Increment 15 tested it on fresh Crossroads games. The
+[comparison](../specs/ppo-agent/evidence/15-crossroads-curriculum-evaluation.md)
+did not establish that decaying epsilon plays better than keeping it fixed.
+Scripted Wehrmacht still won more often than either training group.
+Browser games still use the evaluated 09c checkpoint.
 
 ## The basic loop
 
@@ -127,7 +131,12 @@ doesn't. If the last training order ends a game and immediately starts another,
 the saved checkpoint records that reset too. Evaluation always uses zero
 epsilon for scripted play. See the
 [training commands](PPO.md#opponent-curriculum-increment-14-complete).
-Whether the curriculum improves playing strength is a separate experiment.
+The [Crossroads experiment](PPO.md#crossroads-curriculum-comparison-increment-15-complete)
+compared decay with fixed epsilon `0.25` across three training seeds. Each
+run chose its checkpoint on validation games, then played separate games
+against scripted Airborne at epsilon zero. Decay won a few more games overall,
+but the difference varied across training seeds and could also be explained
+by game-seed variation.
 
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.

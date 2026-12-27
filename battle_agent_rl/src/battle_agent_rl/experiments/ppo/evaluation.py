@@ -43,7 +43,7 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
     return rows, audit, None
 
 
-def validate_campaign(run, runtime):
+def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):
     start = perf_counter()
     training = read_training(run)
     directory = run.validation_destination()
@@ -56,16 +56,16 @@ def validate_campaign(run, runtime):
     for identity in training["candidates"]:
         model, _ = run.load_checkpoint(identity, identity["path"])
         rows, _, error = _evaluate(
-            run, model, identity, seeds, VALIDATION_OPPONENTS, (PPO,),
+            run, model, identity, seeds, opponents, (PPO,),
         )
         write_json(directory / f'games-{identity["steps"]:09d}.json',
                    {"checkpoint": identity, "games": rows, "error": error})
         if error:
             raise ValueError(f"Validation failed: {error}")
         rankings.append(validation_result(
-            identity, rows, seeds, VALIDATION_OPPONENTS,
+            identity, rows, seeds, opponents,
         ))
-    ranking = rank_validation(rankings)
+    ranking = rank_validation(rankings, include_random="random" in opponents)
     write_json(directory / "report.json", {
         "plan_sha256": run.plan_sha256, "ranking": ranking, "runtime": runtime,
         "seconds": perf_counter() - start,

@@ -27,11 +27,11 @@ def candidate_path(steps):
     return f"candidates/step-{steps:09d}"
 
 
-def _read_json(path):
+def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _write_once(path, record):
+def write_once(path, record):
     with path.open("x", encoding="utf-8") as handle:
         json.dump(record, handle, indent=2, sort_keys=True)
         handle.write("\n")
@@ -84,7 +84,7 @@ class CampaignRun:
             raise ValueError("Campaign training is not complete")
         config = CampaignConfig.model_validate_json(config_path.read_bytes())
         raw = (root / "scenario.json").read_bytes()
-        plan = _read_json(plan_path)
+        plan = read_json(plan_path)
         task = _task(config, raw)
         if (plan["config"] != config.model_dump()
                 or plan["protocol"] != config.protocol
@@ -150,14 +150,14 @@ class CampaignRun:
         freeze = {"plan_sha256": self.plan_sha256,
                   "selected_path": SELECTED,
                   "checkpoint": winner, "validation_ranking": ranking}
-        _write_once(self.root / "freeze.json", freeze)
+        write_once(self.root / "freeze.json", freeze)
         return freeze
 
     def frozen_checkpoint(self, candidates):
         path = self.root / "freeze.json"
         if not path.is_file():
             raise ValueError("Held-out evaluation requires a frozen selection")
-        freeze = _read_json(path)
+        freeze = read_json(path)
         chosen, ranking = freeze["checkpoint"], freeze["validation_ranking"]
         if (freeze["plan_sha256"] != self.plan_sha256
                 or freeze["selected_path"] != SELECTED

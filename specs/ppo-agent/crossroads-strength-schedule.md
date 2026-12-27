@@ -113,6 +113,15 @@ executes legal orders and produces updated, reloadable checkpoint weights.
 
 **Specification:** [15-evaluate-stochastic-scripted-curriculum.md](15-evaluate-stochastic-scripted-curriculum.md).
 
+**Status: complete.** Three paired model seeds produced six frozen
+selections from 576 validation games. All 512 held-out games completed and
+24 audit games replayed exactly. Decay versus fixed epsilon was
+**inconclusive** (+0.021 match points per game, paired 95% interval
+[−0.0208, +0.0625]). Both arms trailed scripted Wehrmacht. The
+[completion evidence](evidence/15-crossroads-curriculum-evaluation.md)
+includes objective control and reproducible reports. The 09c serving
+checkpoint remains in place.
+
 **Objective:** Establish whether gradually increasing opponent strength
 improves Crossroads playing strength.
 

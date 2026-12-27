@@ -307,6 +307,44 @@ The [campaign configuration and evidence](campaigns/ppo/09-crossroads) include
 the reloadable checkpoint under `selected/`. The same artifact powers the
 local frozen Crossroads player.
 
+## Crossroads curriculum comparison (increment 15 complete)
+
+The [predeclared experiment](../specs/ppo-agent/15-evaluate-stochastic-scripted-curriculum.md)
+pairs three model seeds across two training schedules: decay from epsilon
+`1` to `0` over 4,096 accepted orders, and fixed epsilon `0.25`. Each run
+trains for 8,192 orders. Validation selects one checkpoint per run against
+scripted Airborne at epsilon `0`; the held-out stage uses a separate game
+seed range and adds the serving checkpoint and scripted Wehrmacht.
+
+The [held-out result](../specs/ppo-agent/evidence/15-crossroads-curriculum-evaluation.md)
+was **inconclusive**: decay gained 0.021 match points per game over fixed
+epsilon (paired 95% interval [−0.0208, +0.0625]). Both training arms trailed
+scripted Wehrmacht. All 512 held-out games completed and all 24 retained
+audit games replayed exactly.
+
+From the repository root, use the
+[pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete):
+
+```sh
+run="$(mktemp -d /tmp/opencode/crossroads-15.XXXXXX)/run"
+comparison() {
+    python -m battle_agent_rl.experiments.ppo.curriculum_comparison \
+        "$@" --run-dir "$run"
+}
+comparison train
+comparison validate
+comparison held-out
+comparison held-out --replay-audit
+comparison report
+```
+
+The experiment plan binds the six training plans. The experiment freeze
+binds all six selections before held-out play. `held-out/report.txt` shows
+the paired outcomes, margins, objective control by cycle and training
+outcomes by realized epsilon. `report` regenerates the summary from the
+retained game and training records. The serving bundle remains the 09c
+checkpoint.
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order

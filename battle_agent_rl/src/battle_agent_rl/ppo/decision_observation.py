@@ -12,11 +12,8 @@ def observation(binding, pending, active=True):
     result = _unit_arrays(binding)
     result.update(_board_arrays(board))
     result["pending"] = pending_flags(binding, pending, active)
-    result["objective_control"] = np.array([
-        any(binding.scoring_player.owns(u)
-            for u in board.get_units_at(*coords))
-        for coords in binding.objective_coords
-    ], dtype=np.int8)
+    result["objective_control"] = np.array(objective_control(binding),
+                                           dtype=np.int8)
     result["scores"] = np.array([
         game.get_score_tracker().get_score(player)
         for player in (binding.learner, binding.opponent)
@@ -26,6 +23,16 @@ def observation(binding, pending, active=True):
         [max(0, binding.spec.turn_limit + 1 - game.turn_number)],
         dtype=np.int32)
     return result
+
+
+def objective_control(binding):
+    """Return scoring-side occupation bits in scenario objective order."""
+    board = binding.game.board
+    return [
+        int(any(binding.scoring_player.owns(unit)
+                for unit in board.get_units_at(*coords)))
+        for coords in binding.objective_coords
+    ]
 
 
 def _unit_arrays(binding):
