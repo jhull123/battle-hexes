@@ -178,8 +178,9 @@ def test_exact_checkpoint_bounds_not_gym_approximate_equality(
         ScenarioPolicy(initialized_scenario_model, crossroads_task)
 
 
+@pytest.mark.parametrize("gamma", [None, 0.99])
 def test_terminal_opening_reset_cannot_trigger_empty_mask_prediction(
-        small_scenario, monkeypatch):
+        small_scenario, monkeypatch, gamma):
     import random
     payload = small_scenario.model_dump(mode="json")
     payload["hex_data"] = [c for c in payload["hex_data"]
@@ -190,7 +191,7 @@ def test_terminal_opening_reset_cannot_trigger_empty_mask_prediction(
     payload["objectives"] = [{"coords": [3, 0], "points": 1, "type": "occupy"}]
     task = ScenarioTask(small_scenario.model_validate(payload), 1)
     monkeypatch.setattr(random.Random, "choice", lambda rng, legal: 21)
-    env = MaskedScenarioEnv(task)
+    env = MaskedScenarioEnv(task, objective_control_gamma=gamma)
     with pytest.raises(RuntimeError, match="Reset ended"):
         env.reset(seed=0)
     assert env.game_env.game.get_game_status().state == "completed"

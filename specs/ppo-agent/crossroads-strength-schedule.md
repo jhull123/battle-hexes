@@ -166,6 +166,12 @@ reinforcement potential) and combat-power shaping are outside this scope.
 
 **Specification:** [16-objective-control-reward-shaping.md](16-objective-control-reward-shaping.md).
 
+**Status: complete.** The Gym training adapter supports opt-in shaping
+from live objective control and defaults to terminal-only rewards. The
+[completion evidence](evidence/16-objective-control-reward-shaping.md)
+verifies both seats, discounted totals, reward-only parity and SB3's
+bootstrap from the post-arrival cutoff observation. Server-side checks pass.
+
 **Objective:** Give PPO meaningful feedback when control improves or worsens
 during a game.
 
