@@ -77,8 +77,10 @@ Add a keyword-only `objective_control_gamma: float | None = None` option to
 and out-of-range values at construction. An enabled caller must pass the same
 `gamma` to SB3-Contrib `MaskablePPO`; do not introduce a separate discount
 default. Keep the existing Gym reset and step tuples and float reward type.
-There is no new CLI flag, campaign setting, checkpoint field or `info` field
-in this increment.
+The shaping weight is fixed at 1 when enabled. The `gamma` option is the PPO
+discount, not a tuning knob for shaping strength. Increment 17 adds a tunable
+weight, with zero selecting the terminal-only baseline. There is no new CLI
+flag, campaign setting, checkpoint field or `info` field in this increment.
 
 ## 5. Acceptance Criteria
 
@@ -93,8 +95,11 @@ in this increment.
   attempt, and an explicit or automatic reset starts with its own potential.
 - **AC-003:** True win/loss/draw transitions use `-phi_before` for shaping and
   keep their respective base reward. A completion on the cap is terminal.
-  A genuine cutoff retains its nonzero potential and passes its final
-  observation through vectorized auto-reset for SB3 bootstrapping.
+  For a genuine cutoff, use a second-seat learner and a reinforcement arrival
+  during the final wrap that changes objective control. Verify that shaping
+  uses the nonzero post-arrival potential and that SB3 bootstraps from that
+  same cutoff observation through vectorized auto-reset, not the pre-wrap
+  board, a later learner decision, or the reset observation.
 - **AC-004:** For `T` accepted orders, the discounted sum of shaping terms
   equals `-Phi(s_0) + gamma**T * Phi(s_T)` within floating-point tolerance,
   using zero for `Phi(s_T)` only at true termination. Verify this for both a
@@ -114,9 +119,12 @@ adds `gamma * V(final_observation)` once at cutoff and never at core completion.
 The discounted differences telescope at true completion to a constant given
 the starting state. This provides intermediate feedback without adding a
 second objective to the discounted episode return. At an external cutoff the
-remainder is retained: with a shaped continuation value `V(s) - Phi(s)`,
-bootstrapping cancels that remainder. No extra correction belongs in the
-environment. With `gamma < 1`, unchanged control gives `(gamma - 1) * Phi`;
+remainder is retained. Bootstrapping cancels it exactly if the value used is
+the corresponding shaped continuation value `V(s) - Phi(s)`. The actual
+cutoff observation can precede the next learner decision, so exact
+cancellation is not guaranteed by the learned critic's estimate. Keep the
+existing cutoff bootstrap without advancing the game or adding an environment
+correction. With `gamma < 1`, unchanged control gives `(gamma - 1) * Phi`;
 a hold is not a special case.
 
 ## 8. Dependencies & External Integrations
