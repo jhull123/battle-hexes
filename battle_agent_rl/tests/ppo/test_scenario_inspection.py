@@ -9,8 +9,10 @@ import sys
 import pytest
 
 from battle_agent_rl.ppo.decision_audit import audit_decision
+from battle_agent_rl.ppo.reward_shaping import TrainingReward
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 from battle_agent_rl.ppo.scenario_inspection import inspect
+from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 
 
 @pytest.mark.parametrize("policy,opponent,cap", [
@@ -58,6 +60,32 @@ def test_inspector_audit_detects_stale_live_inputs(crossroads_task):
         audit_decision(env, transition)
 
 
+@pytest.mark.parametrize("weight,cap", [(0, 2), (0.5, 2), (0.5, None)])
+def test_inspection_reward_matches_adapter(crossroads_task, weight, cap):
+    settings = TrainingReward(weight)
+    lines = []
+    final = inspect(crossroads_task, seed=17, policy="hold",
+                    opponent_policy="hold", cycle_limit=cap,
+                    training_reward=settings, output=lines.append)
+    records = [json.loads(line) for line in lines]
+    assert records[0]["training_reward"] == settings.record()
+    assert records[-1]["reward"] == final.reward
+    assert "accepted_order" not in records[1]
+    assert "accepted_order" not in records[-1]
+
+    env = MaskedScenarioEnv(crossroads_task, cap, opponent_policy="hold",
+                            training_reward=settings)
+    env.reset(seed=17)
+    decisions = (row for row in records if row["kind"] == "decision")
+    transitions = (row for row in records if row["kind"] == "transition")
+    for decision, transition in zip(decisions, transitions, strict=True):
+        _, reward, *_ = env.step(decision["action"])
+        assert transition["reward"] == reward
+        assert {key: transition[key] for key in env.last_reward_step} == (
+            env.last_reward_step
+        )
+
+
 @pytest.mark.parametrize("opponent", ["hold", "scripted-live"])
 def test_cli_without_gym_or_trainer_and_expected_ending(opponent):
     root = Path(__file__).resolve().parents[3]
@@ -77,6 +105,7 @@ runpy.run_module('battle_agent_rl.ppo.scenario_inspection',
     command = [sys.executable, "-c", script, "--scenario", "d_day_crossroads",
                "--learner-seat", "1", "--seed", "0", "--policy", "hold",
                "--opponent-policy", opponent, "--cycle-limit", "1",
+               "--objective-control-weight", "0.5",
                "--expect-ending", "cutoff"]
     environment = {**os.environ, "PYTHONPATH": os.pathsep.join([
         str(root / "battle_agent_rl/src"),

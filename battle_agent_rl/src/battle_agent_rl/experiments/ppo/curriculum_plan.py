@@ -146,7 +146,7 @@ def _plan_record(runs, runtime):
     return {
         "protocol": PROTOCOL, "runtime": runtime,
         "runs": {
-            name: {"config": run.config.model_dump(),
+            name: {"config": run.plan_config(),
                    "plan_sha256": run.plan_sha256,
                    "arm": name.split("-")[0],
                    "model_seed": run.config.model_seed}

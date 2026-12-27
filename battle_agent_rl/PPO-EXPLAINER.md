@@ -380,7 +380,10 @@ fire defensively during that intervening Airborne turn. Core handles blocked
 entry, retries, movement resets, and fire readiness.
 
 Airborne scores occupied objectives; Wehrmacht scores the rest, even empty
-ones. Scores reflect current control, not accumulated captures.
+ones. Scores reflect current control, not accumulated captures. Core scoring
+and PPO read the same live occupancy query. That query distinguishes empty
+objectives from Wehrmacht-held objectives; both still give PPO an Airborne
+occupation bit of zero.
 
 | Core result | Base PPO reward |
 | --- | --- |
@@ -408,15 +411,18 @@ of objectives. For example, if Airborne occupies one of three objectives,
 Wehrmacht gets credit for two and its potential is `(2 - 1) / 3 = 1/3`.
 
 After an order and the phases it triggers, multiply the new potential by PPO's
-discount factor and subtract the old potential. The first comparison starts
-after opening play. At a real ending the new potential is zero; at a cutoff
-it comes from the board where play stopped, including any arrivals. PPO uses
-that cutoff observation to estimate future reward. A hold with unchanged
-control can still have a small shaping term because the new potential is
-discounted.
+discount factor and subtract the old potential. Multiply that difference by
+the shaping weight before adding it to the base reward. The first comparison
+starts after opening play. At a real ending the new potential is zero; at a
+cutoff it comes from the board where play stopped, including any arrivals. A
+hold with unchanged control can still have a small shaping term because the new
+potential is discounted.
 
-The standalone and campaign commands still use terminal-only rewards.
-Trainer settings for shaping are planned for increment 17.
+Both [training commands](PPO.md#configure-and-inspect-shaped-training-increment-17-complete)
+default to weight zero and allow weights up to one. Their logs show the base
+reward, the shaping term, and their sum for each accepted order. The seeded
+inspector can show the same breakdown. PPO estimates future reward from
+the cutoff observation separately; that estimate isn't included in the logs.
 
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final

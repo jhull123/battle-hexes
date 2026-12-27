@@ -43,18 +43,34 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
     return rows, audit, None
 
 
+def _validation_models(run, training):
+    candidates = training["candidates"]
+    if run.training_reward is not None:
+        # Complete preflight for every loaded archive before any game starts.
+        return [_load_candidate(run, identity, training)
+                for identity in candidates]
+    for identity in candidates:
+        manifest = run.checkpoint_manifest(identity, identity["path"])
+        check_checkpoint_resets(identity, manifest, training)
+    return ((identity, run.load_checkpoint(identity, identity["path"])[0])
+            for identity in candidates)
+
+
+def _load_candidate(run, identity, training):
+    model, manifest = run.load_checkpoint(identity, identity["path"])
+    check_checkpoint_resets(identity, manifest, training)
+    return identity, model
+
+
 def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):
     start = perf_counter()
     training = read_training(run)
     directory = run.validation_destination()
-    for identity in training["candidates"]:
-        manifest = run.checkpoint_manifest(identity, identity["path"])
-        check_checkpoint_resets(identity, manifest, training)
+    models = _validation_models(run, training)
     directory.mkdir()
     seeds = run.config.validation_seeds
     rankings = []
-    for identity in training["candidates"]:
-        model, _ = run.load_checkpoint(identity, identity["path"])
+    for identity, model in models:
         rows, _, error = _evaluate(
             run, model, identity, seeds, opponents, (PPO,),
         )

@@ -14,12 +14,12 @@ from battle_agent_rl.experiments.ppo.config import (
     ALGORITHM, PPO, CampaignConfig,
 )
 from battle_agent_rl.experiments.ppo.games import play_game
-from battle_agent_rl.experiments.ppo import store
+from battle_agent_rl.experiments.ppo import evaluation, store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
 from battle_agent_rl.ppo.scenario_train import fit
 from battle_agent_rl.ppo.scenario_artifact import (
-    read_manifest, validate_artifact,
+    MaskablePPO, read_manifest, validate_artifact,
 )
 from battle_agent_rl.ppo.scenario_gym import MaskedScenarioEnv
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
@@ -78,10 +78,13 @@ def _check_editor_training(directory):
     assert plan["interface"]["slot_ids"] == [
         "Scout", "Support", "Guard", "Reserve"]
     assert plan["protocol"]["version"] == 2
+    assert plan["plan_format_version"] == 1
     schedule = plan["config"]["opponent_schedule"]
     assert schedule["epsilon_start"] == schedule["epsilon_end"] == 0
     assert schedule["epsilon_decay_steps"] == 1
     training = _read(directory, "training.json")
+    assert plan["training_reward"] == training["training_reward"]
+    assert training["training_reward"]["objective_control_weight"] == 0
     assert training["accepted_orders"] == training["collected_steps"] == 32
     candidates = training["candidates"]
     assert [c["steps"] for c in candidates] == [16, 32]
@@ -120,6 +123,15 @@ def _assert_frozen_reset_disagreement_refused(path, directory):
     episodes[-1]["decisions"] += 1
     for episode in episodes[1:]:
         episode["accepted_orders_at_reset"] -= 1
+    rows = iter(training["reward_steps"])
+    for episode in episodes:
+        base = {"win": 1, "loss": -1}.get(episode["outcome"], 0)
+        for index in range(episode["decisions"]):
+            end = index + 1 == episode["decisions"]
+            terminal = end and episode["outcome"] is not None
+            reward = base if terminal else 0
+            next(rows).update(terminated=terminal, base_reward=reward,
+                              reward=reward)
     write_json(log, training)
     for flags in ((), ("--replay-audit",)):
         _cli(path, directory, "held-out", *flags,
@@ -172,11 +184,88 @@ def test_editor_workflow_and_immutable_freeze(river_campaign):
     ("held_out_seeds", "5:5", "distinct"),
     ("n_steps", 12, "whole rollouts"),
     ("training_seeds", "50000:50032", "possible reset"),
+    *(("objective_control_weight", value, "objective_control_weight")
+      for value in (True, "0.5", None, -0.1, 1.1, float("nan"), float("inf"))),
 ])
 def test_campaign_plan_validation(river_campaign, field, value, message):
     _, _, config = river_campaign
     with pytest.raises(ValueError, match=message):
         CampaignConfig.model_validate({**config, field: value})
+
+
+@pytest.mark.parametrize("changes", [
+    {"training_reward": None}, {"plan_format_version": True},
+    {"plan_format_version": 2},
+])
+def test_new_plan_requires_explicit_reward_descriptor(river_campaign, changes):
+    path, directory, _ = river_campaign
+    CampaignRun.start(directory, path, {})
+    plan = _read(directory, "plan.json")
+    if "training_reward" in changes:
+        assert plan["training_reward"]["objective_control_weight"] == 0
+        del plan["training_reward"]
+    else:
+        plan.update(changes)
+    write_json(directory / "plan.json", plan)
+
+    with pytest.raises(ValueError, match="reward descriptor|plan format"):
+        CampaignRun.open(directory, path)
+
+
+def test_loaded_gamma_preflight_before_any_games(river_campaign, monkeypatch):
+    path, directory, config = river_campaign
+    config["objective_control_weight"] = 0.5
+    write_json(path, config)
+    _cli(path, directory, "train")
+    run = CampaignRun.open(directory, path)
+    record = _read(directory, "training.json")
+    first, second = record["candidates"]
+    for candidate in (first, second):
+        manifest = run.checkpoint_manifest(candidate, candidate["path"])
+        assert manifest["training"]["reward"] == record["training_reward"]
+
+    def fail_if_played(*args, **kwargs):
+        pytest.fail("An evaluation game began before preflight passed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(evaluation, "play_game", fail_if_played)
+        _alter_loaded_gamma(patch, directory / second["path"])
+        with pytest.raises(ValueError, match="gamma"):
+            evaluation.validate_campaign(run, {})
+    assert not (directory / "validation").exists()
+
+    _cli(path, directory, "validate")
+    with monkeypatch.context() as patch:
+        patch.setattr(evaluation, "play_game", fail_if_played)
+        _alter_loaded_gamma(patch, directory / "selected")
+        for replay in (False, True):
+            with pytest.raises(ValueError, match="gamma"):
+                evaluation.held_out_campaign(run, {}, replay_audit=replay)
+    assert not (directory / "held-out").exists()
+    _cli(path, directory, "held-out")
+    assert "Replayed 24" in _cli(path, directory, "held-out", "--replay-audit")
+
+
+def _alter_loaded_gamma(patch, directory):
+    load = MaskablePPO.load
+
+    def load_with_bad_gamma(archive, **kwargs):
+        model = load(archive, **kwargs)
+        if Path(archive).parent == directory:
+            model.gamma = 0.5
+        return model
+
+    patch.setattr(MaskablePPO, "load", staticmethod(load_with_bad_gamma))
+
+
+def test_validation_rejects_misaligned_reward_row(river_campaign):
+    path, directory, _ = river_campaign
+    _cli(path, directory, "train")
+    record = _read(directory, "training.json")
+    record["reward_steps"][0]["action"] += 1
+    write_json(directory / "training.json", record)
+    _cli(path, directory, "validate", error="Misaligned reward row")
+    assert not (directory / "validation").exists()
 
 
 def test_exact_scenario_pin_precedes_training(river_campaign):

@@ -9,6 +9,7 @@ from pydantic import (
 from battle_agent_rl.ppo.episode_schedule import (
     OpponentCurriculum, OpponentSchedule,
 )
+from battle_agent_rl.ppo.reward_shaping import DEFAULT_GAMMA, unit_interval
 from battle_agent_rl.ppo.scenario_controllers import (
     CONTROLLER_IDS, MOVEMENT_SEED_FORMAT, SCRIPTED_LIVE,
 )
@@ -24,7 +25,7 @@ BOOTSTRAP_SEED = 0
 BOOTSTRAP_SAMPLES = 10_000
 AUDIT_SEED_COUNT = 3
 ALGORITHM = {
-    "learning_rate": 0.0003, "gamma": 0.99, "gae_lambda": 0.95,
+    "learning_rate": 0.0003, "gamma": DEFAULT_GAMMA, "gae_lambda": 0.95,
     "n_epochs": 10, "clip_range": 0.2, "ent_coef": 0.0, "vf_coef": 0.5,
     "max_grad_norm": 0.5, "normalize_advantage": True, "target_kl": None,
 }
@@ -82,6 +83,12 @@ class CampaignConfig(BaseModel):
     validation_seeds: list[int]
     held_out_seeds: list[int]
     opponent_schedule: OpponentCurriculum | OpponentSchedule
+    objective_control_weight: float = 0.0
+
+    @field_validator("objective_control_weight", mode="before")
+    @classmethod
+    def validate_weight(cls, value):
+        return unit_interval(value, "objective_control_weight")
 
     @field_validator("opponent_schedule", mode="before")
     @classmethod

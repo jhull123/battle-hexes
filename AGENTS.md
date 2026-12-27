@@ -136,6 +136,13 @@ adding or modifying code, samples, and tests:
   backend/frontend changes that do not alter scenario file properties. Prefer
   skipping it in those cases to keep context and token usage focused on the task.
 
+## Documentation examples
+
+Copy-paste shell examples must work with only their stated prerequisites.
+Don’t rely on tool-specific or pre-existing scratch directories. Use
+`mktemp -d` under `${TMPDIR:-/tmp}` and check that it succeeds before deriving
+output paths. Verify changed examples in a clean shell.
+
 ## Specification docs
 
 - Place all implementation/design specs in the repository `specs/` directory (use a feature-specific subdirectory when helpful).

@@ -1,15 +1,18 @@
 """Exact public inputs audited against real core state and transitions."""
 
 import numpy as np
+import pytest
 
 from battle_hexes_core.game.movement import MovementCalculator
 from battle_hexes_core.scoring.objective_scorer import ObjectiveScorer
+from battle_hexes_core.unit.faction import Faction
 
 from battle_agent_rl.ppo.decision_actions import (
     action_mask, pending_at_movement_start,
 )
 from battle_agent_rl.ppo.decision_contract import observation_space
 from battle_agent_rl.ppo.decision_observation import observation
+from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
 
 def test_concrete_spaces_and_dtypes_remain_the_08_contract(german_decision):
@@ -103,6 +106,31 @@ def test_stacks_elimination_readiness_and_uncomputed_scores(german_decision):
     assert obs["scores"].tolist() == [3, 0]  # Encoding does not score.
     ObjectiveScorer().recalculate_scenario_victory(b.game)
     assert observation(b, pending)["scores"].tolist() == [2, 1]
+
+
+def test_objective_bits_follow_scenario_order_not_board_order(crossroads_task):
+    scenario = crossroads_task.scenario
+    first, middle, last = scenario.objectives
+    task = ScenarioTask(scenario.model_copy(
+        update={"objectives": [last, middle, first, first]}), learner_seat=1)
+    binding = task.create_game(None)
+    binding.slots[5].set_coords(*first.coords)
+
+    bits = observation(binding, set())["objective_control"]
+    np.testing.assert_array_equal(bits, [0, 0, 1, 1])
+    assert bits.shape == (4,)
+    assert bits.dtype == np.int8
+
+
+def test_objective_binding_rejects_two_matching_seats(crossroads_task):
+    game = crossroads_task.create_game(None).game
+    game.players[1].add_faction(Faction("another-id", "Airborne", "#000"))
+
+    assert ObjectiveScorer().recalculate_scenario_victory(game) == 0
+    assert game.get_score_tracker().get_scores() == {
+        "Player 1": 0, "Player 2": 3}
+    with pytest.raises(ValueError, match="scoring-side"):
+        crossroads_task.bind_game(game)
 
 
 def test_roads_follow_core_offsets_without_affecting_cost(german_decision):

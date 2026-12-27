@@ -38,6 +38,7 @@ class CampaignSnapshots:
             opponent_policy=config.opponent_schedule.model_dump(),
             episode_resets=env.episode_resets,
             campaign_training_seeds=config.training_seeds,
+            training_reward=env.training_reward,
         )
         self.entries.append({
             "path": path, "steps": steps, "rollouts": steps // config.n_steps,
@@ -53,12 +54,15 @@ def train_campaign(run):
     start = perf_counter()
     config = run.config
     curriculum = config.require_curriculum()
+    if run.training_reward is None:
+        raise ValueError("New training requires a versioned campaign plan")
     writer = CampaignSnapshots(run)
     model, env, recorder, changed = fit(
         config.model_seed, config.total_timesteps, config.n_steps,
         config.batch_size, task=run.task, curriculum=curriculum,
         episode_seed_at=config.training_seed_at,
         after_update=writer, algorithm_kwargs=ALGORITHM,
+        objective_control_weight=run.training_reward.objective_control_weight,
     )
     record = {
         "plan_sha256": run.plan_sha256, "seconds": perf_counter() - start,
@@ -70,6 +74,8 @@ def train_campaign(run):
         "completed_rollouts": model.num_timesteps // config.n_steps,
         "actions": recorder.actions, "episodes": env.episodes,
         "outcomes": dict(recorder.outcomes), "candidates": writer.entries,
+        "training_reward": env.training_reward.record(),
+        "reward_steps": recorder.reward_steps,
     }
     validate_training(run, record)
     write_json(run.root / "training.json", record)
