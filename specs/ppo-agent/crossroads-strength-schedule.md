@@ -164,6 +164,8 @@ reinforcement potential) and combat-power shaping are outside this scope.
 
 ## 16 — Objective-control reward shaping
 
+**Specification:** [16-objective-control-reward-shaping.md](16-objective-control-reward-shaping.md).
+
 **Objective:** Give PPO meaningful feedback when control improves or worsens
 during a game.
 
