@@ -29,8 +29,9 @@ outside this increment.
   the scoring side gets credit for objectives it occupies and the other side
   gets the rest, including empty objectives. Subtract opponent credit from
   learner credit and divide by objective count; use zero when there are none.
-- **Raw reward:** The reward returned to the collector before Stable-Baselines3
-  (SB3) adds its cutoff value bootstrap. The reward traces describe raw rewards.
+- **Raw reward:** The reward returned by `MaskedScenarioEnv.step()` at the Gym
+  adapter boundary, before the Stable-Baselines3 (SB3) vector wrapper casts
+  it to `float32` and before SB3 adds any cutoff value bootstrap.
 
 ## 3. Requirements, Constraints & Guidelines
 
@@ -53,20 +54,28 @@ outside this increment.
   existing direct `MaskedScenarioEnv` API: passing only
   `objective_control_gamma` still selects unit weight; omitting it or passing
   `None` still disables shaping.
-- **REQ-003 — Record actual rewards at the transition.** Capture components
-  from the accepted transition before vectorized auto-reset can replace the
-  final observation. Attribute the last order to the episode that produced
+- **REQ-003 — Record actual rewards at the Gym adapter boundary.** Capture
+  the components and the exact reward returned by the adapter for each accepted
+  transition, before the vector wrapper casts the reward or auto-resets and
+  before SB3 bootstraps. Attribute the last order to the episode that produced
   it. Do not add a reward row for a reset, including an eager final reset,
-  or an invalid action. Reuse the same reward calculation in training and
+  or an invalid action. Reuse the adapter-level reward calculation in
   inspection. The inspector must continue to work without Gymnasium, Torch or
   trainer imports and must audit core outcomes using the original base reward.
 - **REQ-004 — Bind training provenance.** Every new run records the resolved
-  reward definition, weight and discount. Require the manifest's discount
-  to match `training.algorithm.gamma` and, when loading a new checkpoint,
-  the loaded model's discount. For a new campaign, require the plan, training
-  evidence and each candidate or frozen selected manifest to agree before
-  validation games, held-out games or audit replay. Keep existing artifact
-  identity and reset checks.
+  reward definition, weight and discount. Every new campaign plan declares
+  its format explicitly, independently of the opponent schedule version and
+  of the reward descriptor. Require the descriptor even at weight zero.
+  Validate and replay historical unversioned plans through their existing
+  path without rewriting their artifacts.
+- **REQ-005 — Preflight loaded checkpoints before evaluation.** For a new
+  campaign, check the plan, training evidence and every candidate manifest
+  for agreement. Load every candidate and check its model's `gamma` against
+  both the manifest and campaign reward provenance before the first validation
+  game. A failure for any candidate rejects validation with zero games played.
+  Apply the equivalent provenance and loaded-model check to the frozen
+  selected checkpoint before any held-out or audit replay game. Keep existing
+  artifact identity and reset checks.
 - **CON-001 — Keep the game and evaluation contracts.** Do not change core,
   the structural environment's base rewards, observations, masks, opponent
   curriculum, seed streams, model architecture, match ranking or serving.
@@ -96,7 +105,10 @@ in both trainers, and `manifest.json:training.reward` in every new trainer
 snapshot. Use all four fields even at weight zero. Require known version and
 definition and valid numeric values for a present descriptor. Keep manifest
 format `3` and its top-level `reward` as the base reward/interface record;
-shaping is training provenance.
+shaping is training provenance. When `training.reward` is present, its
+`gamma` must equal `training.algorithm.gamma` and the loaded model's `gamma`.
+For campaign preflight, all three must equal `plan.json:training_reward.gamma`.
+Reading a manifest alone does not verify the model's discount.
 
 Both trainers write `training.json:reward_steps` in accepted-order order.
 The campaign adds these fields to its existing log and retains `actions`,
@@ -107,34 +119,46 @@ requested budget up to a full rollout). Each row contains:
 | Field | Contract |
 | --- | --- |
 | `accepted_order`, `action` | One-based cumulative order index and encoded action ID |
-| `base_reward`, `shaping_reward`, `reward` | Finite numbers; `reward` is the raw sum returned to SB3 |
+| `base_reward`, `shaping_reward`, `reward` | Finite numbers; `reward` is the raw sum returned by the Gym adapter before the vector wrapper's `float32` cast and any cutoff bootstrap |
 | `phi_before`, `phi_after` | The potentials used in the calculation, in `[-1, 1]`; both `null` when disabled |
 | `terminated`, `truncated` | Boolean core-completion and external-cutoff flags, mutually exclusive |
 
 Require one row per collected order. Campaign readers verify row indices,
 action alignment with `actions`, ending flags and base rewards against
 episode decision counts and outcomes, and component arithmetic against the
-descriptor. Use floating-point tolerance for computed values (for example,
-absolute tolerance `1e-12` on the raw values). An unfinished final episode
-can have accepted orders but no ending; a zero-order eager reset has no rows.
+descriptor. Use adapter-level values for component arithmetic and inspector
+parity, with absolute tolerance `1e-12` for computed values. To check the
+collector's reward before bootstrap, cast the recorded adapter reward to
+`float32` and compare it with the collector value at that precision. Do not
+compare the uncast reward to the collector value using the adapter tolerance.
+An unfinished final episode can have accepted orders but no ending; a
+zero-order eager reset has no rows.
 
 The opt-in inspector includes `training_reward` in its configuration JSON
 line and adds the reward row fields to each `transition` line. In those lines
-`reward` is the raw total. Reset and ending lines retain their structural
-`reward` field (the base reward), and the ending line does not count as an
+`reward` is the adapter-level total, with no vector cast or cutoff bootstrap.
+Reset and ending lines retain their structural `reward` field (the base
+reward), and the ending line does not count as an
 extra transition. A game that ends before the learner acts has no reward
 rows. Invocations without the flag preserve the existing trace format.
 
-Historical plans without `training_reward` use the original terminal-only
-path and original saved config/protocol comparison; config defaulting must
-not make an omitted field differ from an old saved plan or experiment plan.
-Accept historical manifests and logs without the new fields in that path.
-Reject a positive requested weight against a historical plan, and reject
-missing or inconsistent reward evidence for a new plan, even at zero weight.
-Use the saved plan format to distinguish these cases, independently of the
-opponent schedule version. Do not rewrite existing plans, manifests, freezes
-or audits. Legacy standalone and serving artifacts remain loadable without
-reward provenance.
+New campaign plans write `"plan_format_version": 1` at the top level of
+`plan.json`. Dispatch on that marker:
+
+| Saved marker | Required reader behavior |
+| --- | --- |
+| Integer `1` | Require a valid `training_reward` in the plan, training log and corresponding `training.reward` in each checkpoint manifest, even at weight zero. Reject missing or inconsistent evidence. |
+| Absent | Use the historical path and require the original unversioned plan shape, with no `training_reward` in the plan. |
+| Any other value or type | Reject as an unsupported or invalid plan format; do not fall back to the historical path. |
+
+The marker is independent of `opponent_schedule.version` and the descriptor's
+own `version`. Historical plans use terminal-only rewards and the original
+saved config/protocol comparison; config defaulting must not make an omitted
+field differ from an old saved plan or experiment plan. Accept historical
+manifests and logs without the new fields, and reject a positive requested
+weight against a historical plan. Do not rewrite historical plans, manifests,
+freezes or audits. Legacy standalone and serving artifacts remain loadable
+without reward provenance.
 
 ## 5. Acceptance Criteria
 
@@ -147,20 +171,33 @@ reward provenance.
   masks, observations, core results and RNG state across weights. Check
   weighted reward rows for a hold, continuing play, true completion and
   cutoff with an arrival, including the final row through auto-reset. Verify
-  one SB3 bootstrap at cutoff and none at completion. Compare the opt-in
-  inspector's components with the training adapter on the same controlled
-  trajectory, and verify that inspection still runs without trainer dependencies.
+  that the recorded reward equals the adapter return and the opt-in inspector
+  agrees with the adapter-level components on the same controlled trajectory.
+  Include a reward that changes when cast to `float32`; verify the collector's
+  pre-bootstrap reward against the explicitly cast value. Verify one SB3
+  bootstrap at cutoff and none at completion, with no bootstrap in either
+  trace. Verify that inspection still runs without trainer dependencies.
 - **AC-003 — Reproducibility:** Repeat bounded CPU runs through each training
   command at zero and at a positive fractional weight. For each setting,
   the repeats match ordered actions, reward rows and reset records on the
   same runtime; each run produces changed, reloadable weights and legal
   deterministic predictions. Different weights may lead to different actions
   during learning.
-- **AC-004 — Provenance and compatibility:** Reject invalid descriptors,
-  missing new-run fields, misaligned rows and reward provenance mismatches
-  before evaluation games. Validate, freeze and replay a new shaped run with
-  the existing evaluation protocol. Load the committed serving checkpoint
-  and reproduce all 36 retained 09c audit games without altering the evidence.
+- **AC-004 — Plan format and compatibility:** Open a genuine historical
+  unversioned campaign plan through the original config/protocol checks and
+  validate and replay using its original rules and artifacts. Load the
+  committed serving checkpoint and reproduce all 36 retained 09c audit games
+  without altering the evidence. Given a new-format zero-weight plan with
+  its `training_reward` removed, reject it before any evaluation games;
+  do not treat it as historical. Also reject unsupported plan formats,
+  invalid descriptors and misaligned reward rows before games.
+- **AC-005 — Loaded-model preflight:** Given a valid candidate 1 and a
+  candidate 2 whose manifest and artifact identity pass the campaign checks
+  but whose loaded model has a different `gamma` from the manifest and plan,
+  validation rejects the run with zero games played. Likewise, a mismatched
+  loaded `gamma` for the frozen selected checkpoint prevents any held-out
+  or audit replay game. Validate, freeze and replay a valid new shaped run
+  with the existing evaluation protocol.
 
 ## 6. Test Automation Strategy
 
@@ -196,7 +233,7 @@ zero, the same two raw rewards are `0` and `1`.
 
 ## 10. Validation Criteria
 
-Pass AC-001–AC-004 and `./server-side-checks.sh`. Retain the commands,
+Pass AC-001–AC-005 and `./server-side-checks.sh`. Retain the commands,
 resolved settings, reward trace comparisons and checkpoint reload results
 as completion evidence. After verification, update the strength schedule,
 `PPO.md` and `PPO-EXPLAINER.md` with the delivered commands and meanings of
