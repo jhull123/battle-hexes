@@ -326,7 +326,8 @@ From the repository root, use the
 [pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete):
 
 ```sh
-run="$(mktemp -d /tmp/opencode/crossroads-15.XXXXXX)/run"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/crossroads-15.XXXXXX")" || exit 1
+run="$scratch/run"
 comparison() {
     python -m battle_agent_rl.experiments.ppo.curriculum_comparison \
         "$@" --run-dir "$run"

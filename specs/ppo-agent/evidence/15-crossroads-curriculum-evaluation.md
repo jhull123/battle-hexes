@@ -103,7 +103,7 @@ same pinned runtime and run the following from the repository root:
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
 export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 bundle="$PWD/battle_agent_rl/campaigns/ppo/15-crossroads-curriculum"
-run="$(mktemp -d /tmp/opencode/crossroads-15-replay.XXXXXX)"
+run="$(mktemp -d "${TMPDIR:-/tmp}/crossroads-15-replay.XXXXXX")" || exit 1
 tar -xzf "$bundle/records.tar.gz" -C "$run"
 cp -R "$bundle/runs/." "$run/runs/"
 comparison() {
