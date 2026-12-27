@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from battle_hexes_core.game.objective_state import live_objective_state
+
 from .decision_actions import pending_flags
 from .decision_bounds import terrain_values
 
@@ -27,12 +29,14 @@ def observation(binding, pending, active=True):
 
 def objective_control(binding):
     """Return scoring-side occupation bits in scenario objective order."""
-    board = binding.game.board
-    return [
-        int(any(binding.scoring_player.owns(unit)
-                for unit in board.get_units_at(*coords)))
-        for coords in binding.objective_coords
-    ]
+    if not binding.objective_coords:
+        return []
+    seat = next(seat for seat, player in enumerate(binding.game.players)
+                if player is binding.scoring_player)
+    occupied = {state.objective.coords
+                for state in live_objective_state(binding.game)
+                if seat in state.occupying_seats}
+    return [int(coords in occupied) for coords in binding.objective_coords]
 
 
 def _unit_arrays(binding):

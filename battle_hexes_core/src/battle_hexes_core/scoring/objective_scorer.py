@@ -4,6 +4,10 @@ from battle_hexes_core.combat.combat import Combat
 from battle_hexes_core.combat.combatresult import CombatResult
 from battle_hexes_core.combat.combatresults import CombatResults
 from battle_hexes_core.game.game import Game
+from battle_hexes_core.game.objective_state import live_objective_state
+from battle_hexes_core.scoring.objective_control import (
+    objective_control_scoring_seats,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,10 +30,11 @@ class ObjectiveScorer:
 
         current_player = game.get_current_player()
         score_tracker = game.get_score_tracker()
-        engaged_unit_ids = self._get_engaged_unit_ids(game, current_player)
-        held_objectives = self._get_held_objectives(
-            game, current_player, engaged_unit_ids
-        )
+        eligible_unit_ids = {
+            unit.get_id()
+            for unit in game.get_board().get_units_for_player(current_player)
+        } - self._get_engaged_unit_ids(game)
+        held_objectives = self._get_held_objectives(game, eligible_unit_ids)
         total_points = sum(objective.points for objective in held_objectives)
 
         if total_points:
@@ -55,7 +60,7 @@ class ObjectiveScorer:
         eligible_attacker_ids = self._get_eligible_attacker_ids(
             combat_results, current_player
         )
-        held_objectives = self._get_post_combat_held_objectives(
+        held_objectives = self._get_held_objectives(
             game, eligible_attacker_ids
         )
         total_points = sum(objective.points for objective in held_objectives)
@@ -69,19 +74,15 @@ class ObjectiveScorer:
 
     def _award_scenario_objective_control(self, game: Game) -> int | None:
         """Apply objective-control scoring when configured in metadata."""
-        victory = getattr(game, "victory", None)
-        if victory is None or victory.method != "objective_control":
+        scoring_seats = objective_control_scoring_seats(game)
+        if not scoring_seats:
             return None
 
-        scoring_player = self._get_scoring_player(game, victory.scoring_side)
-        if scoring_player is None:
-            return None
-
-        objectives = game.get_board().get_objectives()
-        occupied_count = self._count_objectives_occupied_by_player(
-            game,
-            objectives,
-            scoring_player,
+        scoring_seat = scoring_seats[0]  # Preserve the first matching seat.
+        scoring_player = game.get_players()[scoring_seat]
+        objectives = live_objective_state(game)
+        occupied_count = sum(
+            scoring_seat in state.occupying_seats for state in objectives
         )
         opponent_score = len(objectives) - occupied_count
 
@@ -92,30 +93,6 @@ class ObjectiveScorer:
                 score_tracker.set_score(player, opponent_score)
 
         return occupied_count
-
-    def _count_objectives_occupied_by_player(
-        self,
-        game: Game,
-        objectives: list,
-        player,
-    ) -> int:
-        board = game.get_board()
-        occupied_count = 0
-        for objective in objectives:
-            row, column = objective.coords
-            if any(
-                unit.get_coords() == (row, column)
-                for unit in board.get_units_for_player(player)
-            ):
-                occupied_count += 1
-        return occupied_count
-
-    def _get_scoring_player(self, game: Game, scoring_side: str):
-        for player in game.get_players():
-            for faction in player.factions:
-                if faction.id == scoring_side or faction.name == scoring_side:
-                    return player
-        return None
 
     def _get_eligible_attacker_ids(
         self, combat_results: CombatResults, current_player
@@ -134,63 +111,23 @@ class ObjectiveScorer:
                     eligible_attacker_ids.add(attacker.get_id())
         return eligible_attacker_ids
 
-    def _get_post_combat_held_objectives(
-        self, game: Game, eligible_attacker_ids: set[str]
-    ) -> list:
-        """Return hold objectives occupied by surviving attackers."""
-        board = game.get_board()
-        held_objectives = []
-        for objective in board.get_objectives():
-            if objective.type != "hold":
-                continue
-            row, column = objective.coords
-            if any(
-                unit.get_id() in eligible_attacker_ids
-                and unit.get_coords() == (row, column)
-                for unit in board.get_units()
-            ):
-                held_objectives.append(objective)
-        return held_objectives
-
-    def _get_engaged_unit_ids(self, game: Game, current_player) -> set[str]:
-        """Return IDs for the current player's units engaged in combat."""
-        combat = Combat(game)
-        current_player_unit_ids = {
-            unit.get_id()
-            for unit in game.get_board().get_units_for_player(current_player)
-        }
+    def _get_engaged_unit_ids(self, game: Game) -> set[str]:
+        """Return IDs of units engaged in combat."""
         return {
             unit.get_id()
-            for attackers, defenders in combat.find_combat()
+            for attackers, defenders in Combat(game).find_combat()
             for unit in attackers + defenders
-            if unit.get_id() in current_player_unit_ids
         }
 
     def _get_held_objectives(
-        self, game: Game, current_player, engaged_unit_ids: set[str]
+        self, game: Game, eligible_unit_ids: set[str]
     ) -> list:
-        """Return hold objectives occupied by eligible current-player units."""
-        board = game.get_board()
-        held_objectives = []
-        for objective in board.get_objectives():
-            if objective.type != "hold":
-                continue
-            if self._objective_is_held(
-                board, objective, current_player, engaged_unit_ids
-            ):
-                held_objectives.append(objective)
-        return held_objectives
-
-    def _objective_is_held(
-        self, board, objective, current_player, engaged_unit_ids: set[str]
-    ) -> bool:
-        """Return True when the objective is held by eligible units."""
-        row, column = objective.coords
-        return any(
-            unit.get_coords() == (row, column)
-            and unit.get_id() not in engaged_unit_ids
-            for unit in board.get_units_for_player(current_player)
-        )
+        """Return hold objectives occupied by eligible units."""
+        return [
+            state.objective for state in live_objective_state(game)
+            if state.objective.type == "hold"
+            and not eligible_unit_ids.isdisjoint(state.occupying_unit_ids)
+        ]
 
     def _log_awarded_points(
         self, player_name: str, total_points: int, held_objectives: list

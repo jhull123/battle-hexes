@@ -6,6 +6,9 @@ from collections import Counter
 from battle_hexes_core.game.game import Game
 from battle_hexes_core.game.player import Player
 from battle_hexes_core.game.reinforcement import ReinforcementGroup
+from battle_hexes_core.scoring.objective_control import (
+    objective_control_scoring_seats,
+)
 from battle_hexes_core.unit.unit import Unit
 
 from .decision_contract import DecisionSpec
@@ -71,12 +74,9 @@ def bind_decision(game, spec):
 
 def _scoring_player(game, spec):
     """Resolve core's scoring_side metadata, independently of learner seat."""
-    victory = getattr(game, "victory", None)
-    if victory is not None and victory.method == "objective_control":
-        players = [p for p in game.players if any(
-            victory.scoring_side in (f.id, f.name) for f in p.factions)]
-        if len(players) == 1:
-            return players[0]
+    seats = objective_control_scoring_seats(game)
+    if len(seats) == 1:
+        return game.players[seats[0]]
     if spec.objective_coords:
         raise ValueError("Objective inputs require a core scoring-side rule")
     return None
