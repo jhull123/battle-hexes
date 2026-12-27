@@ -6,7 +6,11 @@ from dataclasses import dataclass
 import logging
 
 from battle_hexes_core.game.game import Game
+from battle_hexes_core.game.objective_state import live_objective_state
 from battle_hexes_core.game.player import Player
+from battle_hexes_core.scoring.objective_control import (
+    objective_control_scoring_seats,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -107,23 +111,11 @@ class GameStatusEvaluator:
         victory = getattr(game, "victory", None)
         if victory is None or victory.method != self.OBJECTIVE_CONTROL:
             return True
-        if not self._player_matches_side(winner, victory.scoring_side):
-            return False
-
-        board = game.get_board()
-        return all(
-            any(
-                unit.get_coords() == objective.coords
-                for unit in board.get_units_for_player(winner)
-            )
-            for objective in board.get_objectives()
-        )
-
-    def _player_matches_side(self, player: Player, scoring_side: str) -> bool:
-        return any(
-            scoring_side in (faction.id, faction.name)
-            for faction in player.factions
-        )
+        for seat in objective_control_scoring_seats(game):
+            if game.get_players()[seat] is winner:
+                return all(seat in state.occupying_seats
+                           for state in live_objective_state(game))
+        return False
 
     def _elimination_message(self, game: Game, winner: Player) -> str:
         victory = getattr(game, "victory", None)

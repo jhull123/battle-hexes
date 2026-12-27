@@ -124,6 +124,21 @@ class TestGameStatusEvaluator(unittest.TestCase):
         self.assertEqual(status.state, "in_progress")
         self.assertIsNone(status.winner_player_name)
 
+    def test_elimination_checks_survivor_even_if_an_earlier_seat_matches(self):
+        self.game.victory = ScenarioVictory(
+            method="objective_control", scoring_side="Alpha"
+        )
+        self.player_two.add_faction(Faction("f3", "Alpha", "#ccc"))
+        self.unit_one.set_coords(None, None)
+        self.board.get_hex(2, 2).objectives.append(
+            Objective(coords=(2, 2), points=1, type="occupy")
+        )
+
+        status = self.evaluator.evaluate(self.game)
+
+        self.assertEqual(status.reason, "unit_elimination")
+        self.assertEqual(status.winner_player_name, "Bob")
+
     def test_completed_at_turn_limit_with_score_winner(self):
         self.game.turn_limit = 1
         self.game.turn_number = 2

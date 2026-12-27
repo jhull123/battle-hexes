@@ -380,7 +380,10 @@ fire defensively during that intervening Airborne turn. Core handles blocked
 entry, retries, movement resets, and fire readiness.
 
 Airborne scores occupied objectives; Wehrmacht scores the rest, even empty
-ones. Scores reflect current control, not accumulated captures.
+ones. Scores reflect current control, not accumulated captures. Core scoring
+and PPO read the same live occupancy query. That query distinguishes empty
+objectives from Wehrmacht-held objectives; both still give PPO an Airborne
+occupation bit of zero.
 
 | Core result | Base PPO reward |
 | --- | --- |
