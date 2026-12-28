@@ -260,6 +260,11 @@ learn where to commit forces, including when economy of force pays off.
 
 **Specification:** [19-objective-security-evaluation.md](19-objective-security-evaluation.md).
 
+**Status: complete.** The read-only evaluator returns independent scores and
+their arithmetic mean. [Crossroads evidence](evidence/19-crossroads-objective-security.md)
+shows equal credit with different security and a 14.0 ms p95 across 133
+movement states, below the 20 ms gate.
+
 **Objective:** Evaluate how securely the learner can retain or recover
 objective credit within the remaining game horizon.
 

@@ -428,6 +428,21 @@ include the paired result and objective control at cycle starts and at
 game endings. Cycle-start averages include only games that reached that
 cycle; the reports show how many games contribute to each average.
 
+## Objective-security evaluation (increment 19 complete)
+
+`battle_agent_rl.ppo.objective_security.evaluate_objective_security(binding,
+pending_ids)` reports live learner credit and a tactical security score from
+`0` to `1` for each objective. It projects movement, support, threats and
+reinforcements through the scenario horizon. The aggregate is the arithmetic
+mean of the independent scores. The same unit can support multiple scores
+because each describes a separate possibility.
+
+Pass the current seat's unspent order IDs, including at a cutoff where core
+has already advanced to the next seat. The evaluator uses the actual core
+ending, not an external cutoff, to switch to final credit. It is a read-only
+diagnostic; using it for training rewards belongs to increment 20. See the
+[Crossroads position checks and benchmark](../specs/ppo-agent/evidence/19-crossroads-objective-security.md).
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order
