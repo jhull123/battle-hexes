@@ -88,7 +88,7 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   | Objective from the unit's side | Eligible endpoint | Strength |
   | --- | --- | --- |
   | No hostile garrison; scoring side | Objective hex | Unit defense |
-  | No hostile garrison; other side | Objective hex or contact | Unit defense |
+  | No hostile garrison; other side | Objective hex or adjacent hex | Unit defense |
   | Hostile garrison | Contact only | Unit attack |
 
   When the scoring side approaches a hostile garrison, use the earliest later
