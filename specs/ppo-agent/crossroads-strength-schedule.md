@@ -222,6 +222,8 @@ traces and reloadable checkpoints.
 
 ## 18 — Evaluate objective-control reward shaping
 
+**Specification:** [18-evaluate-objective-control-reward-shaping.md](18-evaluate-objective-control-reward-shaping.md).
+
 **Objective:** Determine whether shaping improves Crossroads playing strength.
 
 **Bounded scope:** Compare terminal-only training with objective-control
