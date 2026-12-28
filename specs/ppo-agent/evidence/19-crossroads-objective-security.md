@@ -7,7 +7,7 @@ combines independent scores; it does not select objectives or commit units.
 ## Position checks
 
 The timed sample includes these first movement decisions for seed `0`.
-Live points are Airborne–Wehrmacht; security is from Wehrmacht's perspective.
+Live points are Wehrmacht–Airborne (learner–opponent); security is from Wehrmacht's perspective.
 
 | Round | Live points | `(2, 3)` | `(3, 15)` | `(6, 9)` | Mean |
 | ---: | :---: | ---: | ---: | ---: | ---: |
