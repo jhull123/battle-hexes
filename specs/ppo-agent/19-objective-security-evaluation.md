@@ -18,24 +18,27 @@ decide which objectives to defend.
 
 ## 1. Purpose & Scope
 
-Implement a read-only objective-security evaluator for Proximal Policy
-Optimization (PPO). Estimate the learner's ability to retain or recover
-objective credit through the remaining scenario horizon. Derive roles,
-objectives, scoring semantics and horizon from the bound scenario. Support
-any scenario accepted by the existing PPO objective-control binding, without
-branching on scenario names, factions, objective counts or victory thresholds.
-Use Crossroads as an example and verification scenario.
-This increment adds no reward, observation, action, policy, scenario or game-rule
-changes. Increment 20 owns reward integration; increment 21 measures strength.
+Provide a read-only game metric in `battle_hexes_core.analysis`. Estimate a
+player's ability to retain or recover objective credit through the remaining
+scenario horizon. Derive roles, objectives, scoring semantics and horizon
+from core game state without branching on scenario names, factions, objective
+counts or victory thresholds. Support two-seat games with the existing
+objective-control rule. Use Crossroads as an example and verification scenario.
+Proximal Policy Optimization (PPO) uses the same metric through an adapter.
+Other callers can use the scores for logging, replay analysis, or as input to
+a prediction model; the scores are not win probabilities. This increment
+does not add logging or a prediction model, or change rewards, observations,
+actions, policies, scenario rules or victory logic. Increment 20 owns reward
+integration; increment 21 measures strength.
 
 ## 2. Definitions
 
 - **Credit:** Whether the scenario's objective-control rule credits an
-  objective to the learner on the live board. Under the supported rule, the
-  configured scoring side earns credit by occupation; the other side earns
-  credit by denial whenever the scoring side does not occupy the objective,
-  including on empty hexes. In Crossroads these roles are Airborne and
-  Wehrmacht, respectively.
+  objective to the perspective player on the live board. Under the supported
+  rule, the configured scoring side earns credit by occupation; the other
+  side earns credit by denial whenever the scoring side does not occupy the
+  objective, including on empty hexes. In Crossroads these roles are Airborne
+  and Wehrmacht, respectively.
 - **Garrison:** Units physically on an objective. An undeployed unit is never
   a garrison, even when its entry hex is an objective.
 - **Contact:** A neighboring hex from which a unit can contribute to combat
@@ -48,10 +51,11 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
 ### REQ-001 — Project reach with round-specific occupancy
 
 - Use live occupancy and the core seat order. Enumerate each side's remaining
-  movement phases through the inclusive scenario turn limit. Use the active
-  side's remaining movement points only for units with an unspent order;
-  a spent unit can stay in place and contribute to combat but cannot move
-  again that phase. All later phases use the unit's normal allowance.
+  movement phases through the inclusive scenario turn limit. Use the current
+  seat's remaining movement points only for units the caller marks as
+  available to move. Other units on that seat can stay in place and
+  contribute to combat but cannot move again that phase. All later phases
+  use the unit's normal allowance.
 - For each unit, start at its live hex, or at its projected entry hex in its
   first eligible round (REQ-002). Build reachable hexes one phase at a time.
   From every reachable origin, allow holding and expand using core's movement
@@ -82,8 +86,8 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   speculate about clearing an entry. An entered group contributes only
   surviving on-board units via REQ-001.
 - For each objective, compute the best support from each unit not in that
-  objective's garrison across feasible phases and endpoints. Use the bound
-  scoring role to distinguish occupation from denial:
+  objective's garrison across feasible phases and endpoints. Use the
+  scenario's scoring role to distinguish occupation from denial:
 
   | Objective from the unit's side | Eligible endpoint | Strength |
   | --- | --- | --- |
@@ -113,11 +117,12 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
 
 ### REQ-003 — Score objectives independently, then aggregate
 
-- Let `C` be live learner credit (`0` or `1`). For each side, start local
-  strength with the sum of garrison defense multiplied by `1 + max(0, -shift)`,
-  where `shift` is the objective terrain's core combat odds shift (zero if
-  absent). Add at most one non-garrison support contribution per side.
-  Given learner strength `F` and opponent strength `E`, use
+- Let `C` be live credit for the perspective player (`0` or `1`). For each
+  side, start local strength with the sum of garrison defense multiplied by
+  `1 + max(0, -shift)`, where `shift` is the objective terrain's core combat
+  odds shift (zero if absent). Add at most one non-garrison support
+  contribution per side.
+  Given the perspective player's strength `F` and opponent strength `E`, use
   `security = (C + F) / (1 + F + E)`. All strengths use nonnegative unit
   factors. Each score uses each side's best local supporter, or zero when
   there is none. These scores lie in `[0, 1]` and are heuristic values, not
@@ -128,9 +133,10 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   act in multiple places at once.
 - Calculate `aggregate` from the completed per-objective scores. For this
   increment, use the arithmetic mean, with each entry weighted equally.
-  Use the binding's objective order. Duplicate entries at one coordinate
-  have the same score and each counts once in the mean. With no objectives,
-  `aggregate` is `0.0`.
+  Use the scenario's declaration order when it matches the live objective
+  entries, otherwise use core board order. Duplicate entries at one
+  coordinate have the same score and each counts once in the mean. With no
+  objectives, `aggregate` is `0.0`.
 - Keep the aggregation calculation separate from per-objective scoring.
   The aggregator takes the individual scores as input and does not change
   them. Implement only the arithmetic mean; do not add configuration or a
@@ -145,24 +151,32 @@ consume random numbers or cache mutable state across evaluations.
 
 ## 4. Interfaces & Data Contracts
 
-Provide `evaluate_objective_security(binding, pending_ids)` in
-`battle_agent_rl.ppo.objective_security`. Accept a `DecisionBinding` at a live
-movement boundary and a read-only collection of unit IDs whose order is
-unspent for the **current** seat. This includes an empty set for a movement
-phase with no available orders. A caller inspecting a post-wrap cutoff supplies
-the pending set for the fresh current seat, even if it is the opponent. The
-evaluator uses the scenario horizon rather than the cutoff.
+Provide `evaluate_objective_security(game, perspective, available_unit_ids)`
+in `battle_hexes_core.analysis`. Accept a core `Game`, an actual `Player` in
+that game, and a read-only collection of unit IDs that are still allowed to
+move for the **current** seat. The perspective player can be either seat.
+An empty collection means no units in the current seat may move. This input
+is separate from movement points: a unit can still have points after its
+caller has marked it unavailable. After a cutoff that wraps the round, pass
+the fresh current seat's availability, even if it is the opponent. Use the
+game's scenario horizon rather than the cutoff.
+
+Keep `battle_agent_rl.ppo.objective_security.evaluate_objective_security(
+binding, pending_ids)` as an adapter. Pass the bound game, learner and current
+seat's pending IDs to core. Preserve the binding's objective order if it
+differs from the game's order. The adapter does not calculate any scores.
 
 Return an immutable result with `aggregate` and ordered `objectives`:
-each row contains `coords`, `credited` (live learner credit) and `security`
-(independent local score). The aggregate is computed from those scores
-as defined in REQ-003.
+each row contains `coords`, `credited` (live credit for the perspective
+player) and `security` (independent local score). The aggregate is computed
+from those scores as defined in REQ-003.
 Return an empty tuple and `0.0` for no objectives. On an already completed core
 game, use existing final objective credit (`0` or `1`) as each score with no
 projected support and apply the same aggregation; the result describes objectives,
 even if core ended by elimination. Increment 20 will own terminal-potential
-handling. Reject a live non-movement phase or objective binding without an
-unambiguous scoring side.
+handling. Reject a live non-movement phase, an invalid player perspective,
+or a game with objectives but without an unambiguous scoring side. A live
+game with objectives must have a finite turn limit and a current seat.
 
 ## 5. Acceptance Criteria
 
@@ -196,16 +210,20 @@ unambiguous scoring side.
 - **AC-005:** Repeated calls give identical, finite, bounded output. Board
   occupancy, movement resources, fire readiness, scores, status, pending IDs,
   reinforcement state, event logs and random generator states are unchanged.
-- **AC-006:** The same evaluator handles a bound non-Crossroads fixture
+- **AC-006:** The same evaluator handles a non-Crossroads core game
   with different factions, a different objective count and a different
   turn limit. Change the configured scoring seat in the fixture and verify
   that credit and the occupation/denial support rules follow that setting.
+- **AC-007:** Evaluate a core game without importing PPO or constructing
+  a binding. Verify that the PPO adapter returns the shared values on live,
+  cutoff and completed games and preserves the binding's objective order.
 
 ## 6. Test Automation Strategy
 
 Add and update focused Python unit tests for individual scores, arithmetic
 mean aggregation, scenario independence and positions with identical objective
-control but different security. Use real core boards and bound scenario tasks.
+control but different security. Keep metric tests in core and test the PPO
+adapter separately.
 Check expensive steps, enemy adjacency, occupied and full hexes, terrain
 defense, arrivals and the end of the horizon. Use seeded Crossroads movement
 states for integration and mutation checks; run
@@ -226,10 +244,10 @@ where to commit units. Higher security alone is not evidence of stronger play.
 
 ## 8. Dependencies & External Integrations
 
-Reuse `DecisionBinding`, core live objective occupancy, movement queries,
-terrain, reinforcement metadata and existing phase/status accessors. Share
-core's read-only deployment eligibility predicate if it needs extraction.
-No trainer dependency, service or new package is needed by the evaluator.
+Use only the standard library and core game state, objective occupancy,
+movement queries, terrain, reinforcement and scenario metadata. The metric
+does not run scoring or victory evaluation or depend on `battle_agent_rl`.
+Only the PPO adapter uses `DecisionBinding`.
 
 ## 9. Examples & Edge Cases
 

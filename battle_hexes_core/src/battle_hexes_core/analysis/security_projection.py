@@ -64,11 +64,11 @@ class _MovementView:
 class SecurityProjection:
     """Evaluation-local snapshot of live units and conditional arrivals."""
 
-    def __init__(self, game, pending_ids):
+    def __init__(self, game, available_unit_ids):
         self.board = game.board
         self.current_round = game.turn_number
         self.turn_limit = game.turn_limit
-        self._pending_ids = frozenset(pending_ids)
+        self._available_unit_ids = frozenset(available_unit_ids)
         self._current_player = game.current_player
         self._second_player = game.players[1]
         self._neighbors = {}
@@ -166,7 +166,7 @@ class SecurityProjection:
 
     def _budget(self, unit, turn):
         if turn == self.current_round and unit.player is self._current_player:
-            if unit.id not in self._pending_ids:
+            if unit.id not in self._available_unit_ids:
                 return 0
             return unit.current_turn_movement_points_remaining
         return unit.get_move()

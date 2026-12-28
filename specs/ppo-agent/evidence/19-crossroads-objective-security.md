@@ -1,7 +1,7 @@
 # 19 — Crossroads objective-security evaluation
 
 The [increment 19 evaluator](../19-objective-security-evaluation.md) reads
-the bound game and reports tactical security for each objective. The mean
+a core game and reports tactical security for each objective. The mean
 combines independent scores; it does not select objectives or commit units.
 
 ## Position checks
@@ -20,7 +20,7 @@ Airborne's first two turns leave live credit unchanged but reduce Wehrmacht's
 security at `(6, 9)`. Once Airborne occupies it, Wehrmacht still has some
 prospect of regaining credit.
 
-The [focused tests](../../../battle_agent_rl/tests/ppo/test_objective_security.py)
+The [focused tests](../../../battle_hexes_core/tests/analysis/test_objective_security.py)
 also construct a controlled Crossroads position. Start from the core
 scenario at seed `17`, set the round to `8` with Airborne moving first, and
 place Airborne units in ID order at `(17, 0)` through `(17, 5)`. All Airborne
@@ -45,8 +45,10 @@ The seed, controllers and accepted-order count are enough to recreate the
 position and its pending orders.
 
 The first episode reset is used for five untimed warm-up calls. Timings
-measure only the evaluator, not game setup, policy actions or output. The
-95th percentile uses the nearest rank (`ceil(0.95 × sample_count)`).
+measure the existing PPO entry point, which calls the shared evaluator.
+Game setup, policy actions, output and a direct core parity check for each
+state are outside the timing. The 95th percentile uses the nearest rank
+(`ceil(0.95 × sample_count)`).
 
 ```sh
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
@@ -57,7 +59,11 @@ from math import ceil
 from statistics import median
 from time import perf_counter_ns
 
-from battle_agent_rl.ppo.objective_security import evaluate_objective_security
+from battle_hexes_core.analysis import evaluate_objective_security
+
+from battle_agent_rl.ppo.objective_security import (
+    evaluate_objective_security as evaluate_for_ppo,
+)
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 from battle_agent_rl.ppo.scenario_task import ScenarioTask
 
@@ -65,7 +71,7 @@ task = ScenarioTask.load("d_day_crossroads", learner_seat=1)
 env = ScenarioEnvironment(task, opponent_policy="scripted-live")
 env.reset(0, learner_policy="scripted-live")
 for _ in range(5):
-    evaluate_objective_security(env.binding, env.pending)
+    evaluate_for_ppo(env.binding, env.pending)
 
 timings = []
 round_counts = Counter()
@@ -75,8 +81,10 @@ for seed in range(6):
     while not env.done:
         turn = env.game.turn_number
         start = perf_counter_ns()
-        result = evaluate_objective_security(env.binding, env.pending)
+        result = evaluate_for_ppo(env.binding, env.pending)
         timings.append((perf_counter_ns() - start) / 1_000_000)
+        assert result == evaluate_objective_security(
+            env.game, env.learner, env.pending)
         if seed == 0 and decisions[turn] == 0:
             scores = [(row.coords, int(row.credited), round(row.security, 6))
                       for row in result.objectives]
@@ -99,13 +107,31 @@ The sample covered 133 movement decisions across all eight rounds, with
 18, 14, 25, 23, 17, 14, 12 and 10 decisions per round. On Linux x86_64
 with an Intel Core i5-1230U, Python 3.12.16, NumPy 2.5.4, PyTorch `2.5.1+cpu`,
 Gymnasium 1.2.3 and Stable-Baselines3/SB3-Contrib 2.8.0, median evaluation
-time was **9.407 ms** and p95 was **13.988 ms**, below the 20 ms gate.
+time was **9.963 ms** and p95 was **14.353 ms**, below the 20 ms gate.
+The adapter and direct core calls agreed on every state. The position scores
+and aggregate from all 133 states matched the original implementation at
+`d7c7586`. Both runs produced SHA-256
+`347d50cfe788951fc018e815492c0d2d9c7a1f06c0d494e41e08b6a2600f86af`
+over the results converted with `dataclasses.asdict` in seed and decision
+order, serialized with `json.dumps(rows, sort_keys=True)`.
+An additional comparison across both perspectives, using seeds `0`–`2`
+with a two-round cutoff and with the full horizon, matched all 247 results,
+including the cutoff and completed states.
 
 ## Regression checks
 
-`./server-side-checks.sh` passed (214 core, 492 agent and 326 API tests,
-with 11 API integration skips; inspection smokes, Flake8, Ruff and Pylint).
-The focused security suite passed all 21 cases after the final occupancy
-edge-case check was added. The
-[retained 09c audit](09c-crossroads-benchmark.md#reproduce-and-inspect)
-replayed all 36 games exactly through the shared core movement path.
+`./server-side-checks.sh` passed: 235 core, 476 agent and 326 API tests
+(11 API integration skips), plus the inspection smokes and all linters.
+
+The 21 focused metric tests run with only core on `PYTHONPATH`:
+
+```sh
+(cd battle_hexes_core && PYTHONPATH="$PWD/src" python -m pytest tests/analysis)
+```
+
+A separate `python -S` smoke test evaluated a game built from core classes
+with no installed packages on the import path. The three PPO tests cover
+adapter parity at live, cutoff and completed boundaries, and preserve the
+binding's objective order when it differs from core's presentation order.
+The [retained 09c audit](09c-crossroads-benchmark.md#reproduce-and-inspect)
+also replayed all 36 games exactly after the refactor.

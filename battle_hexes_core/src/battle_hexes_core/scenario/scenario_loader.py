@@ -358,6 +358,7 @@ class ScenarioData(BaseModel):
             road_types=self._build_road_types(),
             roads=self._build_roads(),
             hex_data=tuple(hex_entries),
+            objective_order=tuple(o.coords for o in self.objectives or ()),
             defensive_fire=(
                 DefensiveFireConfig(
                     base_probability=self.defensive_fire.base_probability,

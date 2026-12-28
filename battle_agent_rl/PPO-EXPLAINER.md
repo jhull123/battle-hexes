@@ -453,7 +453,9 @@ who is on the board, who can reach the objective or fight for it, and how
 much time remains. A possible reinforcement can help the estimate without
 counting as a unit already on the objective.
 
-The evaluator scores each objective on its own and then averages the scores.
+The evaluator is a shared game tool. It can read a core game from either
+player's point of view without a PPO model or setup. It scores each objective
+on its own and then averages the scores. The scores are not chances of winning.
 A unit that could help at either of two objectives can count in both
 estimates; that doesn't mean it can be in both places at once. The evaluator
 does not change the board, the model's inputs, or its reward. Using these
