@@ -430,8 +430,12 @@ seed is used at weights `0`, `0.5` and `1`. Checkpoints are chosen on
 validation games, then compared on fresh games against fully scripted
 Airborne. The cycle-start averages show only games that reached that cycle,
 so later averages may cover different sets of games. The game-result
-comparison uses every held-out game in the declared matchups. The workflow
-is implemented; the official results are pending.
+comparison uses every held-out game in the declared matchups. The
+[official comparison](../specs/ppo-agent/evidence/18-crossroads-objective-control-evaluation.md)
+did not establish that weight `0.5` plays better than terminal-only
+training. Both shaping weights lost by smaller objective margins on
+average, but neither established a better game result. Browser games
+still use the 09c checkpoint.
 
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final

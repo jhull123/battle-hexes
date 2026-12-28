@@ -224,9 +224,13 @@ traces and reloadable checkpoints.
 
 **Specification:** [18-evaluate-objective-control-reward-shaping.md](18-evaluate-objective-control-reward-shaping.md).
 
-**Status:** The [comparison workflow](../../battle_agent_rl/PPO.md#evaluate-objective-control-shaping-increment-18)
-is implemented. The official clean-checkout run and strength evidence are
-pending.
+**Status: complete.** All nine runs and 864 validation games completed.
+The [official comparison](evidence/18-crossroads-objective-control-evaluation.md)
+completed all 704 held-out games and replayed all 33 audit games exactly.
+Half-weight shaping versus terminal-only was **inconclusive** (−0.0208
+match points per game, paired 95% interval [−0.0573, +0.0156]). Both
+shaping arms improved final margin descriptively. The serving checkpoint
+remains in place.
 
 **Objective:** Determine whether shaping improves Crossroads playing strength.
 
