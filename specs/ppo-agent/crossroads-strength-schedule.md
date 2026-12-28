@@ -259,6 +259,8 @@ recover contested objectives, even before the objective score changes.
 
 ## 19 — Objective-security evaluation
 
+**Specification:** [19-objective-security-evaluation.md](19-objective-security-evaluation.md).
+
 **Objective:** Evaluate how securely the learner can retain or recover
 objective credit within the remaining game horizon.
 
