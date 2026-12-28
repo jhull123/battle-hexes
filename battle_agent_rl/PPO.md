@@ -396,11 +396,15 @@ Increment 18 owns the strength comparison.
 The [predeclared comparison](../specs/ppo-agent/18-evaluate-objective-control-reward-shaping.md)
 uses three matched model seeds at weights `0`, `0.5` and `1.0` against the
 same fixed training opponent. The primary outcome is the paired difference
-in held-out match points between `0.5` and `0`. The workflow is implemented;
-the official strength result is pending.
+in held-out match points between `0.5` and `0`. Increment 18 is complete:
+the [official result](../specs/ppo-agent/evidence/18-crossroads-objective-control-evaluation.md)
+was **inconclusive** (−0.0208 match points per game, paired 95% interval
+[−0.0573, +0.0156]). Both shaping weights improved final margin
+descriptively, but neither established better match outcomes. All 704
+held-out games completed and 33 audit games replayed exactly.
 
-From the repository root, use a clean checkout of the implementation commit
-and the [pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete).
+From the repository root, use a clean checkout and the
+[pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete).
 Keep the run directory outside the checkout, and use the same commit and
 runtime through replay:
 
