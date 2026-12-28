@@ -1,7 +1,7 @@
 """Seed-block comparisons and objective-control summaries for increment 15."""
 
 from bisect import bisect_left
-from collections import defaultdict
+from collections import Counter, defaultdict
 import random
 from statistics import mean
 
@@ -33,19 +33,29 @@ def training_buckets(episodes):
     return buckets
 
 
-def objective_series(games):
+def objective_series(games, *, horizon=None):
     groups = defaultdict(list)
     for game in games:
         for sample in game["objective_control"]:
             key = (sample["boundary"], sample["cycle"])
             groups[key].append(sample["airborne_control"])
+    if horizon is not None:
+        for cycle in range(1, horizon + 1):
+            groups.setdefault(("cycle_start", cycle), [])
     result = []
     for (boundary, cycle), controls in sorted(groups.items()):
-        rates = [mean(bits) for bits in zip(*controls, strict=True)]
-        airborne = sum(rates)
-        result.append({"boundary": boundary, "cycle": cycle,
-                       "games": len(controls), "airborne_control_rate": rates,
-                       "mean_objectives": [len(rates) - airborne, airborne]})
+        rates = ([mean(bits) for bits in zip(*controls, strict=True)]
+                 if controls else None)
+        airborne = sum(rates) if rates is not None else None
+        sample = {
+            "boundary": boundary, "cycle": cycle, "games": len(controls),
+            "airborne_control_rate": rates,
+            "mean_objectives": [len(rates) - airborne, airborne]
+            if rates is not None else None,
+        }
+        if horizon is not None and boundary == "cycle_start":
+            sample["conditional_on"] = "reaching this cycle"
+        result.append(sample)
     return result
 
 
@@ -87,11 +97,10 @@ def verdict(interval_sums):
     return "inconclusive"
 
 
-def _contrast(indexed, seeds, model_seeds, left, right):
+def _contrast(indexed, seeds, model_seeds, arms, left, right):
     pairs = [
-        (run_id(left, model_seed),
-         run_id(right, model_seed) if right in ARMS else right)
-        for model_seed in model_seeds
+        (run_id(left, seed), run_id(right, seed) if right in arms else right)
+        for seed in model_seeds
     ]
     inputs = {}
     for seed in sorted(seeds):
@@ -117,20 +126,36 @@ def _contrast(indexed, seeds, model_seeds, left, right):
     return output
 
 
-def comparison_report(rows, seeds, model_seeds, objective_count, training,
-                      *, error=None):
-    policies = [run_id(arm, seed) for arm in ARMS for seed in model_seeds]
+def comparison_report(
+    rows, seeds, model_seeds, objective_count, training, *, error=None,
+    arms=tuple(ARMS), primary=("decay", "fixed"), decide=verdict, horizon=None,
+):
+    policies = [run_id(arm, seed) for arm in arms for seed in model_seeds]
     policies.extend((SERVING, TACTICAL))
     try:
         return _report(rows, seeds, model_seeds, objective_count, training,
-                       policies, error)
+                       policies, error, arms, primary, decide, horizon)
     except (ValueError, TypeError, KeyError) as problem:
         return {"valid": False, "verdict": None,
                 "error": str(problem), "training": training}
 
 
+def _summary(games, scheduled, horizon):
+    summary = summarize_games(games, scheduled)
+    if horizon is not None:
+        margins = Counter(objective_margin(g) for g in games
+                          if g["scores_final"])
+        summary["final_margin_histogram"] = [
+            {"margin": margin, "count": count}
+            for margin, count in sorted(margins.items())
+        ]
+    return dict(summary, objective_control=objective_series(
+        games, horizon=horizon,
+    ))
+
+
 def _report(rows, seeds, model_seeds, objective_count, training, policies,
-            error):
+            error, arms, primary, decide, horizon):
     indexed, missing = matrix(rows, seeds, (SCRIPTED_LIVE,), policies,
                               policy_key="policy_id")
     mismatches = opening_mismatches(indexed, seeds, (SCRIPTED_LIVE,),
@@ -138,24 +163,39 @@ def _report(rows, seeds, model_seeds, objective_count, training, policies,
     for row in rows:
         if row["scores_final"]:
             _check_samples(row, objective_count)
-    matchups = []
-    for policy in policies:
-        games = [r for r in rows if r["policy_id"] == policy]
-        matchups.append({"policy": policy,
-                         **summarize_games(games, len(seeds)),
-                         "objective_control": objective_series(games)})
+    games_by_policy = defaultdict(list)
+    for row in rows:
+        games_by_policy[row["policy_id"]].append(row)
+    matchups = [
+        {"policy": policy,
+         **_summary(games_by_policy[policy], len(seeds), horizon)}
+        for policy in policies
+    ]
     valid = not (error or missing or mismatches
                  or any(m["cutoff_count"] for m in matchups))
     result = {"valid": valid, "error": error, "missing": missing,
               "opening_mismatches": mismatches, "matchups": matchups,
               "model_seeds": list(model_seeds), "training": training,
               "verdict": None, "contrasts": []}
+    if horizon is not None:
+        result["arms"] = [
+            dict(arm=arm, **_summary(
+                [game for seed in model_seeds
+                 for game in games_by_policy[run_id(arm, seed)]],
+                len(seeds) * len(model_seeds), horizon,
+            ))
+            for arm in arms
+        ]
     if valid:
-        comparisons = [("decay", "fixed"), *((arm, baseline) for arm in ARMS
-                       for baseline in (SERVING, TACTICAL))]
-        contrasts = [_contrast(indexed, seeds, model_seeds, left, right)
+        comparisons = [
+            primary,
+            *((arm, primary[1]) for arm in arms if arm not in primary),
+            *((arm, baseline)
+              for arm in arms for baseline in (SERVING, TACTICAL)),
+        ]
+        contrasts = [_contrast(indexed, seeds, model_seeds, arms, left, right)
                      for left, right in comparisons]
         result["contrasts"] = contrasts
         endpoints = contrasts[0]["match_points"]["interval_sums"]
-        result["verdict"] = verdict(endpoints)
+        result["verdict"] = decide(endpoints)
     return result

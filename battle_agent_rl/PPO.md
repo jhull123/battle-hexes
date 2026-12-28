@@ -391,6 +391,39 @@ the frozen serving checkpoint remain usable. See the
 [verification and campaign commands](../specs/ppo-agent/evidence/17-configure-and-inspect-shaped-training.md).
 Increment 18 owns the strength comparison.
 
+## Evaluate objective-control shaping (increment 18)
+
+The [predeclared comparison](../specs/ppo-agent/18-evaluate-objective-control-reward-shaping.md)
+uses three matched model seeds at weights `0`, `0.5` and `1.0` against the
+same fixed training opponent. The primary outcome is the paired difference
+in held-out match points between `0.5` and `0`. The workflow is implemented;
+the official strength result is pending.
+
+From the repository root, use a clean checkout of the implementation commit
+and the [pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete).
+Keep the run directory outside the checkout, and use the same commit and
+runtime through replay:
+
+```sh
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/crossroads-18.XXXXXX")" || exit 1
+run="$scratch/run"
+comparison() {
+    python -m battle_agent_rl.experiments.ppo.shaping_comparison \
+        "$@" --run-dir "$run"
+}
+comparison train
+comparison validate
+comparison held-out
+comparison held-out --replay-audit
+comparison report
+```
+
+`train` binds the source and runtime in `plan.json`. Validation freezes
+one checkpoint per run before held-out play. The reports in `held-out/`
+include the paired result and objective control at cycle starts and at
+game endings. Cycle-start averages include only games that reached that
+cycle; the reports show how many games contribute to each average.
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order

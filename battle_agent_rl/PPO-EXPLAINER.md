@@ -424,6 +424,15 @@ reward, the shaping term, and their sum for each accepted order. The seeded
 inspector can show the same breakdown. PPO estimates future reward from
 the cutoff observation separately; that estimate isn't included in the logs.
 
+The [increment 18 comparison](PPO.md#evaluate-objective-control-shaping-increment-18)
+tests whether that feedback helps the learner play better. Each training
+seed is used at weights `0`, `0.5` and `1`. Checkpoints are chosen on
+validation games, then compared on fresh games against fully scripted
+Airborne. The cycle-start averages show only games that reached that cycle,
+so later averages may cover different sets of games. The game-result
+comparison uses every held-out game in the declared matchups. The workflow
+is implemented; the official results are pending.
+
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final
 results. Repeating the same game seed, learner-policy seed, data and runtime

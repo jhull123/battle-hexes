@@ -224,6 +224,10 @@ traces and reloadable checkpoints.
 
 **Specification:** [18-evaluate-objective-control-reward-shaping.md](18-evaluate-objective-control-reward-shaping.md).
 
+**Status:** The [comparison workflow](../../battle_agent_rl/PPO.md#evaluate-objective-control-shaping-increment-18)
+is implemented. The official clean-checkout run and strength evidence are
+pending.
+
 **Objective:** Determine whether shaping improves Crossroads playing strength.
 
 **Bounded scope:** Compare terminal-only training with objective-control

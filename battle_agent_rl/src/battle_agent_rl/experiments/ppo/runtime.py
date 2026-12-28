@@ -41,10 +41,20 @@ def _cpu():
     return platform.processor() or platform.machine()
 
 
-def runtime_record(command, *, include_revision=True):
+def runtime_record(command, *, include_revision=True, require_checkout=False):
+    if require_checkout:
+        from battle_hexes_core.scenario import scenario_loader
+
+        root = Path(_git("rev-parse", "--show-toplevel")).resolve()
+        core_source = root / "battle_hexes_core" / "src"
+        loader_path = Path(scenario_loader.__file__).resolve()
+        if not loader_path.is_relative_to(core_source):
+            raise ValueError("Campaign requires core from the same checkout")
     revision = (
         {"git_commit": _git("rev-parse", "HEAD"),
-         "git_dirty": bool(_git("status", "--porcelain"))}
+         "git_dirty": bool(_git("status", "--porcelain",
+                                "--untracked-files=normal",
+                                "--ignore-submodules=none"))}
         if include_revision else {}
     )
     return {

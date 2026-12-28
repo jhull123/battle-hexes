@@ -67,26 +67,31 @@ def declared_configs():
     configs = {}
     for arm, (start, end) in ARMS.items():
         for seed, first_game in TRAINING_SEEDS.items():
-            configs[run_id(arm, seed)] = {
-                "scenario_id": "d_day_crossroads",
-                "scenario_revision":
-                    "ff04321c81956ad420ca158f17748fbe400ab399",
-                "scenario_sha256": (
-                    "325d4c799884b1b15251b2ea167a32868"
-                    "e82d5d2627dd7d08fb5793b0b5bfe68"
-                ),
-                "learner_seat": 1, "model_seed": seed, "total_timesteps": 8192,
-                "n_steps": 128, "batch_size": 64, "checkpoint_interval": 16,
-                "training_seeds": f"{first_game}:{first_game + 8193}",
-                "validation_seeds": VALIDATION_SEEDS,
-                "held_out_seeds": HELD_OUT_SEEDS,
-                "opponent_schedule": {
-                    "version": 2, "scripted_opening": OPENING,
-                    "epsilon_start": start, "epsilon_end": end,
-                    "epsilon_decay_steps": 4096,
-                },
-            }
+            configs[run_id(arm, seed)] = crossroads_config(
+                seed, first_game, VALIDATION_SEEDS, HELD_OUT_SEEDS, start, end,
+            )
     return configs
+
+
+def crossroads_config(seed, first_game, validation, held_out, start, end):
+    return {
+        "scenario_id": "d_day_crossroads",
+        "scenario_revision": "ff04321c81956ad420ca158f17748fbe400ab399",
+        "scenario_sha256": (
+            "325d4c799884b1b15251b2ea167a32868"
+            "e82d5d2627dd7d08fb5793b0b5bfe68"
+        ),
+        "learner_seat": 1, "model_seed": seed, "total_timesteps": 8192,
+        "n_steps": 128, "batch_size": 64, "checkpoint_interval": 16,
+        "training_seeds": f"{first_game}:{first_game + 8193}",
+        "validation_seeds": validation,
+        "held_out_seeds": held_out,
+        "opponent_schedule": {
+            "version": 2, "scripted_opening": OPENING,
+            "epsilon_start": start, "epsilon_end": end,
+            "epsilon_decay_steps": 4096,
+        },
+    }
 
 
 def verify_serving_files():
@@ -109,46 +114,73 @@ class ComparisonPlan:
     runs: dict
     sha256: str
 
+    protocol = PROTOCOL
+
+    @staticmethod
+    def configs():
+        return declared_configs()
+
+    @staticmethod
+    def runtime_binding(runtime):
+        # Increment 15 records provenance without requiring a pinned checkout.
+        return None
+
+    @property
+    def model_seeds(self):
+        return tuple(sorted({run.config.model_seed
+                             for run in self.runs.values()}))
+
     @property
     def reference_run(self):
         return next(iter(self.runs.values()))
 
     @classmethod
     def start(cls, root, runtime):
+        cls.runtime_binding(runtime)
         verify_serving_files()
         root.mkdir(parents=True)
         (root / "configs").mkdir()
         runs = {}
-        for name, config in declared_configs().items():
+        for name, config in cls.configs().items():
             path = root / "configs" / f"{name}.json"
             write_json(path, config)
             runs[name] = CampaignRun.start(root / "runs" / name, path, runtime)
         path = root / "plan.json"
-        write_json(path, _plan_record(runs, runtime))
+        write_json(path, _plan_record(cls.protocol, runs, runtime))
         return cls(root, runs, digest(path))
 
     @classmethod
-    def open(cls, root):
+    def open(cls, root, *, runtime=None):
         path = root / "plan.json"
         record = read_json(path)
+        expected_binding = cls.runtime_binding(record["runtime"])
+        if (runtime is not None
+                and cls.runtime_binding(runtime) != expected_binding):
+            raise ValueError("Source commit or runtime differs from the plan")
         runs = {}
-        for name, config in declared_configs().items():
+        for name, config in cls.configs().items():
             config_path = root / "configs" / f"{name}.json"
             if read_json(config_path) != config:
                 raise ValueError(f"{name}: config differs from protocol")
-            runs[name] = CampaignRun.open(root / "runs" / name, config_path)
-        if record != _plan_record(runs, record["runtime"]):
+            run = CampaignRun.open(root / "runs" / name, config_path)
+            if expected_binding is not None:
+                run_plan = read_json(run.root / "plan.json")
+                binding = cls.runtime_binding(run_plan["runtime"])
+                if binding != expected_binding:
+                    raise ValueError(f"{name}: runtime differs from the plan")
+            runs[name] = run
+        if record != _plan_record(cls.protocol, runs, record["runtime"]):
             raise ValueError("Saved experiment plan differs from its inputs")
         return cls(root, runs, digest(path))
 
 
-def _plan_record(runs, runtime):
+def _plan_record(protocol, runs, runtime):
     return {
-        "protocol": PROTOCOL, "runtime": runtime,
+        "protocol": protocol, "runtime": runtime,
         "runs": {
             name: {"config": run.plan_config(),
                    "plan_sha256": run.plan_sha256,
-                   "arm": name.split("-")[0],
+                   "arm": name.rsplit("-", 1)[0],
                    "model_seed": run.config.model_seed}
             for name, run in runs.items()
         },

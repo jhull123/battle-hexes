@@ -1,5 +1,6 @@
-"""Validation, freeze enforcement, and held-out replay for increment 15."""
+"""Validation, freeze enforcement, and replay for paired PPO comparisons."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from itertools import product
 import json
@@ -14,7 +15,7 @@ from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from .config import AUDIT_SEED_COUNT, PPO
 from .curriculum_metrics import comparison_report, training_buckets
 from .curriculum_plan import (
-    REFERENCE, SERVING, TACTICAL, TRAINING_SEEDS, run_id, verify_serving_files,
+    REFERENCE, SERVING, TACTICAL, verify_serving_files,
 )
 from .curriculum_report import comparison_text
 from .evaluation import validate_campaign
@@ -23,12 +24,15 @@ from .store import SELECTED, read_json, write_once
 from .training_evidence import check_checkpoint_resets, read_training
 
 
-def _training(plan):
+def read_comparison_training(plan):
     records = {name: read_training(run) for name, run in plan.runs.items()}
-    for seed in TRAINING_SEEDS:
-        decay, fixed = (records[run_id(arm, seed)]["initial_policy_sha256"]
-                        for arm in ("decay", "fixed"))
-        if decay != fixed:
+    initial_weights = defaultdict(set)
+    for name, run in plan.runs.items():
+        initial_weights[run.config.model_seed].add(
+            records[name]["initial_policy_sha256"],
+        )
+    for seed, digests in initial_weights.items():
+        if len(digests) != 1:
             raise ValueError(f"Model seed {seed}: initial weights differ")
     return records
 
@@ -52,7 +56,7 @@ def _freeze_record(plan):
 def _check_freeze(plan):
     path = plan.root / "freeze.json"
     if not path.is_file():
-        raise ValueError("Held-out requires all six frozen selections")
+        raise ValueError("Held-out requires all frozen selections")
     if read_json(path) != _freeze_record(plan):
         raise ValueError("Experiment freeze does not match the recorded runs")
     return digest(path)
@@ -62,7 +66,7 @@ def validate(plan, runtime):
     path = plan.root / "freeze.json"
     if path.exists() or (plan.root / "held-out").exists():
         raise ValueError("Validation cannot replace an existing selection")
-    _training(plan)
+    read_comparison_training(plan)
     verify_serving_files()
     for run in plan.runs.values():
         run.validation_destination()
@@ -100,7 +104,7 @@ def _load_policies(plan, records):
         check_checkpoint_resets(identity, manifest, training)
         policies[name] = EvaluatedPolicy(
             PPO, ScenarioPolicy(model, run.task), identity,
-            name.split("-")[0], run.config.model_seed,
+            name.rsplit("-", 1)[0], run.config.model_seed,
         )
     task = plan.reference_run.task
     reference, manifest = CrossroadsArtifact(CAMPAIGN_DIR).load_policy(
@@ -156,20 +160,20 @@ def _play_matrix(run, policies, seeds, audit_seeds):
     return rows, audit, None
 
 
-def _report(plan, rows, records, freeze_sha256, error=None):
+def _report(plan, rows, records, freeze_sha256, compare, error=None):
     run = plan.reference_run
     training = {name: training_buckets(record["episodes"])
                 for name, record in records.items()}
-    report = comparison_report(
-        rows, run.config.held_out_seeds, TRAINING_SEEDS,
+    report = compare(
+        rows, run.config.held_out_seeds, plan.model_seeds,
         len(run.task.spec.objective_coords), training, error=error,
     )
     return dict(report, plan_sha256=plan.sha256, freeze_sha256=freeze_sha256)
 
 
-def evaluate(plan, runtime, *, replay_audit=False):
+def evaluate(plan, runtime, *, replay_audit=False, compare=comparison_report):
     freeze_sha256 = _check_freeze(plan)
-    records = _training(plan)
+    records = read_comparison_training(plan)
     policies = _load_policies(plan, records)
     directory = plan.root / "held-out"
     run = plan.reference_run
@@ -186,7 +190,7 @@ def evaluate(plan, runtime, *, replay_audit=False):
         _assert_frozen(plan, freeze_sha256)
     except (ValueError, OSError, KeyError) as problem:
         error = str(problem) if error is None else f"{error}; {problem}"
-    report = _report(plan, rows, records, freeze_sha256, error)
+    report = _report(plan, rows, records, freeze_sha256, compare, error)
     write_json(directory / "games.json", rows)
     write_json(directory / "audit.json", dict(metadata, games=audit))
     write_json(directory / "report.json", report)
@@ -223,12 +227,13 @@ def _replay(plan, policies, directory, metadata, runtime):
     return f"Replayed {len(audit)} held-out audit games exactly"
 
 
-def regenerate_report(plan):
+def regenerate_report(plan, *, compare=comparison_report):
     directory = plan.root / "held-out"
     frozen = _check_freeze(plan)
     original = read_json(directory / "report.json")
     report = _report(plan, read_json(directory / "games.json"),
-                     _training(plan), frozen, original["error"])
+                     read_comparison_training(plan), frozen, compare,
+                     original["error"])
     if json.loads(json.dumps(report)) != original:
         raise ValueError("Retained rows do not reproduce the held-out report")
     return comparison_text(report).rstrip()
