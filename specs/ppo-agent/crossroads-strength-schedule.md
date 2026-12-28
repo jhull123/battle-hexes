@@ -252,10 +252,9 @@ unit tests for any changed evaluation and reporting behavior.
 ## Objective-security reward shaping (19–21)
 
 Objective control alone cannot distinguish a secure objective from one about
-to be lost. In Crossroads, Wehrmacht begins with all three objectives credited
-but must position its forces to deny at least two through game end. Provide
-feedback for establishing defensible positions and retaining the ability to
-recover contested objectives, even before the objective score changes.
+to be lost. Evaluate each objective's tactical position before the score
+changes. Core victory rules and terminal rewards give PPO the incentive to
+learn where to commit forces, including when economy of force pays off.
 
 ## 19 — Objective-security evaluation
 
@@ -264,36 +263,36 @@ recover contested objectives, even before the objective score changes.
 **Objective:** Evaluate how securely the learner can retain or recover
 objective credit within the remaining game horizon.
 
-**Bounded scope:** Define and implement a bounded, read-only security score
-per objective. Consider occupation, effective reachability and movement
-costs, terrain, friendly support and enemy threats, and remaining turns.
-Account for feasible reinforcement or counterattack support without treating
-undeployed units as present. Aggregate security to favor securing enough
-objectives to win (two of three in Crossroads), without prescribing which
-ones or assuming the same unit can defend several objectives simultaneously.
-Use scenario-derived roles and core movement semantics. Leave the precise
-heuristic, normalization and aggregation to the specification. Keep the
-evaluation inexpensive enough to run during training.
+**Bounded scope:** Use a read-only evaluator to score each objective
+independently from the learner's perspective on a scale of `0` to `1`.
+Consider occupation, friendly support, enemy threats, combat strength, terrain,
+movement costs and remaining turns, including feasible reinforcements and
+counterattacks. Use core movement
+and scenario-defined occupation and denial rules. The initial aggregate is the
+arithmetic mean of all individual scores, with no force allocation or victory
+threshold in the evaluator. Keep it inexpensive enough for training and
+independent of any particular scenario.
 
 **Dependencies:** 18.
 
-**Observable completion evidence:** Add and update unit tests and inspect
-representative Crossroads positions with identical objective scores but
-different security, including safe empty objectives, threatened defenders,
-supporting forces, recoverable enemy-held objectives and late-game positions.
-Verify deterministic, bounded scores and no mutation of core state.
+**Observable completion evidence:** Add and update unit tests for individual
+scores, mean aggregation, scenario independence and equal-control positions
+with different security. Verify deterministic, bounded scores and no mutation
+of core state. Inspect Crossroads examples covering safe empty objectives,
+threatened defenders, supporting forces, recoverable objectives and late play.
 
 ## 20 — Objective-security reward shaping
 
 **Objective:** Encourage improvements in objective security during PPO play.
 
 **Bounded scope:** Extend the shaping mechanism from 16–17 with a separate,
-configurable objective-security potential and weight. Reuse its discount,
-reset, termination and truncation semantics. Support security shaping alone
-or combined with objective-control shaping; a zero security weight preserves
-the existing rewards. Record both components separately in training and
-inspection evidence and checkpoint provenance. Keep terminal rewards, core
-rules, observation/action spaces and frozen inference unchanged.
+configurable potential using increment 19's mean security and a separate
+weight. Reuse the discount, reset, termination and truncation semantics.
+Support security shaping alone or combined with objective-control shaping;
+a zero security weight preserves the existing rewards. Record both components
+separately in training and inspection evidence and checkpoint provenance.
+Keep terminal rewards, core rules, observation/action spaces and frozen
+inference unchanged.
 
 **Dependencies:** 19 and 17.
 
@@ -311,10 +310,11 @@ competent opposition.
 identical training that adds objective-security shaping. Hold the opponent
 curriculum, objective-control weight, training budget, model architecture and
 model seeds constant. Predeclare weights and checkpoint selection; freeze on
-validation before fresh held-out games against fully scripted Airborne.
-Measure actual outcomes, objective margin and control over time, and inspect
-early defensive positioning and responses to threats. Retain paired uncertainty
-and evidence; preserve the serving checkpoint pending a promotion decision.
+validation before fresh held-out Crossroads games against fully scripted
+Airborne. Measure actual outcomes, objective margin and control over time.
+Inspect how policies position units and respond to threats without requiring
+a particular strategy. Retain paired uncertainty and evidence; preserve the
+serving checkpoint pending a promotion decision.
 
 **Dependencies:** 20.
 
