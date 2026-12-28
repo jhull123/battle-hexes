@@ -62,9 +62,20 @@ the three arms of each model seed. Use the same ordered training pool and
 the increment 14 reset and movement RNG protocol; different episode lengths
 may cause arms to consume different portions of the pool.
 
-Write a versioned experiment plan binding all nine resolved campaign plans
-and the evaluation protocol before training. Keep budgets and seeds fixed
-regardless of intermediate results.
+Write a versioned official experiment plan before training. Bind all nine
+resolved campaign plans, the evaluation protocol, the full source commit ID
+from a clean checkout, and the pinned runtime actually in use. The runtime
+binding includes CPU architecture, Python version, resolved dependency versions
+and builds, and determinism settings. The source commit identifies the code
+running every stage, including the scripted controllers; a controller ID and
+the scenario revision alone do not establish that identity.
+
+Before training, validation, held-out evaluation and audit replay, verify that
+the running source comes from a clean checkout at the bound commit and that
+the runtime matches the plan. Reject a missing or mismatched binding, or a
+dirty checkout, before any game starts. Do not rewrite the binding to accept
+a different checkout or runtime. Keep budgets and seeds fixed regardless of
+intermediate results.
 
 ### REQ-002 — Select on validation and freeze
 
@@ -107,8 +118,13 @@ failure evidence and issue no verdict for an invalid experiment.
   the start of each Airborne movement phase, before its first order or
   empty-turn advance, and separately at the actual core ending. Report each
   objective's Airborne occupation rate and mean objectives credited to
-  each side, by policy/arm, boundary and cycle, with sample counts. Do not
-  carry an ending forward into unreached cycles.
+  each side. Label cycle-start summaries **conditional on reaching that
+  cycle** and show the number of contributing games for each policy and
+  each training arm at every cycle. Explain that late-cycle averages may
+  compare different subsets of games because some games end earlier. Keep
+  terminal samples and their counts separate; do not carry an ending forward
+  into unreached cycles. This conditioning applies only to cycle-start
+  summaries; the paired match-point verdict still uses all held-out blocks.
 - The **primary contrast** is `half-weight − terminal-only` in held-out
   match points per game. Within each held-out seed, difference the two
   arms at each matched model seed and average the three differences equally.
@@ -143,7 +159,7 @@ increment 15 command behavior and evidence formats.
 
 | Evidence | Required contents |
 | --- | --- |
-| Experiment plan and freeze | Protocol version, scenario and split identities, resolved campaign plans and digests keyed by arm and model seed, selection/reporting rules, and frozen run and comparator bindings |
+| Experiment plan and freeze | Protocol version, clean source commit ID and pinned runtime binding, scenario and split identities, resolved campaign plans and digests keyed by arm and model seed, selection/reporting rules, and frozen run and comparator bindings |
 | Training and validation | Existing campaign records including reset logs, ordered reward components, initial/candidate policy digests, candidate manifests, per-game validation results and rankings, and each selected manifest and checkpoint |
 | Held-out games | One row per `(game_seed, policy_id)` with opening record, core outcome and ending, final scores, and ordered control samples; identify arm, model seed, step and artifact for trained policies |
 | Reports and audit | Machine-readable and readable reports with validity, per-seed contrast inputs, estimates, intervals and verdict; full masks, orders, events, scores, endings and objective samples for the first three seed blocks (`340000`–`340002`, **33 games**) |
@@ -161,14 +177,26 @@ increment 15 command behavior and evidence formats.
 - **AC-003:** A fresh process reproduces all 33 audit games exactly without
   unselected checkpoint ZIPs. The reports regenerate from retained records;
   the serving bundle matches its published identity before and after.
+- **AC-004:** Before training, the official plan binds the clean source commit
+  and pinned runtime. Training, validation, held-out evaluation and audit
+  replay each verify both before any game. Each rejects a missing binding,
+  dirty checkout, different commit (even if controller IDs are unchanged),
+  or runtime mismatch with zero games played.
+- **AC-005:** Both report formats identify cycle-start summaries as conditional
+  on reaching the cycle and show contributing game counts for each policy
+  and arm at each cycle, including when games end early. The readable report
+  explains why late-cycle subsets can differ. Terminal samples remain
+  separate, and the primary verdict still uses all paired held-out blocks.
 
 ## 6. Test Automation Strategy
 
 Use focused Python tests for changed orchestration and reporting. Cover exact
 weight/seed pairing and disjoint splits, scripted-only ranking and ties,
-all-runs freeze and provenance gates, invalid matrix rejection, and report
-regeneration. Use synthetic rows to verify the primary contrast, paired
-interval arithmetic and all verdict boundaries, including an exactly zero
+all-runs freeze and provenance gates (including source and runtime checks
+in every stage that plays games), invalid matrix rejection, and report
+regeneration. Use early-ending games to verify reporting with different
+cycle-start denominators. Use synthetic rows to verify the primary contrast,
+paired interval arithmetic and all verdict boundaries, including an exactly zero
 endpoint and a descriptive result with the opposite sign. Exercise the
 commands on a bounded fixture; keep the full strength experiment out of
 routine tests. Run `./server-side-checks.sh` and verify historical audit
@@ -202,9 +230,10 @@ used for the 09c benchmark. No external service or new dependency is needed.
 ## 10. Validation Criteria
 
 Publish the realized comparison at `evidence/18-crossroads-objective-control-evaluation.md`
-with the executed commands, code revision, scenario identity, runtime and
-determinism settings, and locations of retained evidence and reloadable
-selections. Include fresh-process replay and report-regeneration instructions.
+with the executed commands, the official plan's preflight-verified source
+and runtime binding, scenario identity, and locations of retained evidence
+and reloadable selections. Include fresh-process replay and report-regeneration
+instructions.
 A positive, negative or inconclusive primary result can complete the increment.
 Update the schedule and PPO guides after verification.
 
