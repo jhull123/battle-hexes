@@ -33,7 +33,7 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
 
 ## 3. Requirements, Constraints & Guidelines
 
-### REQ-001 — Project reach on the current board
+### REQ-001 — Project reach with round-specific occupancy
 
 - Use live occupancy and the core seat order. Enumerate each side's remaining
   movement phases through the inclusive scenario turn limit. Use the active
@@ -48,7 +48,14 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   phase. An expensive step must fit within one phase's budget; total movement
   points across phases do not make it legal.
 - Keep all other on-board units in their current places for each projection.
-  Do not roll defensive fire, move blockers or simulate combat. A unit already
+  From the start of their projected arrival round, keep eligible reserves at
+  their entry hexes in every movement projection. Count them for stacking,
+  hostile occupancy and enemy adjacency. Exclude the unit being projected from
+  its original or entry hex's occupancy so it is counted only at the position
+  being tested. Discard a carried endpoint if new arrivals make holding it
+  illegal due to hostility or stacking. Projected occupancy does not change
+  live credit or garrison strength.
+- Do not roll defensive fire, move blockers or simulate combat. A unit already
   garrisoning an objective remains committed there for this evaluation and
   supplies no mobile support to another objective.
 
@@ -57,11 +64,11 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
 - For an unentered group, project its earliest attempt at
   `max(arrival_turn, current_round + 1)`. Exclude it if the attempt is beyond
   the turn limit or if the whole group cannot fit at entry under core's
-  deployment checks (bounds, hostility and group stacking) on the current
-  board. Reserve projected entry capacity in attempt-round order and core
-  deployment order within a round, holding projected occupants in place for
-  this capacity check. Do not speculate about clearing an entry. An entered
-  group contributes only surviving on-board units via REQ-001.
+  deployment checks (bounds, hostility and group stacking) against live
+  occupants and groups already accepted for projected entry. Check groups in
+  attempt-round order and core deployment order within a round. Do not
+  speculate about clearing an entry. An entered group contributes only
+  surviving on-board units via REQ-001.
 - For each non-garrison unit and objective, compute its best support across
   feasible phases and endpoints:
 
@@ -71,13 +78,18 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   | No hostile garrison; other side | Objective hex or contact | Unit defense |
   | Hostile garrison | Contact only | Unit attack |
 
-  When the scoring side approaches a hostile garrison, require a later own
-  movement phase and enough normal movement to pay the contact-to-objective
-  step after hypothetical clearance. Use that later phase as the effective
-  phase. The other side can recover credit by dislodging the garrison without
-  entering the hex, so its contact phase is also its effective phase. This
-  estimate assumes clearance only for checking the follow-up window and step
-  cost; it never allows a path to enter a currently hostile stack.
+  When the scoring side approaches a hostile garrison, use the earliest later
+  own movement phase in which it can legally step from contact into the
+  objective as the effective phase. The unit must be able to hold the contact
+  hex until that phase under REQ-001. Check the step using that round's
+  projected occupancy and the unit's normal allowance, removing only the
+  target's live hostile garrison for this check. Core requires adjacency,
+  no remaining enemy adjacent to the contact hex, legal entry under hostility
+  and stacking checks, and sufficient movement points. If no later phase
+  qualifies, the contact contributes zero. Apply this hypothetical clearance
+  only to the follow-up check. The other side can recover credit by dislodging
+  the garrison without entering the hex, so its contact phase is also its
+  effective phase.
 - At each qualifying endpoint, let `d` be the effective round minus the current
   round, and `c` the minimum movement cost **in the phase reaching that
   endpoint** (zero for holding). Discount strength by
@@ -154,10 +166,19 @@ unambiguous scoring side.
 - **AC-002:** Enemy-held objectives can have positive recovery security.
   A last-phase contact can help the non-scoring side recover credit, while
   a scoring-side attacker with no follow-up phase cannot get that credit.
+  With a later phase available and an otherwise legal, affordable step,
+  removing the target garrison permits follow-up entry. Add a second hostile
+  stack adjacent to the only reachable contact hex: removing the target
+  garrison now leaves the attacker pinned and its recovery contribution is zero.
   Demonstrate cutoff, last-round seat order, spent movement and zero movement.
 - **AC-003:** An eligible reserve contributes discounted support at or after
   its projected arrival. Blocked, over-capacity and too-late groups contribute
   zero; eliminated units from previously entered groups are not reintroduced.
+  When a friendly reserve fills a currently empty objective entry hex before
+  an on-board unit can reach it, projected stacking blocks that unit's entry
+  from the arrival round onward; live objective credit is unchanged. Check
+  that an enemy arrival also blocks entry to its hex and stops movement out
+  of an adjacent hex starting in its arrival round.
 - **AC-004:** For competing objectives, independent scores may feature the
   same supporter, but the majority allocation never commits it to two hexes.
   Changing which pair is best changes the selected pair. Check duplicate
@@ -180,10 +201,11 @@ movement states for integration and mutation checks; run
 Increment 18 found better final objective margins for shaped arms without
 establishing better match outcomes. The new measure gives an empty but
 unthreatened objective full credit for security and discounts threats or
-support that arrive later. A static board and one mobile supporter per side
-keep the diagnostic bounded and inspectable. They omit coordinated attacks,
-moving blockers, retreat outcomes and combat odds; the score is neither
-a substitute for core scoring nor evidence of playing strength.
+support that arrive later. Fixed unit positions, scheduled additions for
+eligible reserves and one mobile supporter per side keep the diagnostic bounded
+and inspectable. The estimate omits coordinated attacks, moving blockers,
+retreat outcomes and combat odds; it is neither a substitute for core scoring
+nor evidence of playing strength.
 
 ## 8. Dependencies & External Integrations
 
