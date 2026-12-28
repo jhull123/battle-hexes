@@ -9,9 +9,12 @@ tags: [design, ppo, crossroads, evaluation]
 In Crossroads, Wehrmacht gets credit for an objective even when it is empty,
 as long as Airborne does not occupy it. An empty objective far from Airborne
 and one Airborne can reach next turn give Wehrmacht the same point, but they
-are not equally secure. The evaluator scores each objective separately and
-averages the scores. The game's existing rules and terminal rewards give PPO
-the incentive to decide which objectives to defend.
+are not equally secure. The evaluator scores each objective separately.
+Initially, aggregate security is the arithmetic mean of those scores.
+Keep scoring and aggregation logically separate so future experiments can
+change how scores are combined without changing how each objective is scored.
+The game's existing rules and terminal rewards give PPO the incentive to
+decide which objectives to defend.
 
 ## 1. Purpose & Scope
 
@@ -108,7 +111,7 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   by `0.5` to represent its conditional arrival. Use zero if no candidate
   qualifies. Future combat, departures and arrivals do not change live credit.
 
-### REQ-003 — Score objectives independently and average
+### REQ-003 — Score objectives independently, then aggregate
 
 - Let `C` be live learner credit (`0` or `1`). For each side, start local
   strength with the sum of garrison defense multiplied by `1 + max(0, -shift)`,
@@ -123,10 +126,15 @@ changes. Increment 20 owns reward integration; increment 21 measures strength.
   unit can contribute to multiple independent scores for either side; that
   reflects alternative tactical options and does not imply that the unit can
   act in multiple places at once.
-- Use the arithmetic mean of all objective entries for `aggregate`, with
-  each entry weighted equally. Use the binding's objective order. Duplicate
-  entries at one coordinate have the same score and each counts once in the
-  mean. With no objectives, `aggregate` is `0.0`.
+- Calculate `aggregate` from the completed per-objective scores. For this
+  increment, use the arithmetic mean, with each entry weighted equally.
+  Use the binding's objective order. Duplicate entries at one coordinate
+  have the same score and each counts once in the mean. With no objectives,
+  `aggregate` is `0.0`.
+- Keep the aggregation calculation separate from per-objective scoring.
+  The aggregator takes the individual scores as input and does not change
+  them. Implement only the arithmetic mean; do not add configuration or a
+  collection of aggregation strategies.
 
 ### CON-001 — Keep evaluation suitable for rollout use
 
@@ -147,10 +155,11 @@ evaluator uses the scenario horizon rather than the cutoff.
 
 Return an immutable result with `aggregate` and ordered `objectives`:
 each row contains `coords`, `credited` (live learner credit) and `security`
-(independent local score). The aggregate is the mean of those scores.
+(independent local score). The aggregate is computed from those scores
+as defined in REQ-003.
 Return an empty tuple and `0.0` for no objectives. On an already completed core
 game, use existing final objective credit (`0` or `1`) as each score with no
-projected support and take the same mean; the result describes objectives,
+projected support and apply the same aggregation; the result describes objectives,
 even if core ended by elimination. Increment 20 will own terminal-potential
 handling. Reject a live non-movement phase or objective binding without an
 unambiguous scoring side.
