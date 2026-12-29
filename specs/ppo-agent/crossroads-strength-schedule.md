@@ -324,6 +324,9 @@ exact replay on the recorded source and runtime.
 
 **Specification:** [21-evaluate-objective-security-reward-shaping.md](21-evaluate-objective-security-reward-shaping.md).
 
+**Status:** The comparison runner, validation verification and tactical audit
+are implemented. The official strength comparison is pending.
+
 **Objective:** Determine whether security shaping improves play against
 competent opposition.
 

@@ -14,7 +14,9 @@ from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
 from battle_agent_rl.ppo.reward_shaping import (
     REWARD_FORMAT_VERSION, TrainingReward,
 )
-from battle_agent_rl.ppo.scenario_artifact import load_model, validate_artifact
+from battle_agent_rl.ppo.scenario_artifact import (
+    load_model, read_manifest, validate_artifact,
+)
 from battle_agent_rl.ppo.scenario_manifest import (
     interface_record, provenance_record,
 )
@@ -161,6 +163,18 @@ class CampaignRun:
         self._check_manifest(identity, manifest)
         return manifest
 
+    def retained_candidate_manifest(self, identity):
+        """Verify retained candidate metadata without opening its archive."""
+        directory = self._checkpoint_directory(identity, identity["path"])
+        manifest = read_manifest(
+            directory, self.task,
+            campaign_training_seeds=self.config.training_seeds,
+        )
+        self._check_manifest(identity, manifest)
+        if manifest["checkpoint"]["sha256"] != identity["checkpoint_sha256"]:
+            raise ValueError("Candidate archive digest differs from manifest")
+        return manifest
+
     def load_checkpoint(self, identity, path):
         directory = self._checkpoint_directory(identity, path)
         model, manifest = load_model(
@@ -197,7 +211,7 @@ class CampaignRun:
             raise ValueError("Validation cannot replace an existing selection")
         return self.root / "validation"
 
-    def freeze(self, ranking):
+    def freeze(self, ranking, *, validation_evidence=None):
         winner = ranking[0]["checkpoint"]
         selected = self.root / SELECTED
         selected.mkdir()  # Never replace any part of an existing selection.
@@ -207,6 +221,8 @@ class CampaignRun:
         freeze = {"plan_sha256": self.plan_sha256,
                   "selected_path": SELECTED,
                   "checkpoint": winner, "validation_ranking": ranking}
+        if validation_evidence is not None:
+            freeze["validation_evidence"] = validation_evidence
         write_once(self.root / "freeze.json", freeze)
         return freeze
 

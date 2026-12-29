@@ -471,8 +471,16 @@ show each contribution separately.
 At a real ending, both new values are zero. At a cutoff, security uses the
 board after any arrivals and considers the fresh orders of whichever side
 is about to move, while still scoring from the learner's point of view.
-Core still decides who wins. Increment 21 will test whether security feedback
-improves play.
+Core still decides who wins.
+
+The [increment 21 comparison](PPO.md#evaluate-objective-security-shaping-increment-21)
+can now run three matched training seeds with and without security feedback.
+It checks the validation games behind each chosen checkpoint before playing
+fresh games against scripted Airborne. The result will come from wins, draws
+and losses. The audit separately looks at Wehrmacht's opening movement and
+what each policy does in the first cycle that starts with Airborne on an
+objective. It includes holds and records when there was no response phase.
+The official comparison is still pending.
 
 ## Keeping this reference accurate
 

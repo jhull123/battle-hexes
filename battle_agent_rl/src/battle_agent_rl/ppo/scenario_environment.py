@@ -38,10 +38,12 @@ class ScenarioEnvironment:
     order at a time; waiting for human input preserves execution semantics.
     An optional boundary observer reads the binding at first-seat movement
     entry and at core completion, before the environment returns to its caller.
+    A learner movement observer sees phase entry and the resolved board before
+    automatic combat or turn advancement, including phases with no orders.
     """
 
     def __init__(self, task, cycle_limit=None, opponent_policy="random", *,
-                 observe_boundary=None):
+                 observe_boundary=None, observe_learner_movement=None):
         horizon = task.spec.turn_limit
         if cycle_limit is None:
             cycle_limit = horizon
@@ -52,6 +54,7 @@ class ScenarioEnvironment:
         self.cycle_limit = cycle_limit
         self.opponent_policy = opponent_policy
         self._observe_boundary = observe_boundary
+        self._observe_learner_movement = observe_learner_movement
         self.game = None
         self.done = False
 
@@ -113,7 +116,12 @@ class ScenarioEnvironment:
         _, plan = action_plan(self.binding, self.pending, action)
         offsets = self._event_offsets()
         orders = [self._order_record(self.binding, action, plan)]
-        apply_live_plan(self.game, plan, self.pending, self.rng)
+        observer = self._observe_learner_movement
+        apply_live_plan(self.game, plan, self.pending, self.rng,
+                        finish_when_spent=observer is None)
+        if observer is not None and (not self.pending
+                                     or self.game.current_phase is None):
+            observer(self.binding, "end")
         self.decision_count += 1
         self._advance(orders)
         return self._transition(offsets, orders)
@@ -146,6 +154,12 @@ class ScenarioEnvironment:
                     self._observe_boundary(self.binding, "cycle_start")
                 self.pending = set(pending_at_movement_start(binding))
                 self._turn_key = key
+                observer = self._observe_learner_movement
+                if (observer is not None and binding is self.binding
+                        and self.game.current_phase == "movement"):
+                    observer(binding, "start")
+                    if not self.pending:
+                        observer(binding, "end")
             if not self.pending:
                 finish_side(self.game, self.rng)
             elif binding is self.binding:

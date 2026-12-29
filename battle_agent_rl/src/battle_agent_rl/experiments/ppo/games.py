@@ -7,6 +7,7 @@ import random
 import numpy as np
 
 from .config import PPO, RANDOM_SEED_DOMAIN
+from .movement_audit import movement_boundary
 from battle_agent_rl.ppo.decision_audit import audit_decision
 from battle_agent_rl.ppo.scenario_environment import ScenarioEnvironment
 
@@ -21,13 +22,20 @@ def evaluated_seed(game_seed, seat):
 
 def play_game(task, seed, evaluated, opponent, opening, *,
               policy=None, checkpoint=None, cycle_limit=None, audit=False,
-              observe_boundary=None):
+              observe_boundary=None, audit_movement=False):
     if evaluated == PPO and (policy is None or checkpoint is None):
         raise ValueError("PPO evaluation needs a bound policy and checkpoint")
     if evaluated != PPO and (policy is not None or checkpoint is not None):
         raise ValueError("Baseline evaluation cannot use a PPO checkpoint")
+    phases = []
+
+    def observe_movement(binding, boundary):
+        phases.append(movement_boundary(binding, boundary))
+
     env = ScenarioEnvironment(
         task, cycle_limit, opponent, observe_boundary=observe_boundary,
+        observe_learner_movement=observe_movement
+        if audit and audit_movement else None,
     )
     state = env.reset(seed, learner_policy=None if policy else evaluated,
                       scripted_opening=opening)
@@ -53,6 +61,8 @@ def play_game(task, seed, evaluated, opponent, opening, *,
     row = _game_record(env, state, seed, evaluated, opponent, checkpoint)
     row.update(opening=_opening_record(env, assignments, opening_orders),
                evaluated_policy_seed=rng_seed)
+    if audit and audit_movement:
+        return row, {"transitions": trace, "learner_movement": phases}
     return row, trace if audit else None
 
 
