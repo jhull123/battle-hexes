@@ -44,16 +44,9 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
 
 
 def _validation_models(run, training):
-    candidates = training["candidates"]
-    if run.training_reward is not None:
-        # Complete preflight for every loaded archive before any game starts.
-        return [_load_candidate(run, identity, training)
-                for identity in candidates]
-    for identity in candidates:
-        manifest = run.checkpoint_manifest(identity, identity["path"])
-        check_checkpoint_resets(identity, manifest, training)
-    return ((identity, run.load_checkpoint(identity, identity["path"])[0])
-            for identity in candidates)
+    # Complete preflight for every loaded archive before any game starts.
+    return [_load_candidate(run, identity, training)
+            for identity in training["candidates"]]
 
 
 def _load_candidate(run, identity, training):

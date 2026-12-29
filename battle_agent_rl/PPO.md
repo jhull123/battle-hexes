@@ -443,9 +443,31 @@ PPO callers keep using
 pending_ids)`, which delegates to core and preserves the binding's objective
 order. Pass the current seat's unspent order IDs, including at a cutoff
 where core has already advanced to the next seat. Only a core ending
-switches the metric to final credit. Training rewards are unchanged; using
-the metric for training feedback belongs to increment 20. See the
-[Crossroads position checks and benchmark](../specs/ppo-agent/evidence/19-crossroads-objective-security.md).
+switches the metric to final credit. See the
+[Crossroads position checks and benchmark](../specs/ppo-agent/evidence/19-crossroads-objective-security.md)
+and the opt-in training setting below.
+
+## Objective-security reward shaping (increment 20 complete)
+
+Set `--objective-security-weight` on `scenario_train` or `scenario_inspection`,
+or `"objective_security_weight"` in campaign JSON. It defaults to `0` and accepts
+finite values in `[0, 1]`, independently of the objective-control weight.
+Python callers can set `TrainingReward(objective_security_weight=...)` and
+pass it as `training_reward` to `MaskedScenarioEnv`.
+
+The security potential is the learner's mean objective security. Each accepted
+order adds the weighted discounted change in security, alongside any control
+shaping. Both use PPO's discount and zero successor potential at core
+completion. A cutoff uses the actual post-arrival board and the current seat's
+fresh orders. SB3 bootstraps separately from that cutoff observation.
+
+New logs show both weighted components, both pairs of potentials and the raw
+Gym reward. Campaign validation checks every candidate in the run before its
+first game. New campaign plans use format 2; readers still validate format 1
+and unversioned evidence. See the
+[completion evidence](../specs/ppo-agent/evidence/20-crossroads-objective-security-shaping.md)
+for zero-security parity, exact historical replays, and reproducible CPU
+training. Increment 21 owns the strength comparison.
 
 ## Local Crossroads play and resume (increment 10 complete)
 

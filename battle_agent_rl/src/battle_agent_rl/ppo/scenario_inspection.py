@@ -84,7 +84,7 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
     transition = env.reset(seed, learner_policy=policy)
     audit_decision(env, transition)
     if shaper is not None:
-        shaper.reset(transition, env.binding)
+        shaper.reset(transition, env)
     emit("reset", core_player_order=[p.name for p in env.game.players],
          **_result_record(transition))
     bound = len(task.spec.learner_ids) * env.cycle_limit
@@ -99,7 +99,7 @@ def inspect(task, seed=0, policy="random", opponent_policy="random",
         record = _result_record(transition)
         if shaper is not None:
             record.update(shaper.step(
-                transition, env.binding, env.decision_count, action))
+                transition, env, env.decision_count, action))
         emit("transition", **record)
     emit("ending", **{**_state_record(env, transition),
                       **_result_record(transition)})
@@ -122,11 +122,17 @@ def main():
     parser.add_argument("--expect-ending", choices=("completed", "cutoff"))
     parser.add_argument("--objective-control-weight", type=float,
                         help="trace reward components using this weight")
+    parser.add_argument("--objective-security-weight", type=float,
+                        help="trace reward components using this weight")
     args = parser.parse_args()
     settings = None
-    if args.objective_control_weight is not None:
+    if (args.objective_control_weight is not None
+            or args.objective_security_weight is not None):
         try:
-            settings = TrainingReward(args.objective_control_weight)
+            settings = TrainingReward(
+                objective_control_weight=args.objective_control_weight or 0.0,
+                objective_security_weight=args.objective_security_weight or 0,
+            )
         except ValueError as error:
             parser.error(str(error))
     task = ScenarioTask.load(args.scenario, learner_seat=args.learner_seat,

@@ -17,6 +17,7 @@ from battle_agent_rl.experiments.ppo.games import play_game
 from battle_agent_rl.experiments.ppo import evaluation, store
 from battle_agent_rl.experiments.ppo.store import CampaignRun
 from battle_agent_rl.experiments.ppo.training import CampaignSnapshots
+from battle_agent_rl.experiments.ppo.training_evidence import read_training
 from battle_agent_rl.ppo.scenario_train import fit
 from battle_agent_rl.ppo.scenario_artifact import (
     MaskablePPO, read_manifest, validate_artifact,
@@ -78,13 +79,14 @@ def _check_editor_training(directory):
     assert plan["interface"]["slot_ids"] == [
         "Scout", "Support", "Guard", "Reserve"]
     assert plan["protocol"]["version"] == 2
-    assert plan["plan_format_version"] == 1
+    assert plan["plan_format_version"] == 2
     schedule = plan["config"]["opponent_schedule"]
     assert schedule["epsilon_start"] == schedule["epsilon_end"] == 0
     assert schedule["epsilon_decay_steps"] == 1
     training = _read(directory, "training.json")
     assert plan["training_reward"] == training["training_reward"]
     assert training["training_reward"]["objective_control_weight"] == 0
+    assert training["training_reward"]["objective_security_weight"] == 0
     assert training["accepted_orders"] == training["collected_steps"] == 32
     candidates = training["candidates"]
     assert [c["steps"] for c in candidates] == [16, 32]
@@ -184,7 +186,8 @@ def test_editor_workflow_and_immutable_freeze(river_campaign):
     ("held_out_seeds", "5:5", "distinct"),
     ("n_steps", 12, "whole rollouts"),
     ("training_seeds", "50000:50032", "possible reset"),
-    *(("objective_control_weight", value, "objective_control_weight")
+    *((field, value, field)
+      for field in ("objective_control_weight", "objective_security_weight")
       for value in (True, "0.5", None, -0.1, 1.1, float("nan"), float("inf"))),
 ])
 def test_campaign_plan_validation(river_campaign, field, value, message):
@@ -195,7 +198,7 @@ def test_campaign_plan_validation(river_campaign, field, value, message):
 
 @pytest.mark.parametrize("changes", [
     {"training_reward": None}, {"plan_format_version": True},
-    {"plan_format_version": 2},
+    {"plan_format_version": 3}, {"plan_format_version": 1},
 ])
 def test_new_plan_requires_explicit_reward_descriptor(river_campaign, changes):
     path, directory, _ = river_campaign
@@ -215,6 +218,7 @@ def test_new_plan_requires_explicit_reward_descriptor(river_campaign, changes):
 def test_loaded_gamma_preflight_before_any_games(river_campaign, monkeypatch):
     path, directory, config = river_campaign
     config["objective_control_weight"] = 0.5
+    config["objective_security_weight"] = 0.5
     write_json(path, config)
     _cli(path, directory, "train")
     run = CampaignRun.open(directory, path)
@@ -233,6 +237,7 @@ def test_loaded_gamma_preflight_before_any_games(river_campaign, monkeypatch):
         with pytest.raises(ValueError, match="gamma"):
             evaluation.validate_campaign(run, {})
     assert not (directory / "validation").exists()
+    assert not (directory / "freeze.json").exists()
 
     _cli(path, directory, "validate")
     with monkeypatch.context() as patch:
@@ -258,13 +263,42 @@ def _alter_loaded_gamma(patch, directory):
     patch.setattr(MaskablePPO, "load", staticmethod(load_with_bad_gamma))
 
 
-def test_validation_rejects_misaligned_reward_row(river_campaign):
-    path, directory, _ = river_campaign
+def test_validation_rejects_misaligned_reward_row(river_campaign, monkeypatch):
+    path, directory, config = river_campaign
+    write_json(path, {**config, "objective_security_weight": 0.5})
     _cli(path, directory, "train")
-    record = _read(directory, "training.json")
-    record["reward_steps"][0]["action"] += 1
-    write_json(directory / "training.json", record)
-    _cli(path, directory, "validate", error="Misaligned reward row")
+    run = CampaignRun.open(directory, path)
+    log = directory / "training.json"
+    original = log.read_bytes()
+    changes = [
+        (0, {"action": -1}, "Misaligned reward row"),
+        (0, {"security_phi_before": -0.1}, "Invalid reward potentials"),
+        (0, {"objective_security_shaping_reward": 0.9},
+         "Invalid reward component"),
+        (0, {"reward": float("nan")}, "Invalid reward arithmetic"),
+    ]
+    first = json.loads(original)["reward_steps"][0]
+    assert not first["terminated"]
+    other_potential = 0 if first["security_phi_after"] else 1
+    changes.append((1, {"security_phi_before": other_potential},
+                    "Invalid reward potentials"))
+
+    def fail_if_played(*args, **kwargs):
+        pytest.fail("An evaluation game began before preflight passed")
+
+    monkeypatch.setattr(evaluation, "play_game", fail_if_played)
+    for index, updates, error in changes:
+        record = json.loads(original)
+        record["reward_steps"][index].update(updates)
+        write_json(log, record)
+        with pytest.raises(ValueError, match=error):
+            evaluation.validate_campaign(run, {})
+
+    record = json.loads(original)
+    del record["reward_steps"][0]["objective_control_shaping_reward"]
+    write_json(log, record)
+    with pytest.raises(ValueError, match="Invalid reward component"):
+        read_training(run)
     assert not (directory / "validation").exists()
 
 

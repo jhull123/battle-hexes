@@ -44,7 +44,7 @@ class MaskedScenarioEnv(gym.Env):
                   if self._curriculum is None
                   else self._reset_curriculum(episode_seed))
         self.episode_seeds.append(episode_seed)
-        self._reward_shaper.reset(result, self.game_env.binding)
+        self._reward_shaper.reset(result, self.game_env)
         # Gym reset has no ending flags. Do not let a rollout collector predict
         # on an episode that core already completed during the opening turn.
         if result.terminated or result.truncated:
@@ -95,7 +95,7 @@ class MaskedScenarioEnv(gym.Env):
             )
         # Keep the raw adapter result available after an automatic reset.
         self.last_reward_step = self._reward_shaper.step(
-            result, self.game_env.binding, self.accepted_orders, action)
+            result, self.game_env, self.accepted_orders, action)
         return (result.observation, self.last_reward_step["reward"],
                 result.terminated, result.truncated, dict(result.info))
 

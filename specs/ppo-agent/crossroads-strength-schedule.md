@@ -291,6 +291,12 @@ threatened defenders, supporting forces, recoverable objectives and late play.
 
 **Specification:** [20-objective-security-reward-shaping.md](20-objective-security-reward-shaping.md).
 
+**Status: complete.** Both trainers and the inspector support independent
+control and security weights. The
+[completion evidence](evidence/20-crossroads-objective-security-shaping.md)
+records zero-security backward parity, repeatable bounded training, and exact
+replays for the new campaign and the retained 09c and increment 18 audits.
+
 **Objective:** Encourage improvements in objective security during PPO play.
 
 **Bounded scope:** Extend the shaping mechanism from 16–17 with a separate,

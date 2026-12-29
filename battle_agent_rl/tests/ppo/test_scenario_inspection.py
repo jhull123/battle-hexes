@@ -60,9 +60,13 @@ def test_inspector_audit_detects_stale_live_inputs(crossroads_task):
         audit_decision(env, transition)
 
 
-@pytest.mark.parametrize("weight,cap", [(0, 2), (0.5, 2), (0.5, None)])
-def test_inspection_reward_matches_adapter(crossroads_task, weight, cap):
-    settings = TrainingReward(weight)
+@pytest.mark.parametrize("control,security,cap", [
+    (0, 0, 2), (0.5, 0, 2), (0.5, 0, None), (0, 0.5, 2),
+    (0.5, 1, None),
+])
+def test_inspection_reward_matches_adapter(crossroads_task, control, security,
+                                           cap):
+    settings = TrainingReward(control, objective_security_weight=security)
     lines = []
     final = inspect(crossroads_task, seed=17, policy="hold",
                     opponent_policy="hold", cycle_limit=cap,
@@ -105,7 +109,7 @@ runpy.run_module('battle_agent_rl.ppo.scenario_inspection',
     command = [sys.executable, "-c", script, "--scenario", "d_day_crossroads",
                "--learner-seat", "1", "--seed", "0", "--policy", "hold",
                "--opponent-policy", opponent, "--cycle-limit", "1",
-               "--objective-control-weight", "0.5",
+               "--objective-security-weight", "0.5",
                "--expect-ending", "cutoff"]
     environment = {**os.environ, "PYTHONPATH": os.pathsep.join([
         str(root / "battle_agent_rl/src"),
@@ -113,6 +117,9 @@ runpy.run_module('battle_agent_rl.ppo.scenario_inspection',
     result = subprocess.run(command, cwd=root, env=environment,
                             capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
+    config = json.loads(result.stdout.splitlines()[0])["training_reward"]
+    assert config["objective_security_weight"] == 0.5
+    assert config["objective_control_weight"] == 0.0
     assert json.loads(result.stdout.splitlines()[-1])["outcome"] == "cutoff"
     command[-1] = "completed"
     result = subprocess.run(command, cwd=root, env=environment,

@@ -3,9 +3,16 @@
 from dataclasses import dataclass
 from numbers import Real
 
+from .decision_actions import pending_at_movement_start
+from .objective_security import evaluate_objective_security
+
 
 DEFAULT_GAMMA = 0.99
-_DEFINITION = "terminal_plus_objective_control_potential"
+REWARD_FORMAT_VERSION = 2
+_DEFINITIONS = {
+    1: "terminal_plus_objective_control_potential",
+    2: "terminal_plus_objective_control_and_security_potentials",
+}
 
 
 def unit_interval(value, name):
@@ -19,34 +26,44 @@ def unit_interval(value, name):
 class TrainingReward:
     objective_control_weight: float = 0.0
     gamma: float = DEFAULT_GAMMA
+    objective_security_weight: float = 0.0
 
     def __post_init__(self):
-        for name in ("objective_control_weight", "gamma"):
+        for name in ("objective_control_weight", "objective_security_weight",
+                     "gamma"):
             value = unit_interval(getattr(self, name), name)
             object.__setattr__(self, name, value)
 
     def record(self):
-        return {"version": 1, "definition": _DEFINITION,
+        return {"version": REWARD_FORMAT_VERSION,
+                "definition": _DEFINITIONS[REWARD_FORMAT_VERSION],
                 "objective_control_weight": self.objective_control_weight,
+                "objective_security_weight": self.objective_security_weight,
                 "gamma": self.gamma}
 
     @classmethod
-    def from_record(cls, record):
-        if (not isinstance(record, dict)
-                or record.keys() != {
-                    "version", "definition", "objective_control_weight",
-                    "gamma"}
-                or type(record["version"]) is not int
-                or record["version"] != 1
-                or record["definition"] != _DEFINITION):
+    def from_record(cls, record, *, expected_version=None):
+        version = record.get("version") if isinstance(record, dict) else None
+        if (type(version) is not int or version not in _DEFINITIONS
+                or (expected_version is not None
+                    and version != expected_version)):
             raise ValueError("Invalid training reward descriptor")
-        return cls(record["objective_control_weight"], record["gamma"])
+        keys = {"version", "definition", "objective_control_weight", "gamma"}
+        if version == 2:
+            keys.add("objective_security_weight")
+        if (record.keys() != keys
+                or record["definition"] != _DEFINITIONS[version]):
+            raise ValueError("Invalid training reward descriptor")
+        return cls(record["objective_control_weight"], record["gamma"],
+                   objective_security_weight=record.get(
+                       "objective_security_weight", 0.0))
 
-    def shaping_term(self, before, after):
-        return self.objective_control_weight * (self.gamma * after - before)
+
+def shaping_term(weight, gamma, before, after):
+    return 0.0 if before is None else weight * (gamma * after - before)
 
 
-def _potential(observation, binding):
+def _control_potential(observation, binding):
     control = observation["objective_control"]
     if not control.size:
         return 0.0
@@ -55,34 +72,63 @@ def _potential(observation, binding):
     return margin if binding.scoring_player is binding.learner else -margin
 
 
+def _security_potential(transition, env):
+    pending = env.pending
+    if transition.truncated:
+        current_binding = (env.binding
+                           if env.game.current_player is env.learner
+                           else env.opponent_binding)
+        pending = pending_at_movement_start(current_binding)
+    return evaluate_objective_security(env.binding, pending).aggregate
+
+
+@dataclass(frozen=True)
+class _Potentials:
+    control: float | None = None
+    security: float | None = None
+
+
 class RewardShaper:
-    """One environment's potential at the previous decision boundary."""
+    """One environment's potentials at the previous decision boundary."""
 
     def __init__(self, settings):
         self.settings = settings
-        self._before = None
+        self._before = _Potentials()
 
-    def reset(self, transition, binding):
-        self._before = None
-        if (self.settings.objective_control_weight
-                and not (transition.terminated or transition.truncated)):
-            self._before = _potential(transition.observation, binding)
+    def reset(self, transition, env):
+        self._before = _Potentials()
+        if not (transition.terminated or transition.truncated):
+            self._before = self._sample(transition, env)
 
-    def step(self, transition, binding, accepted_order, action):
-        before = self._before
-        after, shaping = None, 0.0
+    def _sample(self, transition, env):
+        control = security = None
+        if self.settings.objective_control_weight:
+            control = (0.0 if transition.terminated else
+                       _control_potential(transition.observation, env.binding))
+        if self.settings.objective_security_weight:
+            security = (0.0 if transition.terminated else
+                        _security_potential(transition, env))
+        return _Potentials(control, security)
+
+    def step(self, transition, env, accepted_order, action):
+        before, after = self._before, self._sample(transition, env)
+        gamma = self.settings.gamma
+        control = shaping_term(self.settings.objective_control_weight, gamma,
+                               before.control, after.control)
+        security = shaping_term(self.settings.objective_security_weight, gamma,
+                                before.security, after.security)
+        shaping = control + security
         base = float(transition.reward)
-        if before is not None:
-            # A cutoff retains the live board for SB3's value bootstrap.
-            after = (0.0 if transition.terminated
-                     else _potential(transition.observation, binding))
-            shaping = self.settings.shaping_term(before, after)
         self._before = after
         return {
             "accepted_order": accepted_order, "action": int(action),
             "base_reward": base, "shaping_reward": shaping,
-            "reward": base if before is None else base + shaping,
-            "phi_before": before, "phi_after": after,
+            "reward": base + shaping,
+            "phi_before": before.control, "phi_after": after.control,
+            "security_phi_before": before.security,
+            "security_phi_after": after.security,
+            "objective_control_shaping_reward": control,
+            "objective_security_shaping_reward": security,
             "terminated": transition.terminated,
             "truncated": transition.truncated,
         }

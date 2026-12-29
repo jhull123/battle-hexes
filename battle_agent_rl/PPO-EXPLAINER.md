@@ -458,8 +458,21 @@ player's point of view without a PPO model or setup. It scores each objective
 on its own and then averages the scores. The scores are not chances of winning.
 A unit that could help at either of two objectives can count in both
 estimates; that doesn't mean it can be in both places at once. The evaluator
-does not change the board, the model's inputs, or its reward. Using these
-scores as training feedback is planned for increment 20.
+does not change the board or the model's inputs.
+
+[Increment 20](PPO.md#objective-security-reward-shaping-increment-20-complete)
+lets trainers use the average security score as optional feedback. It uses
+the same calculation as objective-control feedback: discount the new value,
+subtract the old one, then multiply by the weight. A move can change security
+while both sides still get the same objective credit. Trainers can use either
+kind of feedback or combine them. Both weights default to zero, and the logs
+show each contribution separately.
+
+At a real ending, both new values are zero. At a cutoff, security uses the
+board after any arrivals and considers the fresh orders of whichever side
+is about to move, while still scoring from the learner's point of view.
+Core still decides who wins. Increment 21 will test whether security feedback
+improves play.
 
 ## Keeping this reference accurate
 
