@@ -289,6 +289,8 @@ threatened defenders, supporting forces, recoverable objectives and late play.
 
 ## 20 — Objective-security reward shaping
 
+**Specification:** [20-objective-security-reward-shaping.md](20-objective-security-reward-shaping.md).
+
 **Objective:** Encourage improvements in objective security during PPO play.
 
 **Bounded scope:** Extend the shaping mechanism from 16–17 with a separate,
