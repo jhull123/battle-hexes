@@ -322,6 +322,8 @@ exact replay on the recorded source and runtime.
 
 ## 21 — Evaluate objective-security reward shaping
 
+**Specification:** [21-evaluate-objective-security-reward-shaping.md](21-evaluate-objective-security-reward-shaping.md).
+
 **Objective:** Determine whether security shaping improves play against
 competent opposition.
 
