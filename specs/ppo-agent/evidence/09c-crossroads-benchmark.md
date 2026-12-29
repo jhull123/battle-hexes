@@ -158,7 +158,7 @@ Python 3.12 environment with `requirements.txt` and
 export PYTHONPATH="$PWD/battle_agent_rl/src:$PWD/battle_hexes_core/src"
 export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 config=battle_agent_rl/campaigns/ppo/09-crossroads/campaign.json
-replay="$(mktemp -d /tmp/opencode/crossroads-09c-replay.XXXXXX)"
+replay="$(mktemp -d "${TMPDIR:-/tmp}/crossroads-09c-replay.XXXXXX")" || exit 1
 cp -R "$(dirname "$config")/." "$replay/"
 gzip -d "$replay/scenario.json.gz" "$replay/training.json.gz" "$replay/held-out/audit.json.gz"
 python -m battle_agent_rl.experiments.ppo.cli held-out --config "$config" --run-dir "$replay" --replay-audit

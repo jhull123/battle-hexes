@@ -175,15 +175,17 @@ alignment checks. Full-horizon campaigns still reject truncated training rows.
   rewriting the evidence or bypassing format, provenance or identity checks.
   Verify that existing replay guards still reject a mismatched bound source
   commit or runtime before play.
-- **AC-006 — Exact historical replay:** Separately reproduce the retained
-  historical audit games on the recorded source commit and runtime, using the
-  original artifacts and replay guards. Use the [increment 18 replay
+- **AC-006 — Exact historical replay:** Use the original artifacts and replay
+  guards. For the source-bound format 1 comparison, use the recorded source
+  commit and runtime and follow the [increment 18 replay
   procedure](evidence/18-crossroads-objective-control-evaluation.md#verification-and-reproduction)
-  for the source-bound format 1 comparison and the
-  [09c benchmark evidence](evidence/09c-crossroads-benchmark.md) for the
-  unversioned audit, taking the commit and runtime from the retained 09c
-  plan. Report replay results separately; replay on a historical checkout
-  does not verify the new reader in AC-005.
+  to reproduce the retained audit. For 09c, use a compatible checkout
+  containing the campaign code and retained evidence, run with the
+  [documented pinned runtime](evidence/09c-crossroads-benchmark.md#reproduce-and-inspect),
+  and match all 36 retained audit games exactly. The 09c plan's `git_commit`
+  records training from a dirty checkout and does not identify the exact
+  replay source. Report replay results separately from the new-reader check
+  in AC-005.
 - **AC-007 — Zero-security backward parity:** Run the same seeded trajectory
   before and after increment 20, with the same runtime, nonzero control
   weight, discount, and accepted orders. Set security weight to `0` in the
