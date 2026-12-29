@@ -1,14 +1,35 @@
 """Validate recorded reward components at the raw Gym reward boundary."""
 
+from dataclasses import dataclass
 from math import isclose
 
 from battle_agent_rl.ppo.reward_shaping import shaping_term
 
 
-_CONTROL = ("phi_before", "phi_after", "objective_control_shaping_reward")
-_SECURITY = ("security_phi_before", "security_phi_after",
-             "objective_security_shaping_reward")
-_NEW_FIELDS = {*_SECURITY, _CONTROL[2]}
+@dataclass(frozen=True)
+class _ComponentFields:
+    before: str
+    after: str
+    contribution: str
+
+
+@dataclass(frozen=True)
+class _Potentials:
+    control: float | None = None
+    security: float | None = None
+
+
+_CONTROL_FIELDS = _ComponentFields(
+    "phi_before", "phi_after", "objective_control_shaping_reward")
+_SECURITY_FIELDS = _ComponentFields(
+    "security_phi_before", "security_phi_after",
+    "objective_security_shaping_reward")
+_FORMAT_2_ONLY_FIELDS = {
+    _CONTROL_FIELDS.contribution,
+    _SECURITY_FIELDS.before,
+    _SECURITY_FIELDS.after,
+    _SECURITY_FIELDS.contribution,
+}
 
 
 def validate_reward_evidence(run, record):
@@ -25,7 +46,7 @@ def validate_reward_evidence(run, record):
     for episode in record["episodes"]:
         end = progress + episode["decisions"]
         outcome = episode["outcome"]
-        previous = (None, None)
+        previous = _Potentials()
         for index in range(progress, end):
             terminal = outcome is not None and index + 1 == end
             base = {"win": 1, "loss": -1}.get(outcome, 0) if terminal else 0
@@ -60,42 +81,42 @@ def _check_alignment(row, order, action, terminal, base):
 
 def _check_components(run, row, terminal, previous):
     order = row["accepted_order"]
-    legacy = run.plan_format_version == 1
-    if legacy and _NEW_FIELDS.intersection(row):
+    format_1 = run.plan_format_version == 1
+    if format_1 and _FORMAT_2_ONLY_FIELDS.intersection(row):
         raise ValueError(f"Unexpected reward components at order {order}")
     settings = run.training_reward
     control, control_after = _component(
-        row, _CONTROL[:2], settings.objective_control_weight, settings.gamma,
-        terminal, previous[0], lower=-1,
+        row, _CONTROL_FIELDS, settings.objective_control_weight,
+        settings.gamma, terminal, previous.control, lower=-1,
     )
-    if legacy:
+    if format_1:
         shaping, security_after = control, None
     else:
         security, security_after = _component(
-            row, _SECURITY[:2], settings.objective_security_weight,
-            settings.gamma, terminal, previous[1], lower=0,
+            row, _SECURITY_FIELDS, settings.objective_security_weight,
+            settings.gamma, terminal, previous.security, lower=0,
         )
-        _check_term(row, _CONTROL[2], control, 2,
+        _check_term(row, _CONTROL_FIELDS.contribution, control, 2,
                     settings.objective_control_weight)
-        _check_term(row, _SECURITY[2], security, 1,
+        _check_term(row, _SECURITY_FIELDS.contribution, security, 1,
                     settings.objective_security_weight)
-        shaping = row[_CONTROL[2]] + row[_SECURITY[2]]
-    limit = 2 if legacy else 3
+        shaping = (row[_CONTROL_FIELDS.contribution]
+                   + row[_SECURITY_FIELDS.contribution])
+    limit = 2 if format_1 else 3
     recorded_shaping = row.get("shaping_reward")
-    total_shaping = shaping if legacy else recorded_shaping
+    total_shaping = shaping if format_1 else recorded_shaping
     if (not _matches(recorded_shaping, shaping, limit)
             or not _matches(row.get("reward"),
                             row["base_reward"] + total_shaping, limit + 1)):
         raise ValueError(f"Invalid reward arithmetic at order {order}")
-    return control_after, security_after
+    return _Potentials(control=control_after, security=security_after)
 
 
-def _component(row, keys, weight, gamma, terminal, previous, *, lower):
+def _component(row, fields, weight, gamma, terminal, previous, *, lower):
     order = row["accepted_order"]
-    before_key, after_key = keys
-    if before_key not in row or after_key not in row:
+    if fields.before not in row or fields.after not in row:
         raise ValueError(f"Missing reward potentials at order {order}")
-    before, after = row[before_key], row[after_key]
+    before, after = row[fields.before], row[fields.after]
     if not weight:
         if before is not None or after is not None:
             raise ValueError(f"Unexpected reward potentials at order {order}")
