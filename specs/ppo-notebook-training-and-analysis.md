@@ -65,9 +65,10 @@ An initial notebook could follow these sections:
 6. **Conclusions:** document results, limitations and the next hypothesis.
 
 Expose configuration in clearly labeled cells, backed by the existing validated
-configuration rather than inventing a separate notebook-only schema. Training
-and held-out evaluation are explicit actions; reviewing saved artifacts should
-not require rerunning training. A notebook should be usable from a fresh
+configuration rather than inventing a separate notebook-only schema. The notebook runs the full half-budget pilot by default and reuses completed,
+matching artifacts. To review saved artifacts without launching any missing
+training, validation, or held-out evaluation, start Jupyter with
+`BATTLE_HEXES_NOTEBOOK_MODE=load-only jupyter lab`. A notebook should be usable from a fresh
 kernel without hidden execution-order dependencies.
 
 An eventual `compare_ppo_experiments.ipynb` could load multiple completed
