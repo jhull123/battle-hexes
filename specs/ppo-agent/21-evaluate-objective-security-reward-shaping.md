@@ -87,10 +87,23 @@ against `scripted-live` Airborne at epsilon `0`. Rank within each run by
 descending total match points, descending total final objective margin,
 ascending checkpoint step, then lexicographic relative candidate path.
 Require all **576 validation games** to reach core completion. Freeze one
-checkpoint per run; bind the six per-run freezes and artifact identities,
-the published 09c serving reference and the scripted comparator protocol
-to the experiment plan before held-out play. Held-out and replay preflight
-must verify every frozen selection and comparator binding before the first game.
+checkpoint per run. Bind each per-run freeze to the retained validation
+results for all four candidates and to the stored ranking by digest. Bind
+the six per-run freezes and artifact identities, the published 09c serving
+reference and the scripted comparator protocol to the experiment plan before
+held-out play.
+
+Before any held-out or audit replay game, verify every frozen selection and
+comparator binding. For each run, verify the validation record digests and
+require exactly one core-completed result, with core outcome and final scores,
+for every declared `(candidate identity, validation seed)` pair: 24 games
+per candidate. Check candidate identities against the retained manifests and
+training record. Reject missing, duplicate, unexpected or externally cut-off
+results. Recompute the full ranking from those game rows using the tie-breakers
+above. Reject any mismatch with the stored ranking or if its recomputed
+first-place candidate does not match the frozen checkpoint. This verification
+must work from retained records and the selected artifacts without any
+unselected checkpoint archives.
 
 ### REQ-003 — Run the held-out matrix and inspect actual play
 
@@ -104,14 +117,19 @@ must verify every frozen selection and comparator binding before the first game.
   cutoffs, opening mismatches and artifact or policy mutations. Retain
   failure evidence and issue no strength verdict for an invalid experiment.
 - Retain full audit traces for the first three held-out blocks (**24 games**).
-  Review all nine matched training-policy pairs in those blocks. Compare
-  each side of the pair's first Wehrmacht movement phase and its first
-  Wehrmacht response in a cycle where Airborne already occupies an objective
-  at the cycle-start sample. Record the seed, model seed, cycle, relevant unit
-  positions or resolved moves, and any resulting control change, fire,
-  retreat or combat. Mark a phase or response absent when it did not occur.
-  Note identical behavior as well as differences. These observations describe
-  positioning and responses; no move or strategy is required for success.
+  For both policies in each of the nine matched training-policy pairs, review
+  the opening Wehrmacht movement phase separately. For each policy
+  independently, define its **first Wehrmacht response** using the earliest
+  cycle whose cycle-start sample shows Airborne occupying at least one
+  objective. Record which objectives Airborne occupied at that sample, then
+  review the entire Wehrmacht movement phase in that cycle, including holds.
+  Record the response as absent if no cycle qualifies or core ends before
+  that movement phase starts. If the phase starts with no available orders,
+  record it as a phase with zero orders. Mark the opening phase absent if it
+  did not occur. Record the game seed, model seed, policy, cycle, relevant unit
+  positions or resolved orders, and any resulting control change, fire,
+  retreat or combat. Note identical behavior as well as differences. These
+  observations are descriptive and cannot change the strength verdict.
 
 ### REQ-004 — Compute the primary effect and report diagnostics
 
@@ -150,9 +168,9 @@ preserve the historical command interfaces and evidence formats.
 
 | Evidence | Required contents |
 | --- | --- |
-| Experiment plan and freeze | Versioned protocol, source/runtime and scenario bindings, resolved campaign plan digests keyed by arm and model seed, selection and reporting rules, frozen artifact and comparator bindings |
-| Training and validation | Format-2 reward rows, reset logs, initial and candidate policy digests, candidate manifests, validation game results and rankings, frozen manifests and checkpoint archives |
-| Held-out games and audit | One result per `(game_seed, policy_id)` with policy identity, opening record, core outcome and ending, final scores and ordered objective samples; audited legal indices, selected actions, resolved orders and events |
+| Experiment plan and freeze | Versioned protocol, source/runtime and scenario bindings, resolved campaign plan digests keyed by arm and model seed, selection and reporting rules, frozen artifact and comparator bindings; per-run freeze binds all four candidates' validation results and the stored ranking by digest |
+| Training and validation | Format-2 reward rows, reset logs, initial and candidate policy digests, and candidate manifests; per-run validation rows keyed by candidate identity and declared game seed, with core completion, outcome and final scores; full ranking and frozen manifest and checkpoint archive |
+| Held-out games and audit | One result per `(game_seed, policy_id)` with policy identity, opening record, core outcome and ending, final scores and ordered per-objective control samples; audited Wehrmacht movement phase boundaries, legal indices, selected actions, resolved orders (including holds) and events |
 | Reports | `held-out/report.json` and `held-out/report.txt` with validity, paired block inputs, estimates, intervals and verdict; retain the trace review alongside the completion evidence |
 
 ## 5. Acceptance Criteria
@@ -171,17 +189,34 @@ preserve the historical command interfaces and evidence formats.
   and the 09c serving bundle matches its published identity before and after.
 - **AC-004:** Both report formats preserve cycle denominators and separate
   terminal samples. The primary verdict uses all 64 blocks. The documented
-  trace review covers all nine matched pairs and is separate from the verdict.
+  trace review covers both policies in all nine matched pairs. For each policy
+  it records the opening phase separately and identifies the earliest
+  qualifying response cycle, its Airborne-occupied objectives and the full
+  Wehrmacht movement phase including holds, or the reason the response was
+  absent. The review is separate from the verdict.
+- **AC-005:** Held-out and audit replay preflight verify all six rankings and
+  frozen winners from the complete retained validation matrices without
+  unselected checkpoint archives. Given valid validation results and a valid
+  candidate incorrectly recorded as the winner, both entry points reject the
+  selection before any game, even when the stored digests agree with the
+  retained files.
 
 ## 6. Test Automation Strategy
 
 Use focused Python tests and a bounded command fixture for changed behavior.
 Exercise the all-arm gate through the normal validation entry point with a
-late invalid checkpoint and observable game/freeze checks. Cover split and
-pairing integrity, ranking ties, early endings, invalid held-out matrices,
-source/runtime and frozen-binding rejection, and report regeneration. Use
-synthetic outcomes for paired arithmetic and positive, negative and exact-zero
-interval boundaries. Keep the official experiment out of routine tests.
+late invalid checkpoint and observable game/freeze checks. Exercise held-out
+and audit replay preflight with no unselected archives, incomplete or invalid
+validation matrices, a mismatched stored ranking, and a valid nonwinner
+recorded as selected despite internally consistent digests. Assert zero games
+on rejection. Cover split and pairing integrity, ranking ties, early endings,
+invalid held-out matrices, source/runtime and frozen-binding rejection, and
+report regeneration. Use audit fixtures where paired policies first qualify
+in different cycles, a phase includes holds or has zero orders, no cycle
+qualifies, and core ends before a qualifying cycle's Wehrmacht phase starts.
+Use synthetic outcomes for paired arithmetic and positive, negative and
+exact-zero interval boundaries. Keep the official experiment out of routine
+tests.
 
 ## 7. Rationale & Context
 
