@@ -73,8 +73,11 @@ experiment weights.
   one raw reward row per accepted order in both trainers and use the same shaper
   in inspection without importing Gymnasium or trainer libraries. Preserve
   core outcome auditing and Gym's existing error if reset ends before a learner
-  decision. Preflight format, weights, reward arithmetic and checkpoint
-  provenance before any validation or frozen held-out/audit games.
+  decision. Within a single campaign, preflight format, weights, reward
+  arithmetic and checkpoint provenance for all candidates before that
+  campaign plays its first validation game. Preflight the frozen selection
+  before any held-out or audit replay games. Increment 21 owns preflight
+  across comparison arms.
 
 ## 4. Interfaces & Data Contracts
 
@@ -125,15 +128,20 @@ overwrite the last row from the previous episode.
 | Absent | Use the original unversioned compatibility path with both weights zero and both weight fields omitted from saved-config comparison. |
 
 Reject unknown or mistyped format markers or descriptors; do not fall back to
-an older path if required fields are missing. Keep historical logs, plans,
-experiment bindings, manifests, freezes and audits readable without rewriting
-them. Standalone and serving artifacts without reward provenance remain loadable.
+an older path if required fields are missing. The new readers must read and
+validate format 1 and unversioned evidence using their original format rules,
+without rewriting logs, plans, experiment bindings, manifests, freezes or
+audits. Standalone and serving artifacts without reward provenance remain
+loadable. Keep the existing exact-replay guards, including checks for a
+recorded source commit and runtime where the evidence binds them. Reader
+compatibility does not require running an exact historical replay on the new
+checkout.
+
 For versioned campaigns, require agreement between resolved config, plan, log and
 checkpoint descriptors, and between the descriptor discount, manifest algorithm
 discount and each loaded model's discount. Keep the existing identity/reset
-checks and preflight every candidate before the first validation game, and the
-frozen selection before held-out and audit replay. For format 2, check field
-presence, finiteness, potential bounds and within-episode continuity, disabled
+checks during preflight. For format 2, check field presence, finiteness,
+potential bounds and within-episode continuity, disabled
 and terminal conventions, and both component and total arithmetic at the
 existing absolute tolerance `1e-12`. Keep order, action, base reward and ending
 alignment checks. Full-horizon campaigns still reject truncated training rows.
@@ -155,11 +163,35 @@ alignment checks. Full-horizon campaigns still reject truncated training rows.
   sum over `T` orders equals `weight * (gamma**T * phi_final - phi_initial)`
   on completed and truncated trajectories. Check inspector/Gym row parity and
   unchanged seeded game, RNG, observations, masks and outcomes at fixed actions.
-- **AC-004:** Reject malformed or mixed-format evidence, tampered component rows
-  and loaded-model discount mismatches before any evaluation game. Validate,
-  freeze and audit-replay a new security-shaped campaign; verify format 1
-  control-only and historical unversioned compatibility, including the frozen
-  09c serving checkpoint and its retained audit.
+- **AC-004 — Single-campaign preflight:** Reject malformed or mixed-format
+  evidence, tampered component rows and loaded-model discount mismatches.
+  With an earlier valid candidate and a later malformed candidate in the same
+  campaign, verify zero validation games and no freeze. A malformed frozen
+  selection must prevent held-out and audit replay games. Validate, freeze and
+  audit-replay a valid new security-shaped campaign.
+- **AC-005 — Historical reader compatibility:** With the new implementation,
+  read and validate genuine format 1 control-only evidence and genuine
+  unversioned evidence, including the frozen 09c serving checkpoint, without
+  rewriting the evidence or bypassing format, provenance or identity checks.
+  Verify that existing replay guards still reject a mismatched bound source
+  commit or runtime before play.
+- **AC-006 — Exact historical replay:** Separately reproduce the retained
+  historical audit games on the recorded source commit and runtime, using the
+  original artifacts and replay guards. Use the [increment 18 replay
+  procedure](evidence/18-crossroads-objective-control-evaluation.md#verification-and-reproduction)
+  for the source-bound format 1 comparison and the
+  [09c benchmark evidence](evidence/09c-crossroads-benchmark.md) for the
+  unversioned audit, taking the commit and runtime from the retained 09c
+  plan. Report replay results separately; replay on a historical checkout
+  does not verify the new reader in AC-005.
+- **AC-007 — Zero-security backward parity:** Run the same seeded trajectory
+  before and after increment 20, with the same runtime, nonzero control
+  weight, discount, and accepted orders. Set security weight to `0` in the
+  new implementation. Compare the values of all pre-existing reward row
+  fields, including `base_reward`, `shaping_reward`, `reward`, `phi_before`
+  and `phi_after`, and require matching action and episode reset traces.
+  Compare parsed field values; the schema versions need not produce
+  byte-identical JSON.
 
 ## 6. Test Automation Strategy
 
@@ -191,8 +223,9 @@ step is `0.09575`, with base reward `0`.
 
 ## 10. Validation Criteria
 
-Pass AC-001–AC-004 and `./server-side-checks.sh`. On the pinned CPU runtime,
-repeat bounded seeded Crossroads runs through both trainers with security
+Pass AC-001–AC-007 and `./server-side-checks.sh`. As a separate same-version
+reproducibility check, use the new implementation and the pinned CPU runtime
+to repeat bounded seeded Crossroads runs through both trainers with security
 zero and with a positive security weight. For matching settings and seeds,
 verify identical action, reward and reset traces, legal orders, changed
 weights and reloadable checkpoints. Retain the commands and results as

@@ -300,14 +300,19 @@ Support security shaping alone or combined with objective-control shaping;
 a zero security weight preserves the existing rewards. Record both components
 separately in training and inspection evidence and checkpoint provenance.
 Keep terminal rewards, core rules, observation/action spaces and frozen
-inference unchanged.
+inference unchanged. Within each campaign, preflight all candidates before
+its first validation game and preflight the frozen selection before held-out
+or audit replay. Increment 21 owns preflight across comparison arms.
 
 **Dependencies:** 19 and 17.
 
 **Observable completion evidence:** Add and update unit tests for potential
 changes, independent weights, combined rewards, episode boundaries and
 artifact compatibility. Seeded training produces reproducible reward traces,
-legal orders and reloadable checkpoints. Verify disabled-shaping regressions.
+legal orders and reloadable checkpoints. Verify disabled-shaping regressions,
+including zero-security parity against pre-20 control-only behavior. Verify
+historical reader compatibility on the new implementation separately from
+exact replay on the recorded source and runtime.
 
 ## 21 — Evaluate objective-security reward shaping
 
@@ -324,11 +329,17 @@ Inspect how policies position units and respond to threats without requiring
 a particular strategy. Retain paired uncertainty and evidence; preserve the
 serving checkpoint pending a promotion decision.
 
+Preflight all campaigns in all comparison arms before any arm plays a
+validation game or freezes a selection. Each campaign uses increment 20's
+candidate checks; the comparison enforces the all-arm gate.
+
 **Dependencies:** 20.
 
 **Observable completion evidence:** Complete the comparison across multiple
 training seeds and report positive, negative or inconclusive results.
 Add and update unit tests for changed evaluation or reporting behavior.
+Verify that a malformed checkpoint in a later arm prevents every arm from
+playing or freezing.
 Do not use improved security scores alone as evidence of stronger play.
 
 ## Further strength work
