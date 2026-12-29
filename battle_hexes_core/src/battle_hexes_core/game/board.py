@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from typing import List, Set, Tuple
 
 from battle_hexes_core.game.hex import Hex
-from battle_hexes_core.game.movement import MovementCalculator
+from battle_hexes_core.game.movement import MovementCalculator, can_occupy
 from battle_hexes_core.game.objective import Objective
 from battle_hexes_core.unit.unit import Unit
 
@@ -160,18 +160,7 @@ class Board:
             column,
             exclude_unit=unit,
         )
-        if any(not occupant.is_friendly(unit) for occupant in occupying_units):
-            return False
-
-        if self.stacking_limit is None:
-            return True
-
-        friendly_count = sum(
-            1
-            for occupant in occupying_units
-            if occupant.is_friendly(unit)
-        )
-        return friendly_count + 1 <= self.stacking_limit
+        return can_occupy(unit, occupying_units, self.stacking_limit)
 
     def get_unit_by_id(self, unit_id: str) -> Unit:
         if not isinstance(unit_id, str):

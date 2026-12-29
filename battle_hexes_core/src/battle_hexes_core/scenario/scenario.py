@@ -127,3 +127,4 @@ class Scenario:
     reinforcements: tuple[ScenarioReinforcement, ...] = field(
         default_factory=tuple
     )
+    objective_order: tuple[tuple[int, int], ...] = ()

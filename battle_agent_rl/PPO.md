@@ -428,6 +428,25 @@ include the paired result and objective control at cycle starts and at
 game endings. Cycle-start averages include only games that reached that
 cycle; the reports show how many games contribute to each average.
 
+## Objective-security evaluation (increment 19 complete)
+
+The shared, read-only game metric lives in `battle_hexes_core.analysis`.
+Call `evaluate_objective_security(game, perspective, available_unit_ids)`
+with a core `Game`, one of its `Player` objects, and the IDs still allowed
+to move for the current seat. It reports live credit and a tactical security
+score from `0` to `1` per objective, plus the arithmetic mean of the independent
+scores. It projects movement, support, threats and reinforcements through the
+scenario horizon. These scores are not win probabilities.
+
+PPO callers keep using
+`battle_agent_rl.ppo.objective_security.evaluate_objective_security(binding,
+pending_ids)`, which delegates to core and preserves the binding's objective
+order. Pass the current seat's unspent order IDs, including at a cutoff
+where core has already advanced to the next seat. Only a core ending
+switches the metric to final credit. Training rewards are unchanged; using
+the metric for training feedback belongs to increment 20. See the
+[Crossroads position checks and benchmark](../specs/ppo-agent/evidence/19-crossroads-objective-security.md).
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order

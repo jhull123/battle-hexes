@@ -50,6 +50,7 @@ class Game:
         if players:
             self.current_player = players[0]
         self.board = board
+        self.scenario_objective_order: tuple[tuple[int, int], ...] = ()
         self.score_tracker = ScoreTracker(players)
         self.turn_limit = (
             turn_limit

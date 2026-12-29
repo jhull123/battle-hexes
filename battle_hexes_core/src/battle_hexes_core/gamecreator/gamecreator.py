@@ -105,6 +105,7 @@ class GameCreator:
             initialize_players=initialize_players,
         )
         game.victory = scenario_obj.victory
+        game.scenario_objective_order = scenario_obj.objective_order
         game.set_defensive_fire_settings(scenario_obj.defensive_fire)
 
         # Persist the original configuration on the ``Game`` instance so the

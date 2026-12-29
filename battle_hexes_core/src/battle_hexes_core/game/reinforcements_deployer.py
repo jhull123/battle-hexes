@@ -1,6 +1,7 @@
 """Deploy scenario reinforcements and report their pending state."""
 
 from battle_hexes_core.game.board import Board
+from battle_hexes_core.game.movement import can_occupy
 from battle_hexes_core.game.player import Player
 from battle_hexes_core.game.reinforcement import (
     PendingReinforcementGroup,
@@ -89,11 +90,7 @@ class ReinforcementsDeployer:
         row, column = group.coords
         if not self.board.is_in_bounds(row, column):
             return False
-        occupants = self.board.get_units_at(row, column)
-        if any(
-            not occupant.is_friendly(group.units[0])
-            for occupant in occupants
-        ):
-            return False
-        limit = self.board.stacking_limit
-        return limit is None or len(occupants) + len(group.units) <= limit
+        return can_occupy(
+            group.units[0], self.board.get_units_at(row, column),
+            self.board.stacking_limit, entering=len(group.units),
+        )

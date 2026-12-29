@@ -443,6 +443,24 @@ results. Repeating the same game seed, learner-policy seed, data and runtime
 repeats the trace. Invalid choices are rejected without changing the game,
 pending orders or either future game roll. No training occurs in this inspector.
 
+### How safe is an objective?
+
+[Increment 19](PPO.md#objective-security-evaluation-increment-19-complete)
+can tell apart two empty objectives that both give Wehrmacht a point. An
+objective Airborne can't reach can score `1` for security, while the same
+objective can score less once Airborne is nearby. The evaluator considers
+who is on the board, who can reach the objective or fight for it, and how
+much time remains. A possible reinforcement can help the estimate without
+counting as a unit already on the objective.
+
+The evaluator is a shared game tool. It can read a core game from either
+player's point of view without a PPO model or setup. It scores each objective
+on its own and then averages the scores. The scores are not chances of winning.
+A unit that could help at either of two objectives can count in both
+estimates; that doesn't mean it can be in both places at once. The evaluator
+does not change the board, the model's inputs, or its reward. Using these
+scores as training feedback is planned for increment 20.
+
 ## Keeping this reference accurate
 
 Update this file in the same change whenever relevant rules, scenario data,
