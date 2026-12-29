@@ -1,7 +1,5 @@
 # Battle Hexes
 
-**Take the crossroads. Hold it until the clock runs out.**
-
 Battle Hexes is a turn-based strategy game that brings tabletop
 hex-and-counter wargaming to the browser. Terrain shapes your route, defensive
 fire can turn back a move before combat begins, and holding the right hex can

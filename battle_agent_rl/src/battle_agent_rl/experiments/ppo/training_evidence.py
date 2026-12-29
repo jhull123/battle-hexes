@@ -2,11 +2,9 @@
 
 from collections import Counter
 import json
-from math import isclose
 
 from battle_agent_rl.ppo.episode_schedule import CurriculumReset
-from battle_agent_rl.ppo.reward_shaping import TrainingReward
-
+from .reward_evidence import validate_reward_evidence
 from .store import candidate_path
 
 
@@ -74,71 +72,7 @@ def validate_training(run, record):
             or candidates[-1]["optimizer_steps"] != record["optimizer_steps"]):
         raise ValueError("Training evidence does not match the campaign")
     _validate_candidates(config, record)
-    if run.training_reward is not None:
-        _validate_rewards(run.training_reward, record)
-
-
-def _validate_rewards(settings, record):
-    if TrainingReward.from_record(record.get("training_reward")) != settings:
-        raise ValueError("Training log disagrees with campaign reward")
-    steps = record.get("reward_steps")
-    if not isinstance(steps, list) or len(steps) != record["collected_steps"]:
-        raise ValueError("Training log needs a reward row per accepted order")
-    actions = record["actions"]
-    progress = 0
-    for episode in record["episodes"]:
-        end = progress + episode["decisions"]
-        outcome = episode["outcome"]
-        potential = None
-        for index in range(progress, end):
-            terminal = outcome is not None and index + 1 == end
-            base = {"win": 1, "loss": -1}.get(outcome, 0) if terminal else 0
-            potential = _validate_reward_step(
-                settings, steps[index], index + 1, actions[index],
-                terminal, base, potential)
-        progress = end
-
-
-def _bounded_number(value, limit):
-    return type(value) in (int, float) and -limit <= value <= limit
-
-
-def _close(actual, expected):
-    return isclose(actual, expected, rel_tol=0.0, abs_tol=1e-12)
-
-
-def _validate_reward_step(settings, row, order, action, terminal, base,
-                          previous_potential):
-    if (not isinstance(row, dict)
-            or type(row.get("accepted_order")) is not int
-            or row["accepted_order"] != order
-            or type(action) is not int
-            or type(row.get("action")) is not int
-            or row["action"] != action
-            or row.get("terminated") is not terminal
-            or row.get("truncated") is not False
-            or not _bounded_number(row.get("base_reward"), 1)
-            or row["base_reward"] != base
-            or "phi_before" not in row or "phi_after" not in row):
-        raise ValueError(f"Misaligned reward row at order {order}")
-    before, after = row["phi_before"], row["phi_after"]
-    if settings.objective_control_weight:
-        if (not _bounded_number(before, 1) or not _bounded_number(after, 1)
-                or (terminal and after != 0)
-                or (previous_potential is not None
-                    and not _close(before, previous_potential))):
-            raise ValueError(f"Invalid reward potentials at order {order}")
-        shaping = settings.shaping_term(before, after)
-    else:
-        if before is not None or after is not None:
-            raise ValueError(f"Unexpected reward potentials at order {order}")
-        shaping = 0.0
-    if (not _bounded_number(row.get("shaping_reward"), 2)
-            or not _close(row["shaping_reward"], shaping)
-            or not _bounded_number(row.get("reward"), 3)
-            or not _close(row["reward"], base + shaping)):
-        raise ValueError(f"Invalid reward arithmetic at order {order}")
-    return after
+    validate_reward_evidence(run, record)
 
 
 def _validate_candidates(config, record):

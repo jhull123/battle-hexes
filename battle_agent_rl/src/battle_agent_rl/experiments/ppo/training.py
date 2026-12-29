@@ -7,7 +7,7 @@ from battle_agent_rl.ppo.scenario_artifact import save_run
 from battle_agent_rl.ppo.scenario_train import fit
 
 from .config import ALGORITHM
-from .store import candidate_path
+from .store import PLAN_FORMAT_VERSION, candidate_path
 from .training_evidence import validate_training
 
 
@@ -54,15 +54,17 @@ def train_campaign(run):
     start = perf_counter()
     config = run.config
     curriculum = config.require_curriculum()
-    if run.training_reward is None:
-        raise ValueError("New training requires a versioned campaign plan")
+    if run.plan_format_version != PLAN_FORMAT_VERSION:
+        raise ValueError("Training requires the current campaign plan format")
+    reward = run.training_reward
     writer = CampaignSnapshots(run)
     model, env, recorder, changed = fit(
         config.model_seed, config.total_timesteps, config.n_steps,
         config.batch_size, task=run.task, curriculum=curriculum,
         episode_seed_at=config.training_seed_at,
         after_update=writer, algorithm_kwargs=ALGORITHM,
-        objective_control_weight=run.training_reward.objective_control_weight,
+        objective_control_weight=reward.objective_control_weight,
+        objective_security_weight=reward.objective_security_weight,
     )
     record = {
         "plan_sha256": run.plan_sha256, "seconds": perf_counter() - start,

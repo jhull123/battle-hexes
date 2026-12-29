@@ -66,13 +66,15 @@ def _learn(model, recorder, total_timesteps):
 def fit(seed, total_timesteps, n_steps, batch_size, *, task,
         cycle_limit=None, curriculum=None, episode_seed_at=None,
         after_update=None, algorithm_kwargs=None,
-        objective_control_weight=0.0):
+        objective_control_weight=0.0, objective_security_weight=0.0):
     """Run the existing single CPU trainer with optional campaign hooks."""
     if curriculum is None:
         curriculum = DEFAULT_CURRICULUM
     kwargs = dict(algorithm_kwargs or {})
-    reward = TrainingReward(objective_control_weight,
-                            kwargs.pop("gamma", DEFAULT_GAMMA))
+    reward = TrainingReward(
+        objective_control_weight, kwargs.pop("gamma", DEFAULT_GAMMA),
+        objective_security_weight=objective_security_weight,
+    )
     env = MaskedScenarioEnv(task, cycle_limit, training_seed=seed,
                             episode_seed_at=episode_seed_at,
                             curriculum=curriculum, training_reward=reward)
@@ -109,7 +111,7 @@ def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
           cycle_limit=None, epsilon_start=DEFAULT_EPSILON_START,
           epsilon_end=DEFAULT_EPSILON_END,
           epsilon_decay_steps=DEFAULT_EPSILON_DECAY_STEPS,
-          objective_control_weight=0.0):
+          objective_control_weight=0.0, objective_security_weight=0.0):
     _validate_training_config(seed, total_timesteps, n_steps, batch_size,
                               run_dir)
     curriculum = OpponentCurriculum(
@@ -121,6 +123,7 @@ def train(seed, total_timesteps, n_steps, batch_size, run_dir, *, task,
         seed, total_timesteps, n_steps, batch_size, task=task,
         cycle_limit=cycle_limit, curriculum=curriculum,
         objective_control_weight=objective_control_weight,
+        objective_security_weight=objective_security_weight,
     )
     manifest = _save_training(
         run_dir, model, env, recorder, task=task, seed=seed,
@@ -170,6 +173,8 @@ def main():
     parser.add_argument("--cycle-limit", type=int)
     parser.add_argument("--objective-control-weight", type=float, default=0.0,
                         help="objective-control shaping weight (default: 0)")
+    parser.add_argument("--objective-security-weight", type=float, default=0.0,
+                        help="objective-security shaping weight (default: 0)")
     parser.add_argument("--epsilon-start", type=float,
                         default=argparse.SUPPRESS,
                         help="initial scripted movement epsilon (default: 0)")

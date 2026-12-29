@@ -11,7 +11,9 @@ from battle_hexes_core.scenario.scenario_loader import (
 )
 
 from battle_agent_rl.ppo.artifacts import digest, policy_digest, write_json
-from battle_agent_rl.ppo.reward_shaping import TrainingReward
+from battle_agent_rl.ppo.reward_shaping import (
+    REWARD_FORMAT_VERSION, TrainingReward,
+)
 from battle_agent_rl.ppo.scenario_artifact import load_model, validate_artifact
 from battle_agent_rl.ppo.scenario_manifest import (
     interface_record, provenance_record,
@@ -22,7 +24,8 @@ from .config import ALGORITHM, CampaignConfig
 
 _SERVING = Path(__file__).resolve().parents[4] / "archive" / "ppo"
 SELECTED = "selected"
-_PLAN_FORMAT_VERSION = 1
+PLAN_FORMAT_VERSION = 2
+_PLAN_REWARD_VERSIONS = {1: 1, PLAN_FORMAT_VERSION: REWARD_FORMAT_VERSION}
 _HISTORICAL_PLAN_KEYS = {
     "config", "protocol", "interface", "provenance", "runtime",
     "scenario_source",
@@ -62,17 +65,21 @@ def _plan_reward(plan, config):
     if "plan_format_version" not in plan:
         if plan.keys() != _HISTORICAL_PLAN_KEYS:
             raise ValueError("Invalid historical campaign plan")
-        if config.objective_control_weight:
+        if config.objective_control_weight or config.objective_security_weight:
             raise ValueError("Historical plans require terminal-only rewards")
         return None
     version = plan["plan_format_version"]
-    if type(version) is not int or version != _PLAN_FORMAT_VERSION:
+    if type(version) is not int or version not in _PLAN_REWARD_VERSIONS:
         raise ValueError("Unsupported campaign plan format")
-    reward = TrainingReward.from_record(plan.get("training_reward"))
-    if reward != TrainingReward(config.objective_control_weight,
-                                ALGORITHM["gamma"]):
+    reward = _read_plan_reward(version, plan.get("training_reward"))
+    if reward != config.training_reward:
         raise ValueError("Saved plan has different training reward settings")
     return reward
+
+
+def _read_plan_reward(plan_format_version, record):
+    return TrainingReward.from_record(
+        record, expected_version=_PLAN_REWARD_VERSIONS[plan_format_version])
 
 
 @dataclass(frozen=True)
@@ -82,12 +89,21 @@ class CampaignRun:
     task: ScenarioTask
     plan_sha256: str
     training_reward: TrainingReward | None = None
+    plan_format_version: int | None = None
 
     def plan_config(self):
-        """Keep the config record of an unversioned plan byte-compatible."""
-        exclude = {"objective_control_weight"} \
-            if self.training_reward is None else None
+        """Compare and bind configs in the shape used by the saved plan."""
+        exclude = set()
+        if self.plan_format_version != PLAN_FORMAT_VERSION:
+            exclude.add("objective_security_weight")
+        if self.plan_format_version is None:
+            exclude.add("objective_control_weight")
         return self.config.model_dump(exclude=exclude)
+
+    def validate_reward_descriptor(self, record):
+        reward = _read_plan_reward(self.plan_format_version, record)
+        if reward != self.training_reward:
+            raise ValueError("Training reward descriptor disagrees with plan")
 
     @classmethod
     def start(cls, root, config_path, runtime):
@@ -95,8 +111,7 @@ class CampaignRun:
             raise ValueError("Campaign requires a new run directory")
         config = CampaignConfig.model_validate_json(config_path.read_bytes())
         config.require_curriculum()
-        reward = TrainingReward(config.objective_control_weight,
-                                ALGORITHM["gamma"])
+        reward = config.training_reward
         source = _source(config, config_path)
         raw = source.read_bytes()
         task = _task(config, raw)
@@ -106,10 +121,11 @@ class CampaignRun:
                 "interface": interface_record(task),
                 "provenance": provenance_record(task), "runtime": runtime,
                 "scenario_source": str(source.resolve()),
-                "plan_format_version": _PLAN_FORMAT_VERSION,
+                "plan_format_version": PLAN_FORMAT_VERSION,
                 "training_reward": reward.record()}
         write_json(root / "plan.json", plan)
-        return cls(root, config, task, digest(root / "plan.json"), reward)
+        return cls(root, config, task, digest(root / "plan.json"), reward,
+                   PLAN_FORMAT_VERSION)
 
     @classmethod
     def open(cls, root, config_path):
@@ -121,7 +137,8 @@ class CampaignRun:
         plan = read_json(plan_path)
         reward = _plan_reward(plan, config)
         task = _task(config, raw)
-        run = cls(root, config, task, digest(plan_path), reward)
+        run = cls(root, config, task, digest(plan_path), reward,
+                  plan.get("plan_format_version"))
         if (plan["config"] != run.plan_config()
                 or plan["protocol"] != config.protocol
                 or plan["provenance"] != provenance_record(task)
@@ -169,10 +186,10 @@ class CampaignRun:
                 or training["opponent_policy"] !=
                 config.opponent_schedule.model_dump()):
             raise ValueError("Checkpoint does not match its campaign identity")
-        if (self.training_reward is not None
-                and TrainingReward.from_record(training.get("reward"))
-                != self.training_reward):
-            raise ValueError("Checkpoint disagrees with campaign reward")
+        if self.training_reward is not None:
+            self.validate_reward_descriptor(training.get("reward"))
+        elif "reward" in training:
+            raise ValueError("Unversioned plan has checkpoint reward metadata")
 
     def validation_destination(self):
         occupied = ("freeze.json", SELECTED, "held-out", "validation")

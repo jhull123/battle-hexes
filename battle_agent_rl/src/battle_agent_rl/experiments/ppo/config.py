@@ -3,13 +3,16 @@
 from itertools import combinations
 
 from pydantic import (
-    BaseModel, ConfigDict, Field, field_validator, model_validator,
+    BaseModel, ConfigDict, Field, ValidationInfo, field_validator,
+    model_validator,
 )
 
 from battle_agent_rl.ppo.episode_schedule import (
     OpponentCurriculum, OpponentSchedule,
 )
-from battle_agent_rl.ppo.reward_shaping import DEFAULT_GAMMA, unit_interval
+from battle_agent_rl.ppo.reward_shaping import (
+    DEFAULT_GAMMA, TrainingReward, unit_interval,
+)
 from battle_agent_rl.ppo.scenario_controllers import (
     CONTROLLER_IDS, MOVEMENT_SEED_FORMAT, SCRIPTED_LIVE,
 )
@@ -84,11 +87,13 @@ class CampaignConfig(BaseModel):
     held_out_seeds: list[int]
     opponent_schedule: OpponentCurriculum | OpponentSchedule
     objective_control_weight: float = 0.0
+    objective_security_weight: float = 0.0
 
-    @field_validator("objective_control_weight", mode="before")
+    @field_validator("objective_control_weight", "objective_security_weight",
+                     mode="before")
     @classmethod
-    def validate_weight(cls, value):
-        return unit_interval(value, "objective_control_weight")
+    def validate_weight(cls, value, info: ValidationInfo):
+        return unit_interval(value, info.field_name)
 
     @field_validator("opponent_schedule", mode="before")
     @classmethod
@@ -128,6 +133,13 @@ class CampaignConfig(BaseModel):
     def protocol(self):
         return PROTOCOL if self.opponent_schedule.version == 1 \
             else CURRICULUM_PROTOCOL
+
+    @property
+    def training_reward(self):
+        return TrainingReward(
+            self.objective_control_weight, ALGORITHM["gamma"],
+            objective_security_weight=self.objective_security_weight,
+        )
 
     def require_curriculum(self):
         if not isinstance(self.opponent_schedule, OpponentCurriculum):
