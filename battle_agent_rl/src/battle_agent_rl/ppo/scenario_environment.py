@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 import random
 
+from battle_hexes_core.game.live_turn import apply_live_plan, finish_side
 from battle_hexes_core.scoring.objective_scorer import ObjectiveScorer
 
 from .decision_actions import (
@@ -10,7 +11,6 @@ from .decision_actions import (
 )
 from .decision_binding import bind_decision
 from .decision_observation import observation
-from .live_turn import apply_live_plan, finish_side
 from .scenario_controllers import (
     DEFAULT_SCRIPTED_OPENING, controller_action, scripted_openings,
     scripted_player_factory,

@@ -46,8 +46,9 @@ verified. Delivered under `battle_agent_rl.ppo`:
 opponent_policy="random")`, with structural `reset(seed)` / `step(action)`
 transitions and `action_masks()`. It initializes core scores, plays the opening
 opponent turn when the learner is second, resolves each order live, consumes its
-pending ID, and automatically closes empty turns. `live_turn` extracts 07's
-order/phase workflow; scenario execution opts into ordinary core scoring,
+pending ID, and automatically closes empty turns. The shared
+`battle_hexes_core.game.live_turn` module runs the order/phase workflow;
+scenario execution opts into ordinary core scoring,
 including after combat and before final evaluation. Core owns arrival, fire,
 retreat, combat, scoring and completion. Rewards are learner-relative `+1/-1/0`
 only at core completion. External caps stop after the second core seat's turn,
