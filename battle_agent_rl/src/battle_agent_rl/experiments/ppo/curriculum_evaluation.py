@@ -18,10 +18,14 @@ from .curriculum_plan import (
     REFERENCE, SERVING, TACTICAL, verify_serving_files,
 )
 from .curriculum_report import comparison_text
-from .evaluation import validate_campaign
+from .evaluation import (
+    preflight_validation, validate_campaign, validate_preflighted,
+)
 from .games import play_game
+from .movement_audit import tactical_review
 from .store import SELECTED, read_json, write_once
 from .training_evidence import check_checkpoint_resets, read_training
+from .validation_evidence import verify_validation_selection
 
 
 def read_comparison_training(plan):
@@ -66,18 +70,30 @@ def validate(plan, runtime):
     path = plan.root / "freeze.json"
     if path.exists() or (plan.root / "held-out").exists():
         raise ValueError("Validation cannot replace an existing selection")
-    read_comparison_training(plan)
+    records = read_comparison_training(plan)
     verify_serving_files()
     for run in plan.runs.values():
         run.validation_destination()
+    bind_results = plan.protocol.get("bind_validation_results", False)
+    preflighted = {
+        name: preflight_validation(run, records[name])
+        for name, run in plan.runs.items()
+    } if bind_results else {}
     for name, run in plan.runs.items():
-        result = validate_campaign(
-            run, runtime, opponents=(SCRIPTED_LIVE,),
-        )
+        result = _validate_run(run, runtime, preflighted.pop(name, None))
         step = result["checkpoint"]["steps"]
         print(f"{name}: froze step {step}", flush=True)
     write_once(path, _freeze_record(plan))
     return path
+
+
+def _validate_run(run, runtime, models):
+    opponents = (SCRIPTED_LIVE,)
+    if models is None:
+        return validate_campaign(run, runtime, opponents=opponents)
+    return validate_preflighted(
+        run, runtime, models, opponents=opponents, bind_results=True,
+    )
 
 
 @dataclass(frozen=True)
@@ -98,6 +114,8 @@ def _load_policies(plan, records):
     policies = {}
     for name, run in plan.runs.items():
         training = records[name]
+        if plan.protocol.get("bind_validation_results", False):
+            verify_validation_selection(run, training)
         identity, model, manifest = run.frozen_checkpoint(
             training["candidates"],
         )
@@ -118,7 +136,8 @@ def _load_policies(plan, records):
     return policies
 
 
-def play_comparison_game(task, seed, name, entry, opening, *, audit):
+def play_comparison_game(task, seed, name, entry, opening, *, audit,
+                         audit_movement=False):
     samples = []
 
     def sample(binding, boundary):
@@ -132,13 +151,14 @@ def play_comparison_game(task, seed, name, entry, opening, *, audit):
         policy=entry.policy,
         checkpoint=entry.checkpoint["checkpoint_sha256"]
         if entry.checkpoint else None,
-        audit=audit, observe_boundary=sample,
+        audit=audit, observe_boundary=sample, audit_movement=audit_movement,
     )
     return dict(row, policy_id=name, objective_control=samples,
                 **entry.record()), trace
 
 
-def _play_matrix(run, policies, seeds, audit_seeds):
+def _play_matrix(plan, policies, seeds, audit_seeds):
+    run = plan.reference_run
     settings = run.config.opponent_schedule.scripted_opening
     opening = settings.controller_settings()
     rows, audit = [], []
@@ -147,6 +167,7 @@ def _play_matrix(run, policies, seeds, audit_seeds):
             row, trace = play_comparison_game(
                 run.task, seed, name, entry, opening,
                 audit=seed in audit_seeds,
+                audit_movement=bool(plan.protocol.get("tactical_review")),
             )
         except (ValueError, RuntimeError, AssertionError) as error:
             return rows, audit, f"{seed}/{name}: {error}"
@@ -184,7 +205,7 @@ def evaluate(plan, runtime, *, replay_audit=False, compare=comparison_report):
 
     directory.mkdir()
     write_json(directory / "started.json", dict(metadata, runtime=runtime))
-    rows, audit, error = _play_matrix(run, policies, seeds,
+    rows, audit, error = _play_matrix(plan, policies, seeds,
                                       seeds[:AUDIT_SEED_COUNT])
     try:
         _assert_frozen(plan, freeze_sha256)
@@ -198,12 +219,23 @@ def evaluate(plan, runtime, *, replay_audit=False, compare=comparison_report):
                                           encoding="utf-8")
     if not report["valid"]:
         raise ValueError(f"Invalid held-out; see {directory}/report.json")
+    if plan.protocol.get("tactical_review"):
+        write_json(directory / "tactical-review.json", _review(plan, audit))
     return f'{directory / "report.txt"}: {report["verdict"]}'
 
 
 def _assert_frozen(plan, expected):
     if _check_freeze(plan) != expected:
         raise ValueError("Experiment freeze changed during evaluation")
+
+
+def _review(plan, audit):
+    run = plan.reference_run
+    return tactical_review(
+        audit, run.config.held_out_seeds[:AUDIT_SEED_COUNT], plan.model_seeds,
+        plan.protocol["tactical_review"]["arms"],
+        run.task.spec.objective_coords,
+    )
 
 
 def _replay(plan, policies, directory, metadata, runtime):
@@ -213,11 +245,15 @@ def _replay(plan, policies, directory, metadata, runtime):
         raise ValueError("No valid audit for the frozen experiment")
     run = plan.reference_run
     seeds = run.config.held_out_seeds[:AUDIT_SEED_COUNT]
-    _, audit, error = _play_matrix(run, policies, seeds, seeds)
+    _, audit, error = _play_matrix(plan, policies, seeds, seeds)
     _assert_frozen(plan, metadata["freeze_sha256"])
     actual = json.loads(json.dumps(dict(metadata, games=audit)))
     if error or actual != expected:
         raise ValueError(f"Held-out replay mismatch: {error or 'trace'}")
+    if plan.protocol.get("tactical_review"):
+        review = read_json(directory / "tactical-review.json")
+        if json.loads(json.dumps(_review(plan, audit))) != review:
+            raise ValueError("Held-out replay mismatch: tactical review")
     # Leave original evaluation evidence untouched when repeating the replay.
     path = directory / "replay-verification.json"
     try:

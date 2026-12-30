@@ -16,6 +16,7 @@ from .metrics import (
 from .report import held_out_text
 from .store import SELECTED
 from .training_evidence import check_checkpoint_resets, read_training
+from .validation_evidence import candidate_results_path, validation_binding
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 
 
@@ -43,7 +44,7 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
     return rows, audit, None
 
 
-def _validation_models(run, training):
+def preflight_validation(run, training):
     # Complete preflight for every loaded archive before any game starts.
     return [_load_candidate(run, identity, training)
             for identity in training["candidates"]]
@@ -56,10 +57,16 @@ def _load_candidate(run, identity, training):
 
 
 def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):
-    start = perf_counter()
     training = read_training(run)
+    run.validation_destination()
+    models = preflight_validation(run, training)
+    return validate_preflighted(run, runtime, models, opponents=opponents)
+
+
+def validate_preflighted(run, runtime, models, *, opponents,
+                         bind_results=False):
+    start = perf_counter()
     directory = run.validation_destination()
-    models = _validation_models(run, training)
     directory.mkdir()
     seeds = run.config.validation_seeds
     rankings = []
@@ -67,7 +74,7 @@ def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):
         rows, _, error = _evaluate(
             run, model, identity, seeds, opponents, (PPO,),
         )
-        write_json(directory / f'games-{identity["steps"]:09d}.json',
+        write_json(candidate_results_path(directory, identity),
                    {"checkpoint": identity, "games": rows, "error": error})
         if error:
             raise ValueError(f"Validation failed: {error}")
@@ -79,7 +86,9 @@ def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):
         "plan_sha256": run.plan_sha256, "ranking": ranking, "runtime": runtime,
         "seconds": perf_counter() - start,
     })
-    return run.freeze(ranking)
+    evidence = (validation_binding(directory, [i for i, _ in models])
+                if bind_results else None)
+    return run.freeze(ranking, validation_evidence=evidence)
 
 
 def _assert_frozen_bytes(run, identity, freeze_sha256):

@@ -469,6 +469,50 @@ and unversioned evidence. See the
 for zero-security parity, exact historical replays, and reproducible CPU
 training. Increment 21 owns the strength comparison.
 
+## Evaluate objective-security shaping (increment 21)
+
+The [predeclared comparison](../specs/ppo-agent/21-evaluate-objective-security-reward-shaping.md)
+trains three matched seeds with security weights `0` and `0.5` and control
+weight `0` in both arms. Before validation, it checks every candidate across
+both arms. Before held-out play or replay, it recomputes each selection from
+the retained validation games, without needing unselected checkpoint archives.
+The held-out verdict uses paired match points against fully scripted Airborne.
+Objective margin, control by cycle, and the paired movement review are
+descriptive.
+
+The [official comparison](../specs/ppo-agent/evidence/21-crossroads-objective-security-evaluation.md)
+is complete: security shaping gained **0.09375 match points per game**
+(paired 95% interval `[+0.05729, +0.13021]`). The shaped arm won 19 of
+192 games versus 1 of 192 for terminal-only, but still trailed scripted
+Wehrmacht. All 512 held-out games completed and all 24 audit games replayed
+exactly.
+
+To run the protocol, use the
+[pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete) from
+a clean checkout. Keep the same commit and runtime through replay:
+
+```sh
+(
+    set -eu
+    scratch="$(mktemp -d "${TMPDIR:-/tmp}/crossroads-21.XXXXXX")" || exit 1
+    run="$scratch/run"
+    comparison() {
+        python -m battle_agent_rl.experiments.ppo.security_comparison \
+            "$@" --run-dir "$run"
+    }
+    comparison train
+    comparison validate
+    comparison held-out
+    comparison held-out --replay-audit
+    comparison report
+)
+```
+
+The per-run freezes bind the complete validation matrices and rankings.
+`held-out/tactical-review.json` records the opening movement phase and the
+first response to Airborne occupation for each policy in the nine audited
+pairs, including holds and absent phases.
+
 ## Local Crossroads play and resume (increment 10 complete)
 
 Airborne (Player 1) takes explicit console orders. The frozen 2,048-order

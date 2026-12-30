@@ -322,6 +322,16 @@ exact replay on the recorded source and runtime.
 
 ## 21 — Evaluate objective-security reward shaping
 
+**Specification:** [21-evaluate-objective-security-reward-shaping.md](21-evaluate-objective-security-reward-shaping.md).
+
+**Status: complete.** All six runs, 576 validation games and 512 held-out
+games completed; all 24 audit games replayed exactly without unselected
+checkpoint archives. The [official comparison](evidence/21-crossroads-objective-security-evaluation.md)
+supports security shaping (+0.09375 match points per game, paired 95%
+interval [+0.05729, +0.13021]). Most of the gain came from one model seed;
+both arms trailed scripted Wehrmacht. The 09c serving checkpoint remains in
+place.
+
 **Objective:** Determine whether security shaping improves play against
 competent opposition.
 
