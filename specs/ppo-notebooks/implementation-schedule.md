@@ -18,6 +18,39 @@ Mark an increment complete here only after its completion evidence is
 verified; link its specification and evidence, and update
 [PPO.md](../../battle_agent_rl/PPO.md) and other affected guides as appropriate.
 
+## Target notebook experience
+
+The goal of the refactoring is a configuration-first research workbench.
+Defining a related experiment should feel like changing one clearly labeled
+configuration cell near the beginning of a notebook, for example:
+
+```python
+EXPERIMENT_ID = "objective-control-16384"
+
+OBJECTIVE_CONTROL_WEIGHTS = [0.5, 0.75, 1.0]
+OBJECTIVE_SECURITY_WEIGHT = 0.0
+
+MODEL_SEEDS = [9012, 9013, 9014]
+
+TRAINING_ORDERS = 16_384
+COMPARISON_CHECKPOINTS = [8_192, 16_384]
+```
+
+This is an illustrative researcher-facing configuration, not a prescribed
+Python interface or a final decision on the experiment arms. Keep shared
+settings, seed splits and resolved campaign plans explicit and inspectable.
+Build the run matrix, checkpoint comparisons, artifact paths and standard
+analysis from the configuration rather than duplicating experiment-specific
+constants in later cells. Changing these settings for a related experiment
+should not require changing the shared Python implementation or rewriting
+the standard orchestration and analysis cells.
+
+The interesting work in the notebook should increasingly be the data science:
+asking questions, designing experiments, visualizing results, investigating
+behavior and drawing conclusions, rather than managing experiment plumbing.
+Leave novel analysis and hypotheses in the notebook; do not build a generic
+experiment framework in anticipation of unsupported research questions.
+
 ## Starting point
 
 - [Notebook design analysis](../ppo-notebook-training-and-analysis.md)
@@ -90,7 +123,9 @@ retaining its completed pilot and both execution modes.
 - Refactor the existing notebook to call the extracted functions, retaining
   its experiment definition, analysis, completed-results narrative and
   default full-pilot / explicit load-only behavior. Keep the run IDs and
-  evidence paths compatible. Leave numerical analysis extraction to 02.
+  evidence paths compatible. Make the extracted workflow accept the
+  notebook's experiment configuration rather than embedding pilot constants.
+  Leave numerical analysis extraction to 02.
 - Do not add new checkpoint evaluation modes, alter game or training
   behavior, or undertake broad package restructuring.
 
@@ -234,7 +269,10 @@ training?
   reproducible half-budget experiment; reuse the infrastructure and
   analysis from 01–03. Centralize experiment ID, arms, seed sets,
   training budget, comparison checkpoints and run location in a clear
-  configuration section backed by the existing campaign config.
+  configuration section backed by the existing campaign config, realizing
+  the [target notebook experience](#target-notebook-experience). Derive
+  the run matrix, output paths and standard comparison groups from that
+  configuration.
 - Start from this proposed design; finalize exact seed lists and the
   predeclared comparisons in the numbered specification:
 
@@ -296,8 +334,11 @@ construction, seed separation, comparison identities and run/load validation.
 Execute the notebook end to end from a fresh kernel with a small seeded
 smoke workload, including both fixed-checkpoint and validation-selected
 analysis and a second load-only execution that does not launch games.
-Verify the real configuration without executing the full workload (nine
-training runs; with 24/64 seeds, 1,728 validation games, 1,152 fixed-step
+Demonstrate config-only adaptability by changing the ID, weights, seeds,
+training budget and comparison checkpoints in a bounded smoke configuration;
+no changes to shared implementation or standard orchestration/analysis cells
+should be needed. Verify the real configuration without executing the full
+workload (nine training runs; with 24/64 seeds, 1,728 validation games, 1,152 fixed-step
 held-out matchups and 576 selected-policy held-out matchups; some selected
 checkpoints may coincide with fixed steps). Confirm the original notebook
 still runs in load-only mode. Document how to run the full experiment in
