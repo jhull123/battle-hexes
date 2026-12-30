@@ -46,9 +46,14 @@ increments.
   file or CLI error. Re-read and validate outputs after each successful command.
 - **REQ-003 — Reuse complete evidence; distinguish absence from failure.** For
   each stage, inspect existing records for all applicable runs before starting
-  any missing work in that stage. Reuse complete, matching records. Treat a
-  wholly absent stage as pending. An already-saved matching input config
-  without a run directory may be reused to start training. An existing run
+  any missing work in that stage. Before invoking any campaign stage or
+  writing evidence, check all configured runs for downstream evidence whose
+  prerequisites are missing or incomplete. In particular, an existing
+  `held-out/` requires complete validation and a valid freeze; fail before
+  invoking validation to create them. Reuse complete, matching records. Treat
+  a wholly absent stage with valid prerequisites as pending and allow it to
+  run in pilot mode. An already-saved matching input config without a run
+  directory may be reused to start training. An existing run
   directory missing training evidence, any partial validation or held-out
   stage, malformed records, mismatched configs, or downstream evidence
   without its prerequisites must raise an error. Never repair, overwrite or
@@ -97,10 +102,11 @@ increments.
 ## 5. Acceptance Criteria
 
 - **AC-001 — Pilot parity:** From a fresh kernel in load-only mode, the actual
-  saved pilot yields 9 training runs, 9 freezes, 432 retained validation
-  games and 576 held-out games, with zero campaign invocations or games. The
-  notebook reproduces the pre-refactor tables, plot data and paired intervals,
-  including 8 pilot wins and the per-arm results, without rewriting evidence.
+  saved pilot yields 9 training runs, 9 freezes, 432 retained validation games
+  and 576 held-out games. Follow the documented setup in Section 8 and run
+  all cells with zero campaign invocations or games. The notebook reproduces
+  the pre-refactor tables, plot data and paired intervals, including 8 pilot
+  wins and the per-arm results, without rewriting evidence.
 - **AC-002 — Bounded run or load:** A small seeded CPU configuration exercises
   train, scripted validation/freeze and scripted held-out through the helpers.
   A second pass reuses the evidence without invoking stages; a load-only pass
@@ -114,6 +120,11 @@ increments.
   changed checkpoint artifacts, invalid validation rankings, and missing or
   duplicate held-out seeds. Verify that invalid evidence does not trigger
   replacement work and that a forbidden output path leaves evidence untouched.
+  In pilot mode, give a run valid training and an existing `held-out/`
+  directory, with no `validation/`, `selected/` or `freeze.json`. Require
+  failure with zero campaign invocations and no evidence writes. In a
+  separate case with the same valid training and no downstream artifacts,
+  verify that pilot mode can start validation.
 
 ## 6. Test Automation Strategy
 
@@ -131,18 +142,33 @@ lets researchers reopen old evidence without spending compute or changing it.
 
 ## 8. Dependencies & External Integrations
 
-Reuse the existing campaign CLI, evidence readers, pinned PPO CPU setup and
-[`requirements-notebooks.txt`](../../requirements-notebooks.txt). The notebook
-needs the archived benchmark and, for the full regression, the saved pilot
-directory. No new services or dependency groups are required.
+**Supported fresh-kernel setup for the saved pilot:** Use an x86_64 Python 3.12
+virtual environment with
+[`requirements-ppo-x86-serving.txt`](../../requirements-ppo-x86-serving.txt),
+[`requirements-notebooks.txt`](../../requirements-notebooks.txt) and
+`pydantic>=2.12`. From the repository root, add the checkout's
+`battle_agent_rl/src` and `battle_hexes_core/src` directories to `PYTHONPATH`,
+launch `BATTLE_HEXES_NOTEBOOK_MODE=load-only jupyter lab` in that environment
+and select its Python kernel. The notebook must document this setup and
+how to point it at the saved pilot directory if it is outside the default
+location in Section 4. The official archive is read from the checkout.
+
+Load-only requires the pinned campaign environment; installing only the
+notebook requirements is insufficient. The module defining `CampaignRun`
+imports the checkpoint artifact module, which imports Torch and SB3-Contrib, and
+artifact validation checks the installed Torch, Gymnasium, NumPy,
+Stable-Baselines3 and SB3-Contrib versions against the manifest. Keep the
+existing artifact integrity checks and model-loading and replay guards.
+Load-only may load checkpoints for verification without training or playing
+games. No new services or dependency groups are required.
 
 ## 9. Examples & Edge Cases
 
 - An empty pilot root in load-only mode still displays the archived benchmark,
   reports missing pilot runs and omits pilot plots.
-- A valid trained run with no validation artifacts is pending validation. A
-  `validation/` directory without a matching `freeze.json` is an error in both
-  modes, even if another run is ready to validate.
+- A valid trained run with no validation or held-out artifacts is pending
+  validation. A `validation/` directory without a matching `freeze.json` is
+  an error in both modes, even if another run is ready to validate.
 
 ## 10. Validation Criteria
 
