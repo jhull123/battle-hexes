@@ -5,6 +5,9 @@ import random
 
 import numpy as np
 
+from battle_hexes_core.game.live_turn import (
+    apply_live_plan, close_movement, end_side, finish_side,
+)
 from battle_hexes_core.game.player import PlayerType
 from battle_hexes_core.scoring.objective_scorer import ObjectiveScorer
 
@@ -16,7 +19,6 @@ from .decision_actions import (
 )
 from .decision_binding import bind_decision
 from .decision_observation import observation
-from .live_turn import apply_live_plan, close_movement, end_side, finish_side
 from .local_player import LocalPlayer
 
 

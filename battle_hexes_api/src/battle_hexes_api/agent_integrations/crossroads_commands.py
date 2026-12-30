@@ -1,9 +1,9 @@
 """Validate browser orders and drive the existing Crossroads game."""
 
-from battle_agent_rl.ppo.live_turn import resolve_combat
 from battle_hexes_core.defensivefire.defensive_fire import (
     MovementResolutionResult,
 )
+from battle_hexes_core.game.live_turn import resolve_combat
 from battle_hexes_core.game.movement import MovementCalculator
 from battle_hexes_core.game.player import PlayerType
 from battle_hexes_core.game.unitmovementplan import UnitMovementPlan

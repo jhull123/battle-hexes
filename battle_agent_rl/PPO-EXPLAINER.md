@@ -363,8 +363,8 @@ quickly core can run them.
 The following now runs through `ScenarioEnvironment.reset()` and `step()`.
 Random, hold and live scripted controllers exercise it without a neural network.
 The thin Gym adapter and the environment's `scenario_human` driver reuse
-these transitions. The ordinary local game uses the same live-order and core
-phase operations, and runs until core completes.
+these transitions. Core provides the shared live-order and phase operations
+used by the environment, the ordinary local game, and browser combat.
 
 The non-learning environment resolves the opening Airborne turn before returning
 its first Wehrmacht decision. Each step applies one German order. After the
