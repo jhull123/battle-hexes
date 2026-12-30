@@ -480,8 +480,15 @@ The held-out verdict uses paired match points against fully scripted Airborne.
 Objective margin, control by cycle, and the paired movement review are
 descriptive.
 
-The runner is implemented; the official strength comparison is pending. Use
-the [pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete) from
+The [official comparison](../specs/ppo-agent/evidence/21-crossroads-objective-security-evaluation.md)
+is complete: security shaping gained **0.09375 match points per game**
+(paired 95% interval `[+0.05729, +0.13021]`). The shaped arm won 19 of
+192 games versus 1 of 192 for terminal-only, but still trailed scripted
+Wehrmacht. All 512 held-out games completed and all 24 audit games replayed
+exactly.
+
+To run the protocol, use the
+[pinned x86 CPU environment](#reusable-scenario-campaign-09b-complete) from
 a clean checkout. Keep the same commit and runtime through replay:
 
 ```sh

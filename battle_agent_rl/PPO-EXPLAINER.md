@@ -474,13 +474,15 @@ is about to move, while still scoring from the learner's point of view.
 Core still decides who wins.
 
 The [increment 21 comparison](PPO.md#evaluate-objective-security-shaping-increment-21)
-can now run three matched training seeds with and without security feedback.
-It checks the validation games behind each chosen checkpoint before playing
-fresh games against scripted Airborne. The result will come from wins, draws
-and losses. The audit separately looks at Wehrmacht's opening movement and
-what each policy does in the first cycle that starts with Airborne on an
-objective. It includes holds and records when there was no response phase.
-The official comparison is still pending.
+used three matched training seeds with and without security feedback. It
+checked the validation games behind each chosen checkpoint before playing
+fresh games against scripted Airborne. The group trained with security
+feedback won 19 of 192 games, up from 1 of 192 for the group trained without
+it. Most of that gain came from one training seed, and scripted Wehrmacht
+still won more often. The audit separately looked at Wehrmacht's opening
+movement and what each policy did in the first cycle that started with
+Airborne on an objective, including holds. Those observations help explain
+how the policies played; wins, draws and losses determine the comparison.
 
 ## Keeping this reference accurate
 
