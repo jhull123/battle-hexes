@@ -18,6 +18,9 @@ from .decision_contract import DecisionSpec
 from .local_player import LocalPlayer
 
 
+SCENARIO_PLAYER_NAMES = ("Player 1", "Player 2")
+
+
 def build_scenario_game(scenario, *, player_factory=None):
     """Core creates configuration and identities; never advance or score it."""
     validate_dimensions(scenario.board_size, scenario.turn_limit)
@@ -26,7 +29,7 @@ def build_scenario_game(scenario, *, player_factory=None):
     if len(set(ids)) != len(ids):
         raise ValueError("Decision roster requires unique unit identities")
     players = []
-    for seat, name in enumerate(("Player 1", "Player 2")):
+    for seat, name in enumerate(SCENARIO_PLAYER_NAMES):
         player = (player_factory(seat, name)
                   if player_factory is not None else None)
         players.append(player if player is not None else

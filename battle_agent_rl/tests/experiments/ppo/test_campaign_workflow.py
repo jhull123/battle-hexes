@@ -158,6 +158,9 @@ def test_editor_workflow_and_immutable_freeze(river_campaign):
     _assert_bad_archive_refused(path, directory, directory / files[-1],
                                 frozen[-1])
     _assert_frozen_reset_disagreement_refused(path, directory)
+    assert "4 games" in _cli(
+        path, directory, "fixed-checkpoints", "--step", "16", "--step", "32",
+    )
     # Neither the original scenario path nor candidate archives are needed.
     path.with_name("editor-created-river-map.json").unlink()
     for candidate in candidates:

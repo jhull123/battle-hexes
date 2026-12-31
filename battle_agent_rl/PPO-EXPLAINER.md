@@ -138,6 +138,12 @@ against scripted Airborne at epsilon zero. Decay won a few more games overall,
 but the difference varied across training seeds and could also be explained
 by game-seed variation.
 
+A campaign can also test specific saved versions of the learner on the same
+held-out game seeds. That lets you compare, for example, how it plays halfway
+through training and at the end. Those results are saved separately and
+do not change which version validation picked. See
+[fixed-checkpoint evaluation](PPO.md#fixed-checkpoint-evaluation-ppo-notebooks-increment-03).
+
 The board is 18×18, with three objectives and an eight-turn limit. Wehrmacht
 starts with three units; two more are scheduled to arrive on turn 3.
 

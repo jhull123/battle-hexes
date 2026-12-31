@@ -100,23 +100,11 @@ def held_out_diagnostics(groups, *, scheduled):
     }
 
 
-def _verify_objective_horizon(game, horizon, objective_count):
-    samples = game["objective_control"]
-    cycles = [game["ending_turn"], *(sample["cycle"] for sample in samples)]
-    if any(type(cycle) is not int or not 1 <= cycle <= horizon
-           for cycle in cycles):
-        raise ValueError(
-            f"Objective ending or sample outside scenario horizon on "
-            f"game seed {game['seed']}"
-        )
-    verify_objective_samples(game, objective_count)
-
-
 def objective_diagnostics(games, *, objective_coords, horizon):
     """Report conditional cycle starts and one terminal sample per ending."""
     objective_count = len(objective_coords)
     for game in games:
-        _verify_objective_horizon(game, horizon, objective_count)
+        verify_objective_samples(game, objective_count, horizon=horizon)
     cycles = [
         row for row in objective_series(games, horizon=horizon)
         if row["boundary"] == "cycle_start"

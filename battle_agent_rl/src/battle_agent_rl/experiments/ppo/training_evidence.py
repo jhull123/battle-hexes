@@ -17,6 +17,13 @@ def read_training(run):
     return record
 
 
+def load_candidate(run, identity, training):
+    """Reload and verify a recorded candidate before evaluation."""
+    model, manifest = run.load_checkpoint(identity, identity["path"])
+    check_checkpoint_resets(identity, manifest, training)
+    return model
+
+
 def _reset_fields(episode):
     return {key: episode[key] for key in CurriculumReset.model_fields
             if key in episode}
