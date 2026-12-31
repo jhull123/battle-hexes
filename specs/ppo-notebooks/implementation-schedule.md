@@ -106,6 +106,8 @@ before closing the regression gate.
 
 **Status:** Planned.
 
+**Specification:** [02 — Extract reusable experiment analysis](02-extract-reusable-experiment-analysis.md).
+
 **Objective:** Reuse the notebook's data analysis across experiments
 without changing its numerical results or scientific claims.
 
