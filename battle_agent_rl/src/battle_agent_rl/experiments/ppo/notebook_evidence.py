@@ -32,7 +32,7 @@ def read_run(config, config_path, directory):
         run = CampaignRun.open(directory, config_path)
         training = read_training(run)
         for candidate in training["candidates"]:
-            manifest = run.checkpoint_manifest(candidate, candidate["path"])
+            _, manifest = run.load_checkpoint(candidate, candidate["path"])
             check_checkpoint_resets(candidate, manifest, training)
         evidence = {"train": training}
 
@@ -86,6 +86,7 @@ def _read_games(run, freeze):
 
     seeds = run.config.held_out_seeds
     for game in games:
+        _verify_held_out_identity(run, game, identity)
         verify_game_identity(run, game, identity, "held-out")
         verify_objective_samples(game, len(run.task.spec.objective_coords))
     _, missing = matrix(games, seeds, (SCRIPTED_LIVE,), (PPO,))
@@ -99,6 +100,19 @@ def _read_games(run, freeze):
             "Held-out report differs from complete retained games"
         )
     return games
+
+
+def _verify_held_out_identity(run, game, identity):
+    expected = {
+        "artifact": identity,
+        "step": identity["steps"],
+        "model_seed": run.config.model_seed,
+        "policy_id": PPO,
+    }
+    if any(game.get(field) != value for field, value in expected.items()):
+        raise ValueError(
+            "Held-out game differs from its frozen policy identity"
+        )
 
 
 def verify_openings(evidence, configs):

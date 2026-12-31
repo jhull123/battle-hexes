@@ -144,6 +144,11 @@ def test_wholly_absent_validation_runs_only_in_pilot(
     ("binding", "Freeze does not bind"),
     ("duplicate", "duplicate matchup"),
     ("missing", "complete retained games"),
+    ("policy-digest", "does not match its campaign identity"),
+    ("artifact-identity", "frozen policy identity"),
+    ("step-identity", "frozen policy identity"),
+    ("model-seed-identity", "frozen policy identity"),
+    ("policy-id-identity", "frozen policy identity"),
     ("unknown", "Unsupported campaign plan format"),
     ("reward-field", "Invalid reward component"),
 ])
@@ -166,26 +171,59 @@ def _change_evidence(run_dir, config_path, problem):
     elif problem == "archive":
         (run_dir / "selected/checkpoint.zip").write_bytes(b"changed")
     elif problem in ("ranking", "binding"):
-        path = run_dir / "freeze.json"
-        freeze = read_json(path)
-        if problem == "ranking":
-            freeze["validation_ranking"].reverse()
-        else:
-            freeze["validation_evidence"] = None
-        write_json(path, freeze)
+        _change_freeze(run_dir, problem)
     elif problem in ("duplicate", "missing"):
-        path = run_dir / "held-out/games.json"
-        first, second = read_json(path)
-        rows = [first, first] if problem == "duplicate" else [second]
-        write_json(path, rows)
-    elif problem == "unknown":
-        path = run_dir / "plan.json"
-        write_json(path, {**read_json(path), "plan_format_version": 99})
+        _change_game_count(run_dir, problem)
+    elif problem in ("artifact-identity", "step-identity",
+                     "model-seed-identity", "policy-id-identity"):
+        _change_game_identity(run_dir, problem)
+    elif problem in ("unknown", "policy-digest", "reward-field"):
+        _change_training_evidence(run_dir, problem)
+
+
+def _change_freeze(run_dir, problem):
+    path = run_dir / "freeze.json"
+    freeze = read_json(path)
+    if problem == "ranking":
+        freeze["validation_ranking"].reverse()
     else:
-        path = run_dir / "training.json"
-        training = read_json(path)
-        del training["reward_steps"][0]["objective_security_shaping_reward"]
-        write_json(path, training)
+        freeze["validation_evidence"] = None
+    write_json(path, freeze)
+
+
+def _change_game_count(run_dir, problem):
+    path = run_dir / "held-out/games.json"
+    first, second = read_json(path)
+    write_json(path, [first, first] if problem == "duplicate" else [second])
+
+
+def _change_game_identity(run_dir, problem):
+    path = run_dir / "held-out/games.json"
+    rows = read_json(path)
+    row = rows[0]
+    if problem == "artifact-identity":
+        row["artifact"] = dict(row["artifact"], path="candidates/wrong")
+    elif problem == "step-identity":
+        row["step"] += 1
+    elif problem == "model-seed-identity":
+        row["model_seed"] += 1
+    else:
+        row["policy_id"] = "different-policy"
+    write_json(path, rows)
+
+
+def _change_training_evidence(run_dir, problem):
+    path = run_dir / ("plan.json" if problem == "unknown" else "training.json")
+    training = read_json(path)
+    if problem == "unknown":
+        training["plan_format_version"] = 99
+    elif problem == "policy-digest":
+        training["candidates"][0]["policy_sha256"] = "0" * 64
+    else:
+        del training["reward_steps"][0][
+            "objective_security_shaping_reward"
+        ]
+    write_json(path, training)
 
 
 def test_rejects_checkout_alias_before_writing(tmp_path, forbid_campaign):
