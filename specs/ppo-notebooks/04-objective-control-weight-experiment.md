@@ -35,12 +35,12 @@ promotion.
 
 - **REQ-001 — Keep a scientific record.** Put one clearly labeled configuration
   cell near the start. Specify the experiment ID, weights, model seeds, ordered
-  game-seed splits, training budget, checkpoint cadence and comparison steps,
-  storage location and execution mode. Derive run IDs, paths, matrices and
-  standard analysis groups from it. Show the resolved protocol and retain it
-  with the campaign evidence before running; reopening the same record must
-  verify that it matches. Keep research questions, plots, behavioral
-  investigation and interpretation in the notebook, and link its conclusions
+  game-seed splits, training budget, checkpoint cadence, comparison steps
+  and contrast settings, storage location and execution mode. Derive run IDs,
+  paths, matrices and standard analysis groups from it. Show the resolved
+  protocol and retain it with the campaign evidence before running; reopening
+  the same record must verify that it matches. Keep research questions, plots,
+  behavioral investigation and interpretation in the notebook, and link its conclusions
   to the retained results and provenance. Preserve completed protocols and
   results; give materially different questions or protocols a new
   purpose-named notebook, experiment ID and evidence location.
@@ -57,7 +57,7 @@ promotion.
   validation on every candidate; freeze one winner per run by match points,
   then total final margin, earliest step, and candidate path, using the existing
   ranking. Verify all runs' freezes before starting any selected-policy or
-  fixed-checkpoint held-out play. Evaluate both predeclared fixed steps
+  fixed-checkpoint held-out play. Evaluate all predeclared fixed steps
   regardless of the validation winner. Keep the two result sets separate,
   even when they contain the same checkpoint. Require one core-completed
   game per declared matchup and matching realized Airborne openings on each
@@ -75,13 +75,17 @@ promotion.
   diagnostics when stages are pending and explain any omitted contrasts.
   Keep evidence outside the checkout and serving paths, under existing path,
   artifact, version and replay checks.
-- **REQ-005 — Report matched effects and their limits.** At each fixed step,
-  compare each shaping weight with `0` and compare `0.75` with `0.5` and `1.0`.
-  For each weight, compare the later step against the earlier step within
-  the same run. Present the validation-selected policies separately, with
-  their selected steps visible. Use the Increment 02 paired analysis for
-  win-rate differences in percentage points and mean final-margin
-  differences in objective units. Require complete declared model- and
+- **REQ-005 — Derive and report matched contrasts.** At every configured
+  fixed step, compare each non-reference arm against the configured reference
+  arm. For each arm, derive within-run budget contrasts for every pair of
+  configured steps, later minus earlier. Allow additional ordered arm pairs
+  in the configuration cell, evaluated at every configured fixed step unless
+  a subset is specified. Reject references to unknown arms or unrequested
+  steps before starting work. Changing arms or steps requires no edits to
+  standard orchestration or analysis cells. Present the validation-selected
+  policies separately, with their selected steps visible. Use the Increment 02
+  paired analysis for win-rate differences in percentage points and mean
+  final-margin differences in objective units. Require complete declared model- and
   game-seed pairs, consistent checkpoint identity within each replicate,
   and comparable evaluation conditions. Report per-model effects, their
   equally weighted mean and observed range, and the unadjusted 95% interval
@@ -98,6 +102,21 @@ promotion.
   outcomes for playing-strength claims. Plot cycle-start summaries
   conditional on reaching each cycle, with contributing counts. Show actual
   terminal samples separately, including early endings.
+- **REQ-007 — Bind source and runtime for the whole experiment.** Before
+  training, save a binding to the full clean source commit and effective
+  campaign runtime: CPU architecture, Python and campaign dependency versions,
+  Torch build, deterministic operations, thread counts and hash/thread
+  environment settings. Reuse existing campaign runtime records and the
+  Increment 18 binding approach; command arguments and executable paths do
+  not determine compatibility. Before starting or resuming any stage that
+  plays games, check the effective campaign environment and all retained
+  stage provenance against the binding. Verify new stage records before reuse
+  or analysis. Reject missing or incompatible bindings or evidence without
+  starting more games, combining results or rewriting the binding. Load-only
+  checks retained provenance against the saved binding, without requiring the
+  current analysis checkout to match the experiment revision. Preserve
+  historical pilot and archive analysis under their existing read-only
+  contracts and artifact checks.
 
 ## 4. Interfaces & Data Contracts
 
@@ -108,6 +127,7 @@ promotion.
 | Training pools | Predeclare a distinct ordered pool of at least 16,385 seeds per model seed, sufficient for all possible resets under `CampaignConfig`. Extend or redesign the historical pools; do not overlap the shared evaluation splits. |
 | Validation | Reuse `330000`–`330023` for all runs. Checkpoint cadence stays at 16 rollouts (2,048 orders), giving eight candidates per run. Evaluate all candidates for 2,304 scheduled validation games. |
 | Held-out | Share 64 fresh game seeds across the experiment. Evaluate steps `8192` and `16384` (1,536 scheduled games) and the validation-selected policies separately (768 scheduled games). Both evaluation splits use deterministic masked inference without learning against live scripted Airborne at epsilon `0`, with the pinned opening settings and full horizon. |
+| Contrasts | At each fixed step, compare `0.5`, `0.75` and `1.0` against the reference arm `0`. Declare `0.75` minus `0.5` and `0.75` minus `1.0` as additional arm contrasts. Within each arm, compare `16384` minus `8192`. |
 
 Use `CampaignConfig`, `NotebookCampaigns` and the existing evidence layout
 (`configs/`, `runs/`, `held-out/`, `fixed-checkpoints/`); keep the pilot's
@@ -121,29 +141,44 @@ replicate to the existing paired analysis.
 
 - **AC-001 — Inspect the full design without running it.** From a fresh
   kernel, resolve the full configuration and verify the pinned controls,
-  declared splits, unique run IDs, candidate steps and planned game counts.
+  declared splits, unique run IDs, candidate steps, planned game counts and
+  all default contrasts in Section 4.
 - **AC-002 — Exercise the notebook end to end.** Use the configuration cell
   alone to set up a bounded seeded CPU experiment in a separate root:
   at least two weights, two model seeds, two recorded steps, a small validation
-  split and at least two held-out seeds. A fresh-kernel run trains, freezes all
-  winners before either held-out stage, completes both evaluation matrices
-  and renders training, validation, strength, paired and objective analyses.
+  split and at least two held-out seeds. Use weights and steps different from
+  the defaults and declare an explicit arm contrast. A fresh-kernel run
+  binds the source and runtime before training, freezes all winners before
+  either held-out stage, completes both evaluation matrices and renders
+  training, validation, strength, paired and objective analyses with the
+  configured contrasts.
   A second run-or-load pass reuses the same evidence without launching stages.
 - **AC-003 — Regenerate results read-only.** A fresh load-only kernel reading
   the smoke evidence reproduces the tables, plot data and paired estimates
   without commands, game play or evidence changes. A wholly absent stage is
-  reported as pending; a partial or mismatched stage stops execution.
+  reported as pending; a partial or mismatched stage stops execution. A
+  compatible analysis environment at a different source revision can read
+  consistently bound evidence.
+- **AC-004 — Reject incompatible continuation and analysis.** With work
+  pending, a dirty checkout, changed commit or incompatible campaign runtime
+  blocks continuation before stage invocation. If one run or evaluation
+  stage records incompatible provenance, both modes reject the evidence
+  before combining results. The original binding remains unchanged.
 
 ## 6. Test Automation Strategy
 
 Add and update Python unit tests around the shared notebook entry points:
 matrix derivation, overlapping seed pools, invalid fixed steps, freeze
 ordering across runs, fixed vs. selected evidence isolation, pending vs.
-invalid evidence, and zero invocations and writes in load-only mode. Use
-small saved-game fixtures to verify equal-step and within-run grouping and
-rejection of missing pairs or mismatched openings. Preserve existing pilot
-tests. Run `./server-side-checks.sh` for Python changes and affected replay
-checks if campaign code changes.
+invalid evidence, and zero invocations and writes in load-only mode. Cover
+binding creation before training, matching resume, rejection of missing or
+mismatched source/runtime records from training, validation and either held-out
+stage, and read-only loading from a different revision. Test default and
+changed arm and step sets (including more than two steps), explicit contrasts
+and invalid references. Use small saved-game fixtures to verify equal-step
+and within-run grouping and rejection of missing pairs or mismatched openings.
+Preserve existing pilot tests. Run `./server-side-checks.sh` for Python changes
+and affected replay checks if campaign code changes.
 
 ## 7. Rationale & Context
 
