@@ -38,17 +38,21 @@ next experiment notebook are outside this increment.
   suitable for plotting and tabulation. Keep file access, artifact
   verification and stage execution at the existing boundaries; analysis must
   neither mutate its inputs nor require Jupyter or plotting libraries.
-- **REQ-002 — Summarize training from recorded rewards.** For each completed
-  win/loss/draw episode, sum the recorded `base_reward`, `shaping_reward` and
-  `reward` separately over the `decisions` orders after
-  `accepted_orders_at_reset`. These are undiscounted returns. Exclude
-  unfinished episodes and cutoffs. Preserve per-run episode and win counts,
-  means, optimizer updates and candidate steps. Compute rolling win rate,
-  episode length and raw return over full windows of completed episodes,
-  aligned to each window's last accepted order (20 episodes in the pilot).
-  Use the existing version-aware reward readers; format 2's total shaping
-  already includes control and security. Do not rederive reward from weights
-  or require component fields absent from supported historical records.
+  Show diagnostics for each available, validated stage even when other
+  configured runs or stages are pending.
+- **REQ-002 — Summarize available training evidence.** Exclude unfinished
+  episodes and cutoffs. Preserve per-run episode and win counts, means,
+  optimizer updates and candidate steps. Compute rolling win rate and episode
+  length over full windows of completed episodes, aligned to each window's
+  last accepted order (20 episodes in the pilot). Where reward steps are
+  recorded, sum `base_reward`, `shaping_reward` and `reward` separately over
+  each completed episode's orders for undiscounted returns, and compute
+  rolling raw return on the same windows. Use the existing version-aware
+  readers; format 2's total shaping already includes control and security.
+  For valid unversioned terminal-only records, report the available non-reward
+  diagnostics and mark unrecorded returns as missing at episode, run and
+  rolling-window levels. Do not reconstruct returns or require reward
+  evidence absent from a supported historical format.
 - **REQ-003 — Keep validation and held-out summaries distinct.** Read
   validation statistics and the selected identity from the verified freeze.
   Preserve the pilot display sort (descending scripted match points, descending
@@ -61,10 +65,11 @@ next experiment notebook are outside this increment.
   Reuse campaign metrics for outcome and score arithmetic.
 - **REQ-004 — Separate cycle starts and actual endings.** Use recorded
   objective samples and the scenario's ordered objective coordinates and
-  horizon. Reuse the existing objective sample checks. Report each cycle's
-  contributing count, per-objective occupation rates and mean objective
-  credit, conditional on reaching that cycle. A cycle with no samples has
-  count zero and no mean. The terminal summary uses one terminal sample per
+  horizon. Reuse the existing objective sample checks and reject any ending
+  turn or sample cycle outside `1` through the supplied horizon, inclusive.
+  Report each cycle's contributing count, per-objective occupation rates and
+  mean objective credit, conditional on reaching that cycle. A cycle with no
+  samples has count zero and no mean. The terminal summary uses one sample per
   completed game at its actual ending; report the terminal sample count,
   early-ending count, mean ending turn and mean objectives by side. Do not
   carry samples forward or count cutoffs as terminal. Preserve the Crossroads
@@ -72,16 +77,18 @@ next experiment notebook are outside this increment.
 - **REQ-005 — Require comparable pairs.** Match the two explicitly chosen
   sides by model seed and then by game seed. Within a contrast, require the
   same nonempty declared model and game seed sets on both sides, exactly one
-  completed final game per expected matchup, and no extra rows. Check scenario
-  ID and digest, evaluated seat and policy kind, opponent policy and evaluation
+  completed final game per expected matchup, and no extra rows. For each
+  model seed on each side, require the same recorded checkpoint step and
+  trained artifact identity across all game seeds. The step and identity may
+  differ between sides and across model seeds. Check scenario ID and
+  digest, evaluated seat and policy kind, opponent policy and evaluation
   settings (including scripted opening settings and epsilon), and effective
   cycle limit. Require the same realized first-seat opening for each game
   seed when the fixed opponent opens. Reject mismatches, duplicate records
   and incomplete or cutoff pairs with context identifying the contrast or
-  matchup. Allow the compared arms, checkpoint steps and trained artifact
-  identities to differ. In the pilot, the notebook may omit weights with
-  no benchmark counterpart and report the omission; a submitted contrast
-  must never silently drop unmatched seeds.
+  matchup. The notebook must omit comparisons with unavailable evidence
+  and explain what is missing, including weights without a benchmark
+  counterpart. A submitted contrast must reject incomplete inputs.
 - **REQ-006 — Preserve paired uncertainty.** Compute paired win-indicator
   and final-margin differences, left minus right; draws are not wins. Report
   win-rate effects in percentage points and margin effects in objective
@@ -107,10 +114,10 @@ Use existing campaign record shapes at the input boundary.
 
 | Operation | Inputs | Outputs |
 | --- | --- | --- |
-| Training diagnostics | Run ID, validated training record, positive episode window | Per-episode metrics and end orders, per-run summary and aligned rolling series; no points for an undersized window and no mean for zero completed episodes |
+| Training diagnostics | Run ID, validated training record, positive episode window | Per-episode metrics and end orders, per-run summary and aligned rolling series; missing unrecorded returns, no points for an undersized window and no mean for zero completed episodes |
 | Validation display | Run metadata and verified freeze with `validation_ranking` | Candidate identity and step, opponent statistics, mean margin and selected flag based on full checkpoint identity |
 | Held-out and objective summaries | Explicit groups of game rows and scheduled counts; objective coordinates and horizon for objective summaries | Per-group outcome and objective statistics, including counts and absent means; enough numeric data for existing plots and tables |
-| Paired comparison | Explicit left/right groups, declared seeds and comparable evaluation metadata from the saved plans and game rows | Per-seed pairs or effects, model and game-seed counts, per-model means, overall estimates, intervals and model-seed ranges |
+| Paired comparison | Explicit left/right groups, declared seeds, recorded checkpoint steps and artifact identities, and comparable evaluation metadata from the saved plans and game rows | Per-seed pairs or effects, model and game-seed counts, per-model means, overall estimates, intervals and model-seed ranges |
 
 Use run IDs or explicit metadata to retain arm, model seed and recorded
 checkpoint step. Never parse them from display labels. Allow callers to request
@@ -122,16 +129,21 @@ held-out inputs distinct; accepting a recorded step does not evaluate it.
 ## 5. Acceptance Criteria
 
 - **AC-001:** Known format 1 and format 2 fixtures yield the expected reward
-  sums, rolling x/y values and empty-window behavior. Validation displays
-  the frozen identity even in a tie; held-out summaries count draws and
-  cutoffs separately from losses.
+  sums, rolling x/y values and empty-window behavior. A valid unversioned
+  terminal-only fixture without reward records yields the expected non-reward
+  diagnostics and missing return metrics. Validation displays the frozen
+  identity even in a tie; held-out summaries count draws and cutoffs
+  separately from losses.
 - **AC-002:** Early-ending game fixtures produce smaller later-cycle sample
   counts and separate terminal statistics. Malformed sample boundaries or
-  occupation vectors are rejected.
+  occupation vectors, out-of-horizon ending turns and out-of-horizon sample
+  cycles are rejected.
 - **AC-003:** Known paired fixtures work with different arm names, model seeds
-  and checkpoint steps. Shuffling records leaves estimates and intervals
-  unchanged. Empty, duplicate, incomplete or incompatible inputs fail before
-  an estimate is reported.
+  and checkpoint identities, including different valid identities across
+  sides and model seeds. Shuffling records leaves estimates and intervals
+  unchanged. Empty, duplicate, incomplete or incompatible inputs, including
+  mixed checkpoint steps or artifact identities within a single side's
+  replicate, fail before an estimate is reported.
 - **AC-004:** Fresh-kernel load-only runs before and after the refactor read the
   actual saved pilot: nine training runs, nine freezes, 432 validation games
   and 576 held-out games. Verify equivalent tables, plot data, labels and
@@ -139,16 +151,26 @@ held-out inputs distinct; accepting a recorded step does not evaluate it.
   floating-point roundoff. Verify eight pilot wins versus 32 benchmark wins
   in the matched records. Guard against campaign invocations, training and
   game play, and verify that neither the pilot nor the archive changes. An
-  absent pilot still displays the benchmark and omits pilot results.
+  absent pilot still displays the benchmark and omits pilot results. In a
+  partially completed experiment with valid saved stages and wholly absent
+  pending stages across runs, load-only mode displays the available training,
+  validation and held-out diagnostics, and explains which comparisons it
+  omits for missing evidence. Existing incomplete or inconsistent stage
+  records still fail the Increment 01 evidence checks.
 
 ## 6. Test Automation Strategy
 
-Add focused Python unit tests with small in-memory datasets. Test mismatched
+Add and update Python unit tests with small fixtures for AC-001–AC-003 and
+the partial-experiment behavior in AC-004. Cover legacy records without
+rewards, mixed checkpoint steps and same-step mixed artifacts within a
+replicate, and out-of-horizon ending turns and sample cycles. Test mismatched
 scenario, seat, opponent, opening and cap independently, as well as missing or
-extra seeds, cutoffs and a regrouping by checkpoint step. Run
-`./server-side-checks.sh`. If shared campaign metric code changes, verify
-affected retained reports and replay contracts using the recorded revision and
-runtime for exact historical replay. Do not rerun the full pilot for testing.
+extra seeds, cutoffs and a regrouping by checkpoint step. Verify the
+partial-experiment notebook behavior in a fresh load-only kernel alongside
+the full saved-pilot regression. Run `./server-side-checks.sh`. If shared
+campaign metric code changes, verify affected retained reports and replay
+contracts using the recorded revision and runtime for exact historical replay.
+Do not rerun the full pilot for testing.
 
 ## 7. Rationale & Context
 
