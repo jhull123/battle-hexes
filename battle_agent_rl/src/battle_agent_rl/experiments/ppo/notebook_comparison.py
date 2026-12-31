@@ -171,3 +171,39 @@ def paired_comparison(left, right, *, model_seeds):
         "win": _paired_effect(pairs, "win", 100),
         "margin": _paired_effect(pairs, "margin", 1),
     }
+
+
+def fixed_replicates(design, fixed):
+    """Group verified fixed games by arm, recorded step and model seed."""
+    groups = {}
+    for (arm, model_seed), run_id in design.run_ids.items():
+        if run_id not in fixed:
+            continue
+        record = fixed[run_id]
+        by_step = {}
+        for game in record["games"]:
+            by_step.setdefault(game["step"], []).append(game)
+        for step, games in by_step.items():
+            groups.setdefault((arm, step), {})[model_seed] = HeldOutReplicate(
+                record["plan"], games,
+            )
+    return groups
+
+
+def weight_contrasts(design, groups):
+    """Report complete contrasts and identify missing replicates."""
+    results, pending = {}, {}
+    for contrast in design.contrasts:
+        sides = ((contrast.left_arm, contrast.left_step),
+                 (contrast.right_arm, contrast.right_step))
+        left, right = (groups.get(side, {}) for side in sides)
+        missing = [(arm, step, seed)
+                   for (arm, step), group in zip(sides, (left, right))
+                   for seed in design.model_seeds if seed not in group]
+        if missing:
+            pending[contrast] = missing
+        else:
+            results[contrast] = paired_comparison(
+                left, right, model_seeds=design.model_seeds,
+            )
+    return results, pending

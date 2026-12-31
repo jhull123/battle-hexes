@@ -477,6 +477,24 @@ core winner and the evaluated player's outcome. It returns `None` when the
 whole stage is absent and rejects incomplete or mismatched evidence. See the
 [fixed-checkpoint verification](../specs/ppo-notebooks/evidence/03-fixed-checkpoint-evaluation.md).
 
+### Objective-control weight comparison notebook
+
+Open [the weight-comparison notebook](notebooks/objective-control-weight-comparison.ipynb)
+in local JupyterLab or SageMaker Studio. Its default design trains weights
+`0`, `0.5`, `0.75` and `1.0` with three matched model seeds. It compares
+checkpoints at 8,192 and 16,384 accepted orders on fresh shared held-out
+seeds; the validation-selected results are reported separately.
+
+The configuration cell controls the experiment and its contrasts. Run All
+defaults to `load-only`. Select `run-or-load` to start or resume; it freezes
+every validation winner before either held-out evaluation and reuses verified
+stages. The notebook binds the clean source commit and deterministic campaign
+runtime in `experiment.json` before training. Keep that file with `configs/`
+and `runs/` in the experiment directory outside the checkout. The PPO kernel
+and storage setup are documented in the notebook. See the
+[bounded verification](../specs/ppo-notebooks/evidence/04-objective-control-weight-experiment.md)
+for what was tested; the full research experiment has not been run.
+
 ## Objective-security evaluation (increment 19 complete)
 
 The shared, read-only game metric lives in `battle_hexes_core.analysis`.

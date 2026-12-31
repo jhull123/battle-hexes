@@ -1,11 +1,10 @@
 """The predeclared Crossroads objective-control experiment."""
 
-import re
-
 from .curriculum_plan import (
     PROTOCOL as CURRICULUM_PROTOCOL,
     ComparisonPlan, crossroads_config, run_id,
 )
+from .runtime import pinned_runtime_binding
 
 
 WEIGHTS = {"terminal-only": 0.0, "half-weight": 0.5, "unit-weight": 1.0}
@@ -33,11 +32,6 @@ PROTOCOL = {
         "otherwise": "inconclusive",
     },
 }
-_RUNTIME_KEYS = (
-    "git_commit", "architecture", "versions", "dependencies", "torch_build",
-    "torch_threads", "torch_interop_threads", "torch_deterministic",
-    "environment",
-)
 
 
 def declared_configs():
@@ -59,17 +53,4 @@ class ShapingPlan(ComparisonPlan):
     def configs():
         return declared_configs()
 
-    @staticmethod
-    def runtime_binding(runtime):
-        if (not isinstance(runtime, dict)
-                or runtime.get("git_dirty") is not False
-                or not isinstance(runtime.get("git_commit"), str)
-                or not re.fullmatch(r"[0-9a-f]{40}", runtime["git_commit"])):
-            raise ValueError("A clean source commit binding is required")
-        if (not all(key in runtime for key in _RUNTIME_KEYS)
-                or runtime["architecture"] != "x86_64"
-                or runtime["torch_threads"] != 1
-                or runtime["torch_interop_threads"] != 1
-                or runtime["torch_deterministic"] is not True):
-            raise ValueError("A pinned deterministic CPU runtime is required")
-        return {key: runtime[key] for key in _RUNTIME_KEYS}
+    runtime_binding = staticmethod(pinned_runtime_binding)

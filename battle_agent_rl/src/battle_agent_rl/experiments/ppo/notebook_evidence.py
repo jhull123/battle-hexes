@@ -6,7 +6,9 @@ from battle_agent_rl.ppo.artifacts import digest
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
 from .config import PPO, CampaignConfig
+from .fixed_checkpoints import FIXED_CHECKPOINTS, read_fixed_checkpoints
 from .metrics import matrix, summarize_games, verify_objective_samples
+from .runtime import require_runtime_binding
 from .store import SELECTED, CampaignRun, read_json
 from .training_evidence import check_checkpoint_resets, read_training
 from .validation_evidence import (
@@ -14,7 +16,7 @@ from .validation_evidence import (
 )
 
 
-def read_run(config, config_path, directory):
+def read_run(config, config_path, directory, *, steps=(), binding=None):
     """Return completed stages; only a wholly absent stage can be pending."""
     stage, source = "train", config_path
     try:
@@ -29,6 +31,10 @@ def read_run(config, config_path, directory):
 
         source = directory
         run = CampaignRun.open(directory, config_path)
+        plan = None
+        if binding is not None:
+            plan = read_json(directory / "plan.json")
+            require_runtime_binding(plan["runtime"], binding)
         training = read_training(run)
         for candidate in training["candidates"]:
             _, manifest = run.load_checkpoint(candidate, candidate["path"])
@@ -36,7 +42,7 @@ def read_run(config, config_path, directory):
         evidence = {"train": training}
 
         stage, source = "validate", directory / "validation"
-        freeze = _read_selection(run, training)
+        freeze = _read_selection(run, training, binding=binding)
         if freeze is not None:
             evidence["validate"] = freeze
 
@@ -46,7 +52,12 @@ def read_run(config, config_path, directory):
                 raise ValueError(
                     "Orphaned held-out evidence: missing validation and freeze"
                 )
-            evidence["held-out"] = _read_games(run, freeze)
+            evidence["held-out"] = _read_games(run, freeze, binding=binding)
+        if steps:
+            stage, source = FIXED_CHECKPOINTS, directory / FIXED_CHECKPOINTS
+            fixed = _read_fixed(run, source, freeze, steps, binding)
+            if fixed is not None:
+                evidence[stage] = dict(fixed, plan=plan)
         return evidence
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
         raise ValueError(
@@ -58,20 +69,34 @@ def _present(path):
     return path.exists() or path.is_symlink()
 
 
-def _read_selection(run, training):
+def _read_selection(run, training, *, binding=None):
     if not any(_present(run.root / name) for name in (
             "validation", "freeze.json", SELECTED)):
         return None
+    if binding is not None:
+        report = read_json(run.root / "validation/report.json")
+        require_runtime_binding(report["runtime"], binding)
     freeze = verify_validation_selection(run, training, require_binding=False)
     identity, _, manifest = run.frozen_checkpoint(training["candidates"])
     check_checkpoint_resets(identity, manifest, training)
     return freeze
 
 
-def _read_games(run, freeze):
+def _read_fixed(run, source, freeze, steps, binding):
+    if _present(source) and freeze is None:
+        raise ValueError("Orphaned fixed checkpoints: missing freeze")
+    fixed = read_fixed_checkpoints(run, steps=steps)
+    if fixed is not None:
+        require_runtime_binding(fixed["evaluation"]["runtime"], binding)
+    return fixed
+
+
+def _read_games(run, freeze, *, binding=None):
     directory = run.root / "held-out"
     report = read_json(directory / "report.json")
     started = read_json(directory / "started.json")
+    if binding is not None:
+        require_runtime_binding(started["runtime"], binding)
     games = read_json(directory / "games.json")
     identity = freeze["checkpoint"]
     metadata = {
@@ -121,16 +146,34 @@ def verify_openings(evidence, configs):
         config = configs[run_id]
         if config.learner_seat == 0:
             continue
-        for game in stages.get("held-out", ()):
-            seed = game["seed"]
-            key = (config.scenario_sha256,
-                   config.opponent_schedule.scripted_opening, seed)
-            opening_record = game.get("opening")
-            opening = (opening_record.get("first_seat")
-                       if isinstance(opening_record, dict) else None)
-            if (not isinstance(opening, dict)
-                    or openings.setdefault(key, opening) != opening):
-                raise ValueError(
-                    f"{run_id} held-out: Airborne opening mismatch "
-                    f"on seed {seed}"
-                )
+        for stage, games in (
+                ("held-out", stages.get("held-out", ())),
+                (FIXED_CHECKPOINTS, stages.get(FIXED_CHECKPOINTS, {}).get(
+                    "games", ()))):
+            for game in games:
+                seed = game["seed"]
+                key = (config.scenario_sha256,
+                       config.opponent_schedule.scripted_opening, seed)
+                opening_record = game.get("opening")
+                opening = (opening_record.get("first_seat")
+                           if isinstance(opening_record, dict) else None)
+                if (not isinstance(opening, dict)
+                        or openings.setdefault(key, opening) != opening):
+                    raise ValueError(
+                        f"{run_id} {stage}: Airborne opening mismatch "
+                        f"on seed {seed}"
+                    )
+
+
+def verify_initial_weights(evidence, configs):
+    """Require identical initial policies across arms of a model seed."""
+    initial = {}
+    for name, stages in evidence.items():
+        if "train" not in stages:
+            continue
+        seed = configs[name].model_seed
+        identity = stages["train"]["initial_policy_sha256"]
+        if initial.setdefault(seed, identity) != identity:
+            raise ValueError(
+                f"{name} train: initial weights differ for seed {seed}"
+            )

@@ -186,7 +186,18 @@ existing selection/replay behavior.
 
 ## 04 — Prepare the next objective-control weight experiment
 
-**Status:** Planned.
+**Status:** Complete.
+
+**Specification:** [04 — Objective-control weight experiment](04-objective-control-weight-experiment.md).
+
+**Delivered:** The [weight-comparison notebook](../../battle_agent_rl/notebooks/objective-control-weight-comparison.ipynb)
+derives its runs and paired contrasts from one configuration cell. It binds
+the campaign source and runtime before training and keeps fixed and
+validation-selected held-out results separate.
+
+**Evidence:** [Full design inspection, bounded notebook smoke and load-only checks](evidence/04-objective-control-weight-experiment.md).
+The smoke completed six runs and regenerated their results from saved evidence;
+the full research workload was not launched.
 
 **Objective:** Prepare an experiment to test whether objective-control
 shaping improves on terminal-only training, whether weight 0.75 improves on
