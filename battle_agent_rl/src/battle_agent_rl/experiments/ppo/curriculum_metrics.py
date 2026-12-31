@@ -59,7 +59,7 @@ def objective_series(games, *, horizon=None):
     return result
 
 
-def _check_samples(row, objective_count):
+def verify_objective_samples(row, objective_count):
     samples = row["objective_control"]
     if any(len(s["airborne_control"]) != objective_count
            or any(type(bit) is not int or bit not in (0, 1)
@@ -162,7 +162,7 @@ def _report(rows, seeds, model_seeds, objective_count, training, policies,
                                     policies, 1)
     for row in rows:
         if row["scores_final"]:
-            _check_samples(row, objective_count)
+            verify_objective_samples(row, objective_count)
     games_by_policy = defaultdict(list)
     for row in rows:
         games_by_policy[row["policy_id"]].append(row)

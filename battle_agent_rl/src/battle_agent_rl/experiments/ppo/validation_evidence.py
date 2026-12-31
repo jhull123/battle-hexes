@@ -23,16 +23,20 @@ def validation_binding(directory, candidates):
     }
 
 
-def verify_validation_selection(run, training):
-    """Recompute the ranking before accepting a frozen winner for play."""
+def verify_validation_selection(run, training, *, require_binding=True):
+    """Recompute the ranking and return the verified scripted selection."""
     directory = run.root / "validation"
     freeze = read_json(run.root / "freeze.json")
     candidates = training["candidates"]
-    if freeze.get("validation_evidence") != validation_binding(
-            directory, candidates):
-        raise ValueError("Freeze does not bind retained validation records")
+    if require_binding or "validation_evidence" in freeze:
+        if freeze.get("validation_evidence") != validation_binding(
+                directory, candidates):
+            raise ValueError(
+                "Freeze does not bind retained validation records"
+            )
     report = read_json(directory / "report.json")
-    if report["plan_sha256"] != run.plan_sha256:
+    if (report["plan_sha256"] != run.plan_sha256
+            or freeze["plan_sha256"] != run.plan_sha256):
         raise ValueError("Validation report differs from the campaign plan")
     results = [_retained_result(run, directory, identity, training)
                for identity in candidates]
@@ -41,6 +45,7 @@ def verify_validation_selection(run, training):
         raise ValueError("Stored ranking differs from retained games")
     if freeze["checkpoint"] != ranking[0]["checkpoint"]:
         raise ValueError("Frozen checkpoint did not win validation")
+    return freeze
 
 
 def _retained_result(run, directory, identity, training):
@@ -51,16 +56,21 @@ def _retained_result(run, directory, identity, training):
         raise ValueError("Invalid validation candidate result")
     rows = result["games"]
     for row in rows:
-        if (type(row["seed"]) is not int
-                or row["checkpoint_sha256"] != identity["checkpoint_sha256"]
-                or row["evaluated_seat"] != run.config.learner_seat
-                or row["cycle_limit"] != run.task.spec.turn_limit
-                or row["cutoff_reason"] is not None
-                or row["scores_final"] is not True
-                or not isinstance(row["scores"], list)
-                or len(row["scores"]) != 2
-                or any(type(score) is not int for score in row["scores"])):
-            raise ValueError("Invalid validation game identity or final score")
+        verify_game_identity(run, row, identity, "validation")
     return validation_result(
         identity, rows, run.config.validation_seeds, (SCRIPTED_LIVE,),
     )
+
+
+def verify_game_identity(run, row, identity, stage):
+    """Check the binding and final score of a retained uncapped game."""
+    if (type(row["seed"]) is not int
+            or row["checkpoint_sha256"] != identity["checkpoint_sha256"]
+            or row["evaluated_seat"] != run.config.learner_seat
+            or row["cycle_limit"] != run.task.spec.turn_limit
+            or row["cutoff_reason"] is not None
+            or row["scores_final"] is not True
+            or not isinstance(row["scores"], list)
+            or len(row["scores"]) != 2
+            or any(type(score) is not int for score in row["scores"])):
+        raise ValueError(f"Invalid {stage} game identity or final score")
