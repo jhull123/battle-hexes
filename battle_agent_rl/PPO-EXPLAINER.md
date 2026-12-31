@@ -440,7 +440,9 @@ still use the 09c checkpoint.
 The [objective-control pilot notebook](PPO.md#objective-control-pilot-notebook)
 lets you reopen a shorter training experiment and see the same plots and
 comparisons from its saved records. Load-only mode checks those records
-without training a model or playing any games.
+without training a model or playing any games. If some runs are still
+pending, the notebook shows the results it has and explains which
+comparisons need more saved games.
 
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final

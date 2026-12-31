@@ -104,9 +104,19 @@ before closing the regression gate.
 
 ## 02 — Extract reusable experiment analysis
 
-**Status:** Planned.
+**Status:** Complete.
 
 **Specification:** [02 — Extract reusable experiment analysis](02-extract-reusable-experiment-analysis.md).
+
+**Delivered:** Shared training, validation, held-out and objective-control
+diagnostics, plus strict paired comparisons and game-seed bootstrap intervals.
+The pilot notebook keeps its plots and interpretation and reports available
+diagnostics when some stages are pending.
+
+**Evidence:** [Before/after notebook regression and campaign checks](evidence/02-reusable-experiment-analysis.md).
+Fresh load-only kernels reproduced all seven analysis cells for nine runs,
+nine freezes and 576 held-out games. The partial-pilot check displayed
+available results and explained omitted comparisons without running games.
 
 **Objective:** Reuse the notebook's data analysis across experiments
 without changing its numerical results or scientific claims.

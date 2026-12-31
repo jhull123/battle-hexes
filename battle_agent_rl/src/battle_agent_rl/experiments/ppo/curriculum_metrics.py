@@ -2,17 +2,15 @@
 
 from bisect import bisect_left
 from collections import Counter, defaultdict
-import random
 from statistics import mean
 
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
-from .config import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED
 from .curriculum_plan import (
-    ARMS, EPSILON_BUCKETS, INTERVAL_INDICES, SERVING, TACTICAL, run_id,
+    ARMS, EPSILON_BUCKETS, SERVING, TACTICAL, run_id,
 )
 from .metrics import (
-    match_points_twice, matrix, objective_margin, opening_mismatches,
-    summarize_games,
+    bootstrap, match_points_twice, matrix, objective_margin, objective_series,
+    opening_mismatches, summarize_games, verify_objective_samples,
 )
 
 
@@ -31,61 +29,6 @@ def training_buckets(episodes):
         if episode["outcome"] is not None:
             bucket["outcomes"][episode["outcome"]] += 1
     return buckets
-
-
-def objective_series(games, *, horizon=None):
-    groups = defaultdict(list)
-    for game in games:
-        for sample in game["objective_control"]:
-            key = (sample["boundary"], sample["cycle"])
-            groups[key].append(sample["airborne_control"])
-    if horizon is not None:
-        for cycle in range(1, horizon + 1):
-            groups.setdefault(("cycle_start", cycle), [])
-    result = []
-    for (boundary, cycle), controls in sorted(groups.items()):
-        rates = ([mean(bits) for bits in zip(*controls, strict=True)]
-                 if controls else None)
-        airborne = sum(rates) if rates is not None else None
-        sample = {
-            "boundary": boundary, "cycle": cycle, "games": len(controls),
-            "airborne_control_rate": rates,
-            "mean_objectives": [len(rates) - airborne, airborne]
-            if rates is not None else None,
-        }
-        if horizon is not None and boundary == "cycle_start":
-            sample["conditional_on"] = "reaching this cycle"
-        result.append(sample)
-    return result
-
-
-def verify_objective_samples(row, objective_count):
-    samples = row["objective_control"]
-    if any(len(s["airborne_control"]) != objective_count
-           or any(type(bit) is not int or bit not in (0, 1)
-                  for bit in s["airborne_control"]) for s in samples):
-        raise ValueError("Invalid objective occupation bits")
-    ending = row["ending_turn"]
-    boundaries = [(s["boundary"], s["cycle"]) for s in samples]
-    expected = [("cycle_start", cycle) for cycle in range(1, ending + 1)]
-    if row["scores_final"]:
-        expected.append(("terminal", ending))
-    if boundaries != expected:
-        raise ValueError("Objective samples do not match the reached cycles")
-
-
-def bootstrap(block_sums, scale):
-    """Resample sorted whole seed blocks, keeping integer replicate sums."""
-    seeds = sorted(block_sums)
-    rng = random.Random(BOOTSTRAP_SEED)
-    sums = sorted(sum(block_sums[seed] for seed in rng.choices(
-        seeds, k=len(seeds),
-    )) for _ in range(BOOTSTRAP_SAMPLES))
-    endpoints = [sums[index] for index in INTERVAL_INDICES]
-    denominator = scale * len(seeds)
-    return {"mean": sum(block_sums.values()) / denominator,
-            "interval_95": [value / denominator for value in endpoints],
-            "interval_sums": endpoints, "denominator": denominator}
 
 
 def verdict(interval_sums):

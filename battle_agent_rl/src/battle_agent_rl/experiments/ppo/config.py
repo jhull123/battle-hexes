@@ -26,6 +26,7 @@ HELD_OUT_POLICIES = (PPO, *CONTROLLER_IDS)
 RANDOM_SEED_DOMAIN = "battle-hexes:ppo-campaign:v1:evaluated-random"
 BOOTSTRAP_SEED = 0
 BOOTSTRAP_SAMPLES = 10_000
+BOOTSTRAP_INTERVAL_INDICES = (249, 9749)
 AUDIT_SEED_COUNT = 3
 ALGORITHM = {
     "learning_rate": 0.0003, "gamma": DEFAULT_GAMMA, "gae_lambda": 0.95,
@@ -49,7 +50,7 @@ PROTOCOL = {
         "random_evaluated_seat": f"SHA-256 {RANDOM_SEED_DOMAIN}:<seed>:<seat>",
     },
     "bootstrap": {"seed": BOOTSTRAP_SEED, "samples": BOOTSTRAP_SAMPLES,
-                  "interval_indices": [249, 9749]},
+                  "interval_indices": list(BOOTSTRAP_INTERVAL_INDICES)},
     "audit_seed_count": AUDIT_SEED_COUNT,
 }
 CURRICULUM_PROTOCOL = {
