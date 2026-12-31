@@ -10,8 +10,9 @@ from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 from .config import PPO
 from .curriculum_evaluation import EvaluatedPolicy, play_comparison_game
 from .fixed_checkpoint_evidence import (
-    evaluation_metadata, summarize_fixed_games, verify_runtime,
+    evaluation_metadata, summarize_fixed_games,
 )
+from .runtime import verify_runtime_record
 from .store import non_serving_path, read_json, write_once
 from .training_evidence import (
     check_checkpoint_resets, load_candidate, read_training,
@@ -24,7 +25,7 @@ FIXED_CHECKPOINTS = "fixed-checkpoints"
 def evaluate_fixed_checkpoints(run, runtime, *, steps):
     """Evaluate recorded steps against scripted play and publish once."""
     with _stage_context(run) as directory:
-        verify_runtime(runtime)
+        verify_runtime_record(runtime)
         training, metadata = _request(run, steps)
         started = dict(metadata, runtime=runtime)
         policies = _preflight(run, metadata["checkpoints"], training)
@@ -51,7 +52,7 @@ def read_fixed_checkpoints(run, *, steps):
             directory / "started.json", report["started_sha256"],
         )
         runtime = started["runtime"]
-        verify_runtime(runtime)
+        verify_runtime_record(runtime)
         if started != dict(metadata, runtime=runtime):
             raise ValueError("Evaluation metadata differs from the request")
         games = _read_bound(directory / "games.json", report["games_sha256"])

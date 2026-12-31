@@ -471,8 +471,10 @@ before either held-out evaluation.
 Call `read_fixed_checkpoints(run, steps=[8192, 16384])` from
 `battle_agent_rl.experiments.ppo.fixed_checkpoints` with an opened `CampaignRun`
 to verify and load saved evaluation metadata, game rows and summaries without
-playing any games. It returns `None` when the whole stage is absent and rejects
-incomplete or mismatched evidence. See the
+playing any games. The reader checks runtime provenance, first-seat opening
+events when the scripted opponent opens, and agreement between the recorded
+core winner and the evaluated player's outcome. It returns `None` when the
+whole stage is absent and rejects incomplete or mismatched evidence. See the
 [fixed-checkpoint verification](../specs/ppo-notebooks/evidence/03-fixed-checkpoint-evaluation.md).
 
 ## Objective-security evaluation (increment 19 complete)

@@ -1,14 +1,42 @@
 """Validate fixed-checkpoint evaluation metadata and complete game matrices."""
 
 import json
+from typing import Literal
 
+from pydantic import TypeAdapter
+from typing_extensions import TypedDict
+
+from battle_hexes_core.combat.combat_event import CombatEvent
+from battle_hexes_core.defensivefire.defensive_fire_event import (
+    DefensiveFireEvent,
+)
+from battle_hexes_core.game.reinforcement import ReinforcementArrivalEvent
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
+from battle_agent_rl.ppo.scenario_task import SCENARIO_PLAYER_NAMES
 
 from .config import PPO
 from .metrics import (
     matrix, opening_mismatches, summarize_games, verify_objective_samples,
 )
 from .validation_evidence import verify_game_identity
+
+
+class _OpeningOrder(TypedDict):
+    role: Literal["opponent"]
+    turn_number: int
+    action: int
+    unit_id: str
+    path: tuple[tuple[int, int], ...]
+
+
+class _OpeningEvents(TypedDict):
+    orders: list[_OpeningOrder]
+    defensive_fire: list[DefensiveFireEvent]
+    combats: list[CombatEvent]
+    reinforcements: list[ReinforcementArrivalEvent]
+
+
+_OPENING_EVENTS = TypeAdapter(_OpeningEvents)
 
 
 def evaluation_metadata(run, training_sha256, candidates):
@@ -29,17 +57,6 @@ def evaluation_metadata(run, training_sha256, candidates):
         "seeds": list(run.config.held_out_seeds),
         "checkpoints": candidates,
     }
-
-
-def verify_runtime(runtime):
-    """Require evaluation provenance independently of the training runtime."""
-    if (not isinstance(runtime, dict)
-            or not isinstance(runtime.get("git_commit"), str)
-            or not runtime["git_commit"]
-            or type(runtime.get("git_dirty")) is not bool
-            or not isinstance(runtime.get("versions"), dict)
-            or not runtime["versions"]):
-        raise ValueError("Missing or invalid evaluation runtime provenance")
 
 
 def summarize_fixed_games(run, candidates, games):
@@ -86,6 +103,7 @@ def _verify_game(run, candidates, game):
                 or game.get("evaluated_policy") != PPO):
             raise ValueError("Game differs from its checkpoint identity")
         verify_game_identity(run, game, identity, "fixed-checkpoint")
+        _verify_outcome(run, game)
         verify_objective_samples(
             game, len(run.task.spec.objective_coords),
             horizon=run.task.spec.turn_limit,
@@ -96,16 +114,54 @@ def _verify_game(run, candidates, game):
         raise ValueError(f"Step {step}, seed {seed}: {error}") from error
 
 
+def _verify_outcome(run, game):
+    evaluated = run.config.learner_seat
+    seats = game.get("seats")
+    if (type(game["evaluated_seat"]) is not int
+            or not isinstance(seats, list)
+            or len(seats) != len(SCENARIO_PLAYER_NAMES)):
+        raise ValueError("Invalid campaign player identities")
+    for seat, name in enumerate(SCENARIO_PLAYER_NAMES):
+        factions = [f.name for f in run.task.scenario.factions
+                    if f.player == name]
+        player = seats[seat]
+        if (not isinstance(player, dict)
+                or type(player.get("seat")) is not int
+                or player["seat"] != seat or player.get("player") != name
+                or player.get("factions") != factions
+                or player.get("policy") !=
+                (PPO if seat == evaluated else SCRIPTED_LIVE)):
+            raise ValueError(
+                f"Invalid campaign player identity at seat {seat}"
+            )
+
+    outcomes = {
+        None: "draw",
+        SCENARIO_PLAYER_NAMES[evaluated]: "win",
+        SCENARIO_PLAYER_NAMES[1 - evaluated]: "loss",
+    }
+    winner = game["winner"]
+    if winner is not None and (
+        not isinstance(winner, str) or winner not in outcomes
+    ):
+        raise ValueError("Invalid core winner identity")
+    if game["outcome"] != outcomes[winner]:
+        raise ValueError("Recorded outcome disagrees with core winner")
+
+
 def _verify_first_seat_opening(run, opening, seed):
     first = opening.get("first_seat") if isinstance(opening, dict) else None
     if not isinstance(first, dict):
         raise ValueError("Missing or invalid first-seat opening")
-    for key in ("orders", "defensive_fire", "combats", "reinforcements"):
-        events = first.get(key)
-        if not isinstance(events, list) or any(
-            not isinstance(event, dict) for event in events
-        ):
-            raise ValueError(f"Invalid first-seat opening {key}")
+    try:
+        # The campaign serializes core event dataclasses (including tuples)
+        # as JSON. Validate that representation on both paths.
+        _OPENING_EVENTS.validate_json(json.dumps(first, allow_nan=False),
+                                      strict=True)
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            f"Invalid first-seat opening events: {error}"
+        ) from error
     scripted = first.get("scripted_opening")
     settings = run.config.opponent_schedule.scripted_opening.model_dump()
     if (not isinstance(scripted, dict)
@@ -113,14 +169,17 @@ def _verify_first_seat_opening(run, opening, seed):
             or type(scripted.get("seat")) is not int or scripted["seat"] != 0
             or type(scripted.get("seed")) is not int
             or scripted["seed"] != seed
+            or type(scripted.get("balanced_probability")) not in (int, float)
             or any(scripted.get(key) != value
                    for key, value in settings.items())):
         raise ValueError("Invalid first-seat scripted opening settings")
     assignments = scripted.get("assignments")
     objectives = run.task.spec.objective_coords
     if not isinstance(assignments, dict) or any(
-        not isinstance(coords, (list, tuple))
+        unit not in run.task.spec.opponent_ids
+        or not isinstance(coords, (list, tuple))
         or any(type(coord) is not int for coord in coords)
-        or tuple(coords) not in objectives for coords in assignments.values()
+        or tuple(coords) not in objectives
+        for unit, coords in assignments.items()
     ):
         raise ValueError("Invalid first-seat opening assignments")

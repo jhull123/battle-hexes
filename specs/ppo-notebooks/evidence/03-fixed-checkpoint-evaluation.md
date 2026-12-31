@@ -78,3 +78,25 @@ objective diagnostics from their 576 retained games without game play.
 `./server-side-checks.sh` passed: 235 core, 602 agent and 326 API tests, with
 11 DynamoDB integration skips. The scenario inspection checks and Flake8,
 Ruff and Pylint also passed.
+
+### PR #456 review follow-up
+
+Publication and read-back now validate the campaign runtime record, nested
+first-seat opening events, and the recorded outcome against the core winner
+and scenario player identities. The 58 focused tests passed, including
+single-checkpoint rejection cases and valid win, loss, and draw records that
+use the core winner rather than inferring victory from scores. Training and
+evaluation can still record different source revisions and runtime versions.
+
+The four previously saved fixed-checkpoint games and all 576 saved pilot
+games passed the stricter game-record checks without replay. The selected
+checkpoint's two fixed-game rows still matched its ordinary held-out rows
+exactly. The nine pilot runtime records and the Increment 09c evaluation
+runtime record passed the provenance checks. Increment 09c's retained
+validation games reproduced all four ranks and the step-2,048 winner. Its
+768 held-out games reproduced the stored metrics; all 36 audit games replayed
+exactly. The saved audit traces also verified nested defensive-fire, combat
+and reinforcement record shapes.
+
+`./server-side-checks.sh` passed: 235 core, 637 agent and 326 API tests, with
+11 DynamoDB integration skips. The inspection and lint checks also passed.
