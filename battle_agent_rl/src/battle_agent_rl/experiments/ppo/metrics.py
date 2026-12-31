@@ -1,11 +1,13 @@
-"""Validation ranking and held-out seed-paired statistics."""
+"""Validation ranking and held-out game and seed-paired statistics."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from itertools import product
 import random
 from statistics import mean
 
-from .config import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED, PPO
+from .config import (
+    BOOTSTRAP_INTERVAL_INDICES, BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED, PPO,
+)
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
 
@@ -32,6 +34,20 @@ def matrix(rows, seeds, opponents, policies, *, policy_key="evaluated_policy"):
 
 def objective_margin(row):
     return row["scores"][0] - row["scores"][1]
+
+
+def verify_final_score(row):
+    """Check the recorded final score of a completed campaign matchup."""
+    seed = row["seed"]
+    if row.get("scores_final") is not True:
+        raise ValueError(
+            f"Expected a completed final game on game seed {seed}"
+        )
+    scores = row.get("scores")
+    if ("cutoff_reason" not in row or row["cutoff_reason"] is not None
+            or not isinstance(scores, list) or len(scores) != 2
+            or any(type(score) is not int for score in scores)):
+        raise ValueError(f"Invalid final score record on game seed {seed}")
 
 
 def match_points_twice(row):
@@ -97,6 +113,72 @@ def summarize_games(rows, scheduled):
     }
 
 
+def objective_series(games, *, horizon=None):
+    groups = defaultdict(list)
+    for game in games:
+        for sample in game["objective_control"]:
+            key = (sample["boundary"], sample["cycle"])
+            groups[key].append(sample["airborne_control"])
+    if horizon is not None:
+        for cycle in range(1, horizon + 1):
+            groups.setdefault(("cycle_start", cycle), [])
+    result = []
+    for (boundary, cycle), controls in sorted(groups.items()):
+        rates = ([mean(bits) for bits in zip(*controls, strict=True)]
+                 if controls else None)
+        airborne = sum(rates) if rates is not None else None
+        sample = {
+            "boundary": boundary, "cycle": cycle, "games": len(controls),
+            "airborne_control_rate": rates,
+            "mean_objectives": [len(rates) - airborne, airborne]
+            if rates is not None else None,
+        }
+        if horizon is not None and boundary == "cycle_start":
+            sample["conditional_on"] = "reaching this cycle"
+        result.append(sample)
+    return result
+
+
+def verify_objective_samples(row, objective_count):
+    samples = row["objective_control"]
+    if any(len(s["airborne_control"]) != objective_count
+           or any(type(bit) is not int or bit not in (0, 1)
+                  for bit in s["airborne_control"]) for s in samples):
+        raise ValueError("Invalid objective occupation bits")
+    ending = row["ending_turn"]
+    boundaries = [(s["boundary"], s["cycle"]) for s in samples]
+    last_cycle = ending
+    if not row["scores_final"]:
+        # The environment wraps before checking the limit and stops before
+        # sampling the next cycle start.
+        limit = row.get("cycle_limit")
+        if type(limit) is not int or limit < 1 or ending != limit + 1:
+            raise ValueError("Objective cutoff does not match the cycle limit")
+        last_cycle = limit
+    expected = [("cycle_start", cycle) for cycle in range(1, last_cycle + 1)]
+    if row["scores_final"]:
+        expected.append(("terminal", ending))
+    if boundaries != expected:
+        raise ValueError("Objective samples do not match the reached cycles")
+
+
+def bootstrap(block_sums, scale):
+    """Resample sorted whole seed blocks, keeping integer replicate sums."""
+    seeds = sorted(block_sums)
+    rng = random.Random(BOOTSTRAP_SEED)
+    sums = sorted(sum(block_sums[seed] for seed in rng.choices(
+        seeds, k=len(seeds),
+    )) for _ in range(BOOTSTRAP_SAMPLES))
+    endpoints = [sums[index] for index in BOOTSTRAP_INTERVAL_INDICES]
+    denominator = scale * len(seeds)
+    return {
+        "mean": sum(block_sums.values()) / denominator,
+        "interval_95": [value / denominator for value in endpoints],
+        "interval_sums": endpoints,
+        "denominator": denominator,
+    }
+
+
 def paired_difference(ppo, baseline):
     seeds = sorted(s for s in ppo.keys() & baseline.keys()
                    if ppo[s]["scores_final"] and baseline[s]["scores_final"])
@@ -118,7 +200,8 @@ def paired_difference(ppo, baseline):
             replicate.sort()
             result[names[i]] = {
                 "mean": mean(d[i] for d in differences),
-                "interval_95": [replicate[249], replicate[9749]],
+                "interval_95": [replicate[j]
+                                for j in BOOTSTRAP_INTERVAL_INDICES],
             }
     return {"paired_seeds": seeds, "paired_count": len(seeds), **result}
 

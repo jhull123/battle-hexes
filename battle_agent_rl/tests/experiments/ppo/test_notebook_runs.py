@@ -6,6 +6,9 @@ from shutil import copy2, copytree
 import pytest
 
 from battle_agent_rl.experiments.ppo import notebook_runs
+from battle_agent_rl.experiments.ppo.notebook_analysis import (
+    held_out_diagnostics, training_diagnostics, validation_diagnostics,
+)
 from battle_agent_rl.experiments.ppo.notebook_runs import NotebookCampaigns
 from battle_agent_rl.experiments.ppo.store import read_json
 from battle_agent_rl.ppo.artifacts import digest, write_json
@@ -82,6 +85,33 @@ def test_reuses_completed_evidence_in_both_modes(smoke, forbid_campaign):
         assert loaded.keys() == configs.keys()
         assert pilot.run_stage(stage) == loaded
     assert _snapshot(root) == before
+
+
+def test_load_only_analyzes_available_stages_across_runs(
+        smoke, tmp_path, forbid_campaign):
+    configs, _, _ = _copy_run(smoke, tmp_path, training_only=True)
+    source, saved_configs = smoke
+    copy2(source / "configs/security.json", tmp_path / "configs/security.json")
+    copytree(source / "runs/security", tmp_path / "runs/security")
+    configs.update(security=saved_configs["security"],
+                   pending=configs["terminal"])
+    runs = NotebookCampaigns(ROOT, tmp_path, configs, mode="load-only")
+    before = _snapshot(tmp_path)
+
+    training, selections, games = [runs.run_stage(stage) for stage in STAGES]
+    assert training.keys() == {"terminal", "security"}
+    diagnostics = {name: training_diagnostics(record, window=2)
+                   for name, record in training.items()}
+    assert all(result["candidate_steps"] == [16, 32]
+               for result in diagnostics.values())
+    assert selections.keys() == games.keys() == {"security"}
+    rows = validation_diagnostics(selections, opponent="scripted-live")
+    assert [row["run_id"] for row in rows] == ["security", "security"]
+    assert sum(row["selected"] for row in rows) == 1
+    assert held_out_diagnostics(games, scheduled={"security": 2})[
+        "security"
+    ]["completed"] == 2
+    assert _snapshot(tmp_path) == before
 
 
 def test_orphaned_held_out_fails_before_any_work(

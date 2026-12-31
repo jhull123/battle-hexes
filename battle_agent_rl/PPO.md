@@ -444,6 +444,13 @@ of the notebook to start Jupyter in `load-only` mode. That mode verifies saved
 checkpoint artifacts and evidence without invoking campaign stages or playing
 games. See the [notebook infrastructure verification](../specs/ppo-notebooks/evidence/01-notebook-infrastructure.md).
 
+Sections 6–11 use shared, read-only training, validation, held-out and
+paired-comparison helpers. In load-only mode a partly complete pilot still
+shows diagnostics for saved stages and explains why comparisons with missing
+results are omitted. See the
+[analysis regression](../specs/ppo-notebooks/evidence/02-reusable-experiment-analysis.md)
+for the full and partial pilot checks.
+
 ## Objective-security evaluation (increment 19 complete)
 
 The shared, read-only game metric lives in `battle_hexes_core.analysis`.

@@ -6,8 +6,7 @@ from battle_agent_rl.ppo.artifacts import digest
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
 from .config import PPO, CampaignConfig
-from .curriculum_metrics import verify_objective_samples
-from .metrics import matrix, summarize_games
+from .metrics import matrix, summarize_games, verify_objective_samples
 from .store import SELECTED, CampaignRun, read_json
 from .training_evidence import check_checkpoint_resets, read_training
 from .validation_evidence import (

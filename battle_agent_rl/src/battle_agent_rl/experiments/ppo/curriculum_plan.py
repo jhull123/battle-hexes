@@ -6,7 +6,10 @@ from pathlib import Path
 from battle_agent_rl.ppo.artifacts import digest, write_json
 from battle_agent_rl.ppo.crossroads_artifact import CAMPAIGN_DIR
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
-from .config import AUDIT_SEED_COUNT, BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED
+from .config import (
+    AUDIT_SEED_COUNT, BOOTSTRAP_INTERVAL_INDICES, BOOTSTRAP_SAMPLES,
+    BOOTSTRAP_SEED,
+)
 from .store import CampaignRun, non_serving_path, read_json
 
 
@@ -27,7 +30,7 @@ REFERENCE = {
     "policy_sha256":
         "3b3437e82e88d66466b6f274dde9ab4372130448056bcd15f2dd3b318e2be24f",
 }
-INTERVAL_INDICES = (249, 9749)
+INTERVAL_INDICES = BOOTSTRAP_INTERVAL_INDICES
 EPSILON_BUCKETS = (0, 0.25, 0.5, 0.75, 1)
 PROTOCOL = {
     "version": 1,
