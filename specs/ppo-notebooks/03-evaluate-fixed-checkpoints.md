@@ -64,8 +64,13 @@ remain unchanged.
   provenance before playing. Require exactly one core-completed game per
   requested step and seed, with the expected artifact and evaluation
   settings. Reject missing, extra, duplicate or cutoff games and invalid
-  scores or objective samples. When the scripted opponent opens, its
-  recorded first-seat opening must match across checkpoints for each seed.
+   scores or objective samples. When publishing and reading evidence, reuse
+   Increment 02's objective-sample validation, including its requirement that
+   the ending turn and every sample cycle be integers from `1` through the
+   scenario horizon, inclusive. On both paths, when the scripted opponent opens,
+   require a present, valid campaign first-seat opening record for every game,
+   even for a single checkpoint. These records must match across checkpoints
+   for each seed.
   Use existing campaign metrics for per-checkpoint summaries. Publish a
   successful report only after these checks pass. A failed or interrupted
   stage must never be usable as complete evidence.
@@ -73,7 +78,11 @@ remain unchanged.
   Python entry point that validates saved results against the current run,
   exact requested checkpoint set and plan. Check record bindings, artifact
   integrity, the full game matrix and the summaries recomputed from retained
-  rows. Return a pending result only if the whole stage is absent. Reject
+   rows. Return verified evaluation settings and provenance alongside those
+   rows and summaries so Increment 04 can assess comparability across runs.
+   Increment 04 owns cross-run compatibility checks. The evaluation source
+   revision and runtime are recorded separately from training and need not
+   match them. Return a pending result only if the whole stage is absent. Reject
   partial, mismatched or corrupt output with run and stage context. A matching
   completed stage can be reused via this reader without launching evaluation.
 
@@ -84,14 +93,15 @@ Add `fixed-checkpoints --config <campaign.json> --run-dir <directory>
 repeatable `--step`. This stage always uses the scripted-only matchup; existing
 `--scripted-only` and `--replay-audit` flags do not apply. Back the command with
 campaign Python code accessible without notebook imports. The reader accepts
-the opened campaign and expected steps, and returns verified game rows and
-summaries, or a distinct pending result. Concrete Python names are an
-implementation choice.
+the opened campaign and expected steps, and returns the verified evaluation
+metadata and provenance from `started.json` alongside game rows and summaries,
+or a distinct pending result. Concrete Python names are an implementation
+choice.
 
 | Record in `fixed-checkpoints/` | Required contents |
 | --- | --- |
-| `started.json` | Evidence format version; plan and training-record digests; scenario identity/digest, evaluated seat, horizon, opponent and opening settings; ordered held-out seeds from the plan; full identities of requested candidates in ascending step order; evaluation runtime and source revision as captured by the campaign runtime recorder. |
-| `games.json` | One existing scripted evaluation row per step and seed, including `step`, `artifact`, `model_seed`, game seed, policy/seat and opening records, core ending and final scores, and cycle-start and terminal objective samples. Preserve the row shape used by Increment 02 analysis. |
+| `started.json` | Evidence format version; plan and training-record digests; scenario identity/digest, evaluated seat and policy, effective horizon, opponent policy, epsilon and opening settings; ordered held-out seeds from the plan; full identities of requested candidates in ascending step order; evaluation runtime and source revision as captured by the campaign runtime recorder. |
+| `games.json` | One existing scripted evaluation row per step and seed, including `step`, `artifact`, `model_seed`, game seed, policy/seat and opening records, core ending and final scores, and cycle-start and terminal objective samples. The ending turn and sample cycles are integers in `1..horizon`. `opening.first_seat` must contain a valid campaign opening record when the scripted opponent opens. Preserve the row shape used by Increment 02 analysis. |
 | `report.json` | On success, bindings to `started.json` and `games.json` by digest, plus per-checkpoint scheduled and completed counts, outcome counts and rates, and final score and margin summaries computed by campaign metrics. This is the completion record. |
 
 The execution entry point must claim a new destination exclusively and reject
@@ -115,17 +125,28 @@ evidence. Do not change the existing campaign plan, training, or freeze formats.
 - **AC-003:** Unknown or duplicate steps, incomplete training, or a missing,
   corrupt or mismatched requested artifact fail before any evaluation game,
   including when the bad artifact is for the second requested step.
-- **AC-004:** The reader accepts matching complete evidence without game play;
-  a missing stage returns pending. Interrupted output, altered metadata,
-  incorrect summaries, wrong or mixed identities, missing or extra seeds,
-  duplicates, cutoffs and differing scripted first-seat openings are rejected.
+- **AC-004:** The reader returns verified evaluation metadata and provenance,
+  game rows and summaries without game play, including when the training
+  revision and runtime differ from evaluation's. A missing stage returns
+  pending. Interrupted output, altered metadata, incorrect summaries, wrong
+  or mixed identities, missing or extra seeds, duplicates and cutoffs are rejected.
   A retry cannot overwrite existing output or expose a partial result as valid.
+- **AC-005:** Publishing and reading reject non-integer or out-of-horizon
+  ending turns and objective-sample cycles. Both reject missing or malformed
+  first-seat opening records when the scripted opponent opens, even with one
+  requested checkpoint, and mismatched openings across checkpoints for the
+  same seed.
 
 ## 6. Test Automation Strategy
 
 Add campaign unit tests with small fixtures for preflight, stage isolation and
-reader failures. Include supported historical reward formats where relevant to
-the reused checks. Use the pinned central processing unit (CPU) environment
+reader failures. Test both publication and reading with non-integer and
+out-of-horizon ending turns and sample cycles, missing or malformed openings
+for a single checkpoint, and mismatched openings across checkpoints. Test that
+the reader returns verified evaluation metadata and provenance without playing
+games when training used a different revision and runtime. Include supported
+historical reward formats where relevant to the reused checks.
+Use the pinned central processing unit (CPU) environment
 for the seeded smoke and existing replay coverage. Run
 `./server-side-checks.sh`; do not run the full Increment 04 experiment.
 
