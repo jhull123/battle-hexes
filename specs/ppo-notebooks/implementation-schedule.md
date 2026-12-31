@@ -148,6 +148,8 @@ Record the before/after regression evidence.
 
 **Status:** Planned.
 
+**Specification:** [03 — Evaluate explicitly chosen training checkpoints](03-evaluate-fixed-checkpoints.md).
+
 **Objective:** Measure the playing strength of specific recorded training
 checkpoints independently of validation-selected checkpoint evaluation.
 
