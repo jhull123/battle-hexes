@@ -451,6 +451,30 @@ results are omitted. See the
 [analysis regression](../specs/ppo-notebooks/evidence/02-reusable-experiment-analysis.md)
 for the full and partial pilot checks.
 
+### Fixed-checkpoint evaluation (PPO notebooks increment 03)
+
+Use the same campaign config and run directory as training. For a run with
+snapshots at 8,192 and 16,384 accepted orders:
+
+```sh
+python -m battle_agent_rl.experiments.ppo.cli fixed-checkpoints \
+  --config "$config" --run-dir "$run" --step 8192 --step 16384
+```
+
+Each requested snapshot plays the campaign's held-out seeds against live
+scripted play at epsilon zero. Results are written once to `fixed-checkpoints/`.
+The command reads the original candidate archives; the validation winner and
+its held-out results are separate. If an experiment uses both kinds of
+evaluation, record the requested steps and freeze the validation selections
+before either held-out evaluation.
+
+Call `read_fixed_checkpoints(run, steps=[8192, 16384])` from
+`battle_agent_rl.experiments.ppo.fixed_checkpoints` with an opened `CampaignRun`
+to verify and load saved evaluation metadata, game rows and summaries without
+playing any games. It returns `None` when the whole stage is absent and rejects
+incomplete or mismatched evidence. See the
+[fixed-checkpoint verification](../specs/ppo-notebooks/evidence/03-fixed-checkpoint-evaluation.md).
+
 ## Objective-security evaluation (increment 19 complete)
 
 The shared, read-only game metric lives in `battle_hexes_core.analysis`.

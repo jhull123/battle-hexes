@@ -139,13 +139,21 @@ def objective_series(games, *, horizon=None):
     return result
 
 
-def verify_objective_samples(row, objective_count):
+def verify_objective_samples(row, objective_count, *, horizon=None):
     samples = row["objective_control"]
+    ending = row["ending_turn"]
+    if horizon is not None:
+        cycles = [ending, *(sample["cycle"] for sample in samples)]
+        if any(type(cycle) is not int or not 1 <= cycle <= horizon
+               for cycle in cycles):
+            raise ValueError(
+                f"Objective ending or sample outside scenario horizon on "
+                f"game seed {row['seed']}"
+            )
     if any(len(s["airborne_control"]) != objective_count
            or any(type(bit) is not int or bit not in (0, 1)
                   for bit in s["airborne_control"]) for s in samples):
         raise ValueError("Invalid objective occupation bits")
-    ending = row["ending_turn"]
     boundaries = [(s["boundary"], s["cycle"]) for s in samples]
     last_cycle = ending
     if not row["scores_final"]:

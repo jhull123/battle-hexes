@@ -15,7 +15,9 @@ from .metrics import (
 )
 from .report import held_out_text
 from .store import SELECTED
-from .training_evidence import check_checkpoint_resets, read_training
+from .training_evidence import (
+    check_checkpoint_resets, load_candidate, read_training,
+)
 from .validation_evidence import candidate_results_path, validation_binding
 from battle_agent_rl.ppo.scenario_policy import ScenarioPolicy
 
@@ -46,14 +48,8 @@ def _evaluate(run, model, identity, seeds, opponents, policies, *,
 
 def preflight_validation(run, training):
     # Complete preflight for every loaded archive before any game starts.
-    return [_load_candidate(run, identity, training)
+    return [(identity, load_candidate(run, identity, training))
             for identity in training["candidates"]]
-
-
-def _load_candidate(run, identity, training):
-    model, manifest = run.load_checkpoint(identity, identity["path"])
-    check_checkpoint_resets(identity, manifest, training)
-    return identity, model
 
 
 def validate_campaign(run, runtime, *, opponents=VALIDATION_OPPONENTS):

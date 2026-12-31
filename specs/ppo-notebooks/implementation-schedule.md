@@ -146,9 +146,17 @@ Record the before/after regression evidence.
 
 ## 03 — Evaluate explicitly chosen training checkpoints
 
-**Status:** Planned.
+**Status:** Complete.
 
 **Specification:** [03 — Evaluate explicitly chosen training checkpoints](03-evaluate-fixed-checkpoints.md).
+
+**Delivered:** The `fixed-checkpoints` campaign stage evaluates recorded
+steps against fully scripted play on matched held-out seeds. A read-only
+interface verifies and returns the separate results and evaluation provenance.
+
+**Evidence:** [Seeded CPU campaign and replay checks](evidence/03-fixed-checkpoint-evaluation.md).
+Both requested checkpoints completed both seeds. The winner's fixed and
+ordinary held-out records matched exactly, and the retained audit replayed.
 
 **Objective:** Measure the playing strength of specific recorded training
 checkpoints independently of validation-selected checkpoint evaluation.
