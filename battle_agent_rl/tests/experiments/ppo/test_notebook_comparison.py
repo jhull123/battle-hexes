@@ -34,7 +34,7 @@ def _replicate(arm, model_seed, step, outcomes):
          "policy_id": checkpoint, "opponent_policy": "scripted-live",
          "evaluated_seat": 1, "cycle_limit": 8,
          "opening": {"first_seat": {"orders": [seed]}}, "scores_final": True,
-         "core_status": "completed", "outcome": outcome,
+         "core_status": "completed", "outcome": outcome, "cutoff_reason": None,
          "scores": scores[outcome]}
         for seed, outcome in zip(GAME_SEEDS, outcomes, strict=True)
     ]
@@ -93,6 +93,29 @@ def test_pairs_reject_bad_game_matrices(sides, mutate, pattern):
     left, right = sides
     mutate(right[17].games)
     with pytest.raises(ValueError, match=f"right model seed 17: .*{pattern}"):
+        paired_comparison(left, right, model_seeds=MODEL_SEEDS)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda game: game.pop("scores"),
+    lambda game: game.update(scores=None),
+    lambda game: game.update(scores="12"),
+    lambda game: game.update(scores=[1]),
+    lambda game: game.update(scores=[1, 2, 3]),
+    lambda game: game.update(scores=[1, "2"]),
+    lambda game: game.update(scores=[1, True]),
+    lambda game: game.update(scores=[1, 2.0]),
+    lambda game: game.update(scores=[1, float("nan")]),
+    lambda game: game.update(scores=[float("inf"), 2]),
+    lambda game: game.update(cutoff_reason="external cycle limit"),
+])
+def test_pairs_reject_invalid_final_scores(sides, mutate):
+    left, right = sides
+    mutate(right[17].games[1])
+    with pytest.raises(
+        ValueError,
+        match=r"right model seed 17: Invalid final score .*seed 11",
+    ):
         paired_comparison(left, right, model_seeds=MODEL_SEEDS)
 
 

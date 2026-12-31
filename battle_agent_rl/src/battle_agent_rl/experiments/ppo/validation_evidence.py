@@ -3,7 +3,7 @@
 from battle_agent_rl.ppo.artifacts import digest
 from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
-from .metrics import rank_validation, validation_result
+from .metrics import rank_validation, validation_result, verify_final_score
 from .store import read_json
 from .training_evidence import check_checkpoint_resets
 
@@ -67,10 +67,9 @@ def verify_game_identity(run, row, identity, stage):
     if (type(row["seed"]) is not int
             or row["checkpoint_sha256"] != identity["checkpoint_sha256"]
             or row["evaluated_seat"] != run.config.learner_seat
-            or row["cycle_limit"] != run.task.spec.turn_limit
-            or row["cutoff_reason"] is not None
-            or row["scores_final"] is not True
-            or not isinstance(row["scores"], list)
-            or len(row["scores"]) != 2
-            or any(type(score) is not int for score in row["scores"])):
-        raise ValueError(f"Invalid {stage} game identity or final score")
+            or row["cycle_limit"] != run.task.spec.turn_limit):
+        raise ValueError(f"Invalid {stage} game identity")
+    try:
+        verify_final_score(row)
+    except ValueError as error:
+        raise ValueError(f"Invalid {stage} game: {error}") from error

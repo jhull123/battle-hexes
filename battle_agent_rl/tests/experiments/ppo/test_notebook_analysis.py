@@ -107,35 +107,69 @@ def test_held_out_groups_by_step_and_keeps_draws_and_cutoffs_separate():
     assert result[20]["mean_final_margin"] == -1
 
 
-def _objective_game(seed, ending, samples, *, completed=True):
+def _objective_game(seed, ending, samples):
     rows = [
         {"boundary": "cycle_start", "cycle": cycle, "airborne_control": bits}
         for cycle, bits in enumerate(samples[:ending], start=1)
     ]
-    if completed:
-        rows.append({"boundary": "terminal", "cycle": ending,
-                     "airborne_control": samples[-1]})
-    return {"seed": seed, "ending_turn": ending, "scores_final": completed,
+    rows.append({"boundary": "terminal", "cycle": ending,
+                 "airborne_control": samples[-1]})
+    return {"seed": seed, "ending_turn": ending, "scores_final": True,
             "objective_control": rows}
 
 
-def test_objective_means_condition_on_reached_cycles_and_separate_endings():
+@pytest.fixture
+def cutoff_game():
+    return {
+        "seed": 3, "cycle_limit": 3, "ending_turn": 4, "scores_final": False,
+        "outcome": "cutoff", "core_status": "in_progress",
+        "cutoff_reason": "external cycle limit",
+        "objective_control": [
+            {"boundary": "cycle_start", "cycle": cycle,
+             "airborne_control": bits}
+            for cycle, bits in enumerate([[0, 0], [1, 0], [1, 1]], start=1)
+        ],
+    }
+
+
+def test_objective_means_condition_on_reached_cycles_and_separate_endings(
+        cutoff_game):
     games = [
         _objective_game(1, 2, [[0, 0], [1, 0], [1, 1]]),
         _objective_game(2, 3, [[0, 0], [0, 1], [0, 1], [0, 1]]),
-        _objective_game(3, 1, [[0, 0]], completed=False),
+        cutoff_game,
     ]
     result = objective_diagnostics(games, objective_coords=[(0, 0), (1, 1)],
                                    horizon=4)
     cycles = result["cycles"]
-    assert [row["games"] for row in cycles] == [3, 2, 1, 0]
-    assert cycles[1]["airborne_control_rate"] == [0.5, 0.5]
-    assert cycles[2]["mean_objectives"] == [1, 1]
+    assert [row["games"] for row in cycles] == [3, 3, 2, 0]
+    assert cycles[1]["airborne_control_rate"] == [2 / 3, 1 / 3]
+    assert cycles[2]["mean_objectives"] == [0.5, 1.5]
     assert cycles[3]["mean_objectives"] is None
     assert result["terminal"] == {
         "games": 2, "early_endings": 2, "mean_ending_turn": 2.5,
         "mean_objectives": [0.5, 1.5],
     }
+
+
+@pytest.mark.parametrize(("mutate", "pattern"), [
+    (lambda game: game.update(ending_turn=3), "cycle limit"),
+    (lambda game: game["objective_control"].pop(), "reached cycles"),
+    (lambda game: game["objective_control"].append(
+        {"boundary": "cycle_start", "cycle": 4, "airborne_control": [0, 0]}),
+     "reached cycles"),
+    (lambda game: game["objective_control"].append(
+        {"boundary": "terminal", "cycle": 4, "airborne_control": [0, 0]}),
+     "reached cycles"),
+    (lambda game: game["objective_control"][2].update(cycle=5),
+     "outside scenario horizon"),
+])
+def test_cutoff_samples_must_stop_at_the_recorded_limit(
+        cutoff_game, mutate, pattern):
+    mutate(cutoff_game)
+    with pytest.raises(ValueError, match=pattern):
+        objective_diagnostics([cutoff_game], objective_coords=[(0, 0), (1, 1)],
+                              horizon=4)
 
 
 @pytest.mark.parametrize(("ending", "sample", "pattern"), [

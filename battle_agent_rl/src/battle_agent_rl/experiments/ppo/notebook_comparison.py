@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from statistics import mean
 
-from .metrics import bootstrap, matrix, objective_margin
+from .metrics import bootstrap, matrix, objective_margin, verify_final_score
 
 
 @dataclass(frozen=True)
@@ -56,10 +56,11 @@ def _check_replicate_games(replicate, seeds, conditions, model_seed):
     opponent = conditions["opponent_policy"]
     policy = conditions["evaluated_policy"]
     indexed, missing = matrix(games, sorted(seeds), (opponent,), (policy,))
-    if missing or any(game["scores_final"] is not True for game in games):
+    if missing:
         raise ValueError("Expected a completed final game per game seed")
     identity = _identity(games[0])
     for game in games:
+        verify_final_score(game)
         if game["model_seed"] != model_seed:
             raise ValueError(f"Wrong model seed on game seed {game['seed']}")
         if _identity(game) != identity:

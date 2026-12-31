@@ -58,3 +58,27 @@ audit games, and their reports, using copies of the retained bundles.
 The server-side test suite passed: 235 core, 563 agent and 326 API tests,
 with 11 DynamoDB integration skips. The inspection smokes passed, as did
 Flake8, Ruff and the Pylint module-size check on the final files.
+
+## PR #455 review follow-up
+
+Crossroads hold-versus-hold at seed `3` with `cycle_limit=3` recorded an
+external cutoff at `ending_turn=4`, with cycle-start samples for cycles 1–3
+and no terminal sample. Objective diagnostics counted those three samples
+and excluded the cutoff from terminal statistics. Unit tests also reject
+missing, extra, terminal and out-of-horizon samples on cutoff records.
+
+Paired comparisons now use the same final-score check as retained campaign
+validation. Unit tests reject missing scores, invalid sequence lengths and
+types, non-finite values and a non-null cutoff reason, with the comparison
+side, model seed and game seed in the error. All 50 focused notebook analysis
+and comparison tests passed.
+
+Fresh load-only kernels reproduced all seven saved-pilot analysis outputs
+and the full-precision bootstrap results, and verified the partial and
+absent pilot cases again. The 09c report metrics and the 15, 18 and 21
+reports matched the retained evidence; all four audit replays matched
+exactly. The current validator also verified all six bound Increment 21
+selections from retained validation games.
+
+`./server-side-checks.sh` passed: 235 core, 579 agent and 326 API tests,
+with 11 DynamoDB integration skips, plus inspection smokes and lint.

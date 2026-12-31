@@ -36,6 +36,20 @@ def objective_margin(row):
     return row["scores"][0] - row["scores"][1]
 
 
+def verify_final_score(row):
+    """Check the recorded final score of a completed campaign matchup."""
+    seed = row["seed"]
+    if row.get("scores_final") is not True:
+        raise ValueError(
+            f"Expected a completed final game on game seed {seed}"
+        )
+    scores = row.get("scores")
+    if ("cutoff_reason" not in row or row["cutoff_reason"] is not None
+            or not isinstance(scores, list) or len(scores) != 2
+            or any(type(score) is not int for score in scores)):
+        raise ValueError(f"Invalid final score record on game seed {seed}")
+
+
 def match_points_twice(row):
     return _POINTS[row["outcome"]]
 
@@ -133,7 +147,15 @@ def verify_objective_samples(row, objective_count):
         raise ValueError("Invalid objective occupation bits")
     ending = row["ending_turn"]
     boundaries = [(s["boundary"], s["cycle"]) for s in samples]
-    expected = [("cycle_start", cycle) for cycle in range(1, ending + 1)]
+    last_cycle = ending
+    if not row["scores_final"]:
+        # The environment wraps before checking the limit and stops before
+        # sampling the next cycle start.
+        limit = row.get("cycle_limit")
+        if type(limit) is not int or limit < 1 or ending != limit + 1:
+            raise ValueError("Objective cutoff does not match the cycle limit")
+        last_cycle = limit
+    expected = [("cycle_start", cycle) for cycle in range(1, last_cycle + 1)]
     if row["scores_final"]:
         expected.append(("terminal", ending))
     if boundaries != expected:
