@@ -64,7 +64,17 @@ behavior and drawing conclusions, rather than managing experiment plumbing.
 
 ## 01 — Extract notebook infrastructure
 
-**Status:** Planned.
+**Status:** Complete.
+
+**Specification:** [01 — Extract notebook infrastructure](01-extract-notebook-infrastructure.md).
+
+**Delivered:** Shared campaign invocation and evidence readers, a single pilot
+configuration cell, and read-only validation of historical and current reward
+formats. The notebook rejects orphaned stages before starting work.
+
+**Evidence:** [Fresh-kernel regression and bounded smoke](evidence/01-notebook-infrastructure.md).
+The notebook regenerated the saved analysis for nine runs, nine selections,
+and 576 held-out games without playing any games or changing the evidence.
 
 **Objective:** Reduce operational plumbing in the existing notebook without
 changing its experiment or execution behavior.

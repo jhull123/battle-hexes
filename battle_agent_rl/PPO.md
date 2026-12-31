@@ -429,6 +429,21 @@ include the paired result and objective control at cycle starts and at
 game endings. Cycle-start averages include only games that reached that
 cycle; the reports show how many games contribute to each average.
 
+### Objective-control pilot notebook
+
+The [pilot notebook](notebooks/18-objective-control-reward-shaping.ipynb)
+uses the same campaign CLI to train, select and evaluate a separate
+half-budget experiment. Change the experiment settings and output directory
+in Section 4. Run All defaults to the nine-run pilot and reuses validated
+records; incomplete or orphaned records stop execution before their missing
+prerequisites are created. Keep outputs outside the checkout.
+
+To regenerate the saved analysis, use the pinned x86_64 PPO CPU environment
+with the notebook requirements and select its Python kernel. Follow Section 14
+of the notebook to start Jupyter in `load-only` mode. That mode verifies saved
+checkpoint artifacts and evidence without invoking campaign stages or playing
+games. See the [notebook infrastructure verification](../specs/ppo-notebooks/evidence/01-notebook-infrastructure.md).
+
 ## Objective-security evaluation (increment 19 complete)
 
 The shared, read-only game metric lives in `battle_hexes_core.analysis`.

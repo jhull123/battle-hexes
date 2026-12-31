@@ -437,6 +437,11 @@ training. Both shaping weights lost by smaller objective margins on
 average, but neither established a better game result. Browser games
 still use the 09c checkpoint.
 
+The [objective-control pilot notebook](PPO.md#objective-control-pilot-notebook)
+lets you reopen a shorter training experiment and see the same plots and
+comparisons from its saved records. Load-only mode checks those records
+without training a model or playing any games.
+
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final
 results. Repeating the same game seed, learner-policy seed, data and runtime
