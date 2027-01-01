@@ -17,6 +17,10 @@ _ENVIRONMENT_KEYS = ("PYTHONHASHSEED", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 _TEXT_KEYS = ("python_executable", "platform", "architecture", "cpu",
               "torch_build")
 _THREAD_KEYS = ("torch_threads", "torch_interop_threads")
+_BINDING_KEYS = (
+    "git_commit", "architecture", "versions", "dependencies", "torch_build",
+    *_THREAD_KEYS, "torch_deterministic", "environment",
+)
 
 
 def configure_cpu():
@@ -77,6 +81,30 @@ def runtime_record(command, *, include_revision=True, require_checkout=False):
         "torch_deterministic": torch.are_deterministic_algorithms_enabled(),
         "environment": {k: os.environ.get(k) for k in _ENVIRONMENT_KEYS},
     }
+
+
+def pinned_runtime_binding(runtime):
+    """Extract runtime settings shared by a deterministic comparison."""
+    if (not isinstance(runtime, dict)
+            or runtime.get("git_dirty") is not False
+            or not isinstance(runtime.get("git_commit"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", runtime["git_commit"])):
+        raise ValueError("A clean source commit binding is required")
+    if (not all(key in runtime for key in _BINDING_KEYS)
+            or runtime["architecture"] != "x86_64"
+            or runtime["torch_threads"] != 1
+            or runtime["torch_interop_threads"] != 1
+            or runtime["torch_deterministic"] is not True):
+        raise ValueError("A pinned deterministic CPU runtime is required")
+    return {key: runtime[key] for key in _BINDING_KEYS}
+
+
+def require_runtime_binding(runtime, expected):
+    verify_runtime_record(runtime)
+    if pinned_runtime_binding(runtime) != expected:
+        raise ValueError(
+            "Source commit or runtime differs from the experiment"
+        )
 
 
 def verify_runtime_record(record):

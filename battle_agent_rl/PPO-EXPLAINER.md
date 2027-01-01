@@ -450,6 +450,14 @@ without training a model or playing any games. If some runs are still
 pending, the notebook shows the results it has and explains which
 comparisons need more saved games.
 
+The [weight-comparison notebook](PPO.md#objective-control-weight-comparison-notebook)
+adds weight `0.75` and prepares longer runs with the same three model seeds.
+It compares policies saved after the same number of orders, and compares
+earlier and later policies from each run. A separate table shows how the
+validation winners played on the new held-out seeds. The notebook is ready
+for research; the small verification run does not tell us which weight
+plays best.
+
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final
 results. Repeating the same game seed, learner-policy seed, data and runtime
