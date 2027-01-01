@@ -454,9 +454,11 @@ The [weight-comparison notebook](PPO.md#objective-control-weight-comparison-note
 adds weight `0.75` and prepares longer runs with the same three model seeds.
 It compares policies saved after the same number of orders, and compares
 earlier and later policies from each run. A separate table shows how the
-validation winners played on the new held-out seeds. The notebook is ready
-for research; the small verification run does not tell us which weight
-plays best.
+validation winners played on the new held-out seeds. As in the pilot, **Run
+All** trains or reuses saved results by default. Use load-only mode to inspect
+results. The notebook flags software changes between stages so you can consider
+them when interpreting the results. The small verification run does not tell
+us which weight plays best.
 
 See [PPO.md's inspection commands](PPO.md#non-learning-inspection-08b) to print
 decisions, public inputs, legal choices, fire/combat/arrival events and final

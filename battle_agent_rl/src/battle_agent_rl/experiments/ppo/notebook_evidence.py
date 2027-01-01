@@ -8,7 +8,6 @@ from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 from .config import PPO, CampaignConfig
 from .fixed_checkpoints import FIXED_CHECKPOINTS, read_fixed_checkpoints
 from .metrics import matrix, summarize_games, verify_objective_samples
-from .runtime import require_runtime_binding
 from .store import SELECTED, CampaignRun, read_json
 from .training_evidence import check_checkpoint_resets, read_training
 from .validation_evidence import (
@@ -16,7 +15,7 @@ from .validation_evidence import (
 )
 
 
-def read_run(config, config_path, directory, *, steps=(), binding=None):
+def read_run(config, config_path, directory, *, steps=()):
     """Return completed stages; only a wholly absent stage can be pending."""
     stage, source = "train", config_path
     try:
@@ -31,10 +30,6 @@ def read_run(config, config_path, directory, *, steps=(), binding=None):
 
         source = directory
         run = CampaignRun.open(directory, config_path)
-        plan = None
-        if binding is not None:
-            plan = read_json(directory / "plan.json")
-            require_runtime_binding(plan["runtime"], binding)
         training = read_training(run)
         for candidate in training["candidates"]:
             _, manifest = run.load_checkpoint(candidate, candidate["path"])
@@ -42,7 +37,7 @@ def read_run(config, config_path, directory, *, steps=(), binding=None):
         evidence = {"train": training}
 
         stage, source = "validate", directory / "validation"
-        freeze = _read_selection(run, training, binding=binding)
+        freeze = _read_selection(run, training)
         if freeze is not None:
             evidence["validate"] = freeze
 
@@ -52,12 +47,14 @@ def read_run(config, config_path, directory, *, steps=(), binding=None):
                 raise ValueError(
                     "Orphaned held-out evidence: missing validation and freeze"
                 )
-            evidence["held-out"] = _read_games(run, freeze, binding=binding)
+            evidence["held-out"] = _read_games(run, freeze)
         if steps:
             stage, source = FIXED_CHECKPOINTS, directory / FIXED_CHECKPOINTS
-            fixed = _read_fixed(run, source, freeze, steps, binding)
+            plan = read_json(directory / "plan.json")
+            fixed = _read_fixed(run, source, freeze, steps)
             if fixed is not None:
                 evidence[stage] = dict(fixed, plan=plan)
+            evidence["provenance"] = _provenance(directory, plan, evidence)
         return evidence
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
         raise ValueError(
@@ -69,34 +66,43 @@ def _present(path):
     return path.exists() or path.is_symlink()
 
 
-def _read_selection(run, training, *, binding=None):
+def _read_selection(run, training):
     if not any(_present(run.root / name) for name in (
             "validation", "freeze.json", SELECTED)):
         return None
-    if binding is not None:
-        report = read_json(run.root / "validation/report.json")
-        require_runtime_binding(report["runtime"], binding)
     freeze = verify_validation_selection(run, training, require_binding=False)
     identity, _, manifest = run.frozen_checkpoint(training["candidates"])
     check_checkpoint_resets(identity, manifest, training)
     return freeze
 
 
-def _read_fixed(run, source, freeze, steps, binding):
+def _read_fixed(run, source, freeze, steps):
     if _present(source) and freeze is None:
         raise ValueError("Orphaned fixed checkpoints: missing freeze")
-    fixed = read_fixed_checkpoints(run, steps=steps)
-    if fixed is not None:
-        require_runtime_binding(fixed["evaluation"]["runtime"], binding)
-    return fixed
+    return read_fixed_checkpoints(run, steps=steps)
 
 
-def _read_games(run, freeze, *, binding=None):
+def _provenance(directory, plan, evidence):
+    records = {"train": plan.get("runtime")}
+    if "validate" in evidence:
+        records["validate"] = read_json(
+            directory / "validation/report.json",
+        ).get("runtime")
+    if "held-out" in evidence:
+        records["held-out"] = read_json(
+            directory / "held-out/started.json",
+        ).get("runtime")
+    if FIXED_CHECKPOINTS in evidence:
+        records[FIXED_CHECKPOINTS] = evidence[FIXED_CHECKPOINTS][
+            "evaluation"
+        ].get("runtime")
+    return records
+
+
+def _read_games(run, freeze):
     directory = run.root / "held-out"
     report = read_json(directory / "report.json")
     started = read_json(directory / "started.json")
-    if binding is not None:
-        require_runtime_binding(started["runtime"], binding)
     games = read_json(directory / "games.json")
     identity = freeze["checkpoint"]
     metadata = {

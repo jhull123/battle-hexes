@@ -14,7 +14,6 @@ from .notebook_evidence import (
     read_run, verify_initial_weights, verify_openings,
 )
 from .notebook_protocol import NotebookProtocol
-from .runtime import require_runtime_binding
 from .store import non_serving_path, write_once
 
 
@@ -42,26 +41,7 @@ def _campaign_environment(repo):
     )
 
 
-def _campaign_runtime(repo):
-    command = [
-        sys.executable, "-c",
-        "import json, sys; "
-        "from battle_agent_rl.experiments.ppo.runtime import "
-        "configure_cpu, runtime_record; "
-        "configure_cpu(); print(json.dumps("
-        "runtime_record(sys.argv, require_checkout=True)))",
-    ]
-    result = subprocess.run(
-        command, cwd=repo, env=_campaign_environment(repo),
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode:
-        raise ValueError(f"Cannot inspect campaign runtime: {result.stderr}")
-    return json.loads(result.stdout)
-
-
-def _invoke_campaign(repo, stage, config_path, directory, *, steps=(),
-                     experiment_plan=None):
+def _invoke_campaign(repo, stage, config_path, directory, *, steps=()):
     command = [
         sys.executable, "-m", "battle_agent_rl.experiments.ppo.cli", stage,
         "--config", str(config_path), "--run-dir", str(directory),
@@ -71,8 +51,6 @@ def _invoke_campaign(repo, stage, config_path, directory, *, steps=(),
     if stage == FIXED_CHECKPOINTS:
         for step in steps:
             command.extend(("--step", str(step)))
-    if experiment_plan is not None:
-        command.extend(("--experiment-plan", str(experiment_plan)))
     result = subprocess.run(
         command, cwd=repo, env=_campaign_environment(repo),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -91,20 +69,20 @@ class NotebookCampaigns:
     """Keep configuration, paths and execution mode fixed across cells."""
 
     def __init__(self, repo, output, configs=None, *, mode=None, design=None):
-        active_mode = "pilot" if design is None else "run-or-load"
-        default_mode = "pilot" if design is None else "load-only"
         self.mode = mode if mode is not None else os.environ.get(
-            "BATTLE_HEXES_NOTEBOOK_MODE", default_mode,
+            "BATTLE_HEXES_NOTEBOOK_MODE", "pilot",
         )
-        if self.mode not in (active_mode, "load-only"):
+        if design is not None and self.mode == "run-or-load":
+            self.mode = "pilot"
+        if self.mode not in ("pilot", "load-only"):
             raise ValueError(
-                f"BATTLE_HEXES_NOTEBOOK_MODE must be '{active_mode}' "
-                "or 'load-only'"
+                "BATTLE_HEXES_NOTEBOOK_MODE must be 'pilot' or 'load-only'"
             )
         self.repo = Path(repo).resolve()
         self.output = self._outside_checkout(Path(output).expanduser())
         self.protocol = None
         self.steps = ()
+        self.provenance = {}
         if design is not None:
             configs = design.configs
             self.protocol = NotebookProtocol(self.output, design)
@@ -124,8 +102,8 @@ class NotebookCampaigns:
         """Run or load one stage and return validated records by run ID."""
         prerequisite = ("validate" if stage == FIXED_CHECKPOINTS and self.steps
                         else _PREREQUISITE[stage])
-        binding = self._read_binding()
-        evidence = {name: self._read(name, binding) for name in self.configs}
+        protocol_exists = self._verify_protocol()
+        evidence = {name: self._read(name) for name in self.configs}
         self._verify_matrix(evidence)
         pending = [
             name for name, stages in evidence.items()
@@ -137,30 +115,23 @@ class NotebookCampaigns:
                 raise ValueError(
                     "Freeze all configured runs before held-out play"
                 )
-            binding = self._check_runtime(binding)
+            if self.protocol is not None and not protocol_exists:
+                self.protocol.save()
             for name in sorted(pending):
-                evidence[name] = self._invoke(stage, name, binding)
+                evidence[name] = self._invoke(stage, name)
                 self._verify_matrix(evidence)
+        self.provenance = {name: stages["provenance"]
+                           for name, stages in evidence.items()
+                           if "provenance" in stages}
         return {name: stages[stage] for name, stages in evidence.items()
                 if stage in stages}
 
-    def _read_binding(self):
+    def _verify_protocol(self):
         if self.protocol is None:
-            return None
-        for name in self.configs:
-            self._paths(name)
-        return self.protocol.read(has_evidence=any(
+            return False
+        return self.protocol.verify(has_evidence=any(
             (self.output / part).exists() for part in ("configs", "runs")
         ))
-
-    def _check_runtime(self, binding):
-        if self.protocol is None:
-            return None
-        runtime = _campaign_runtime(self.repo)
-        if binding is None:
-            return self.protocol.bind(runtime)
-        require_runtime_binding(runtime, binding)
-        return binding
 
     def _verify_matrix(self, evidence):
         if self.protocol is not None:
@@ -194,26 +165,27 @@ class NotebookCampaigns:
                 raise ValueError(f"{name}: not a directory: {path.parent}")
         return config_path, run_dir
 
-    def _read(self, name, binding):
-        return read_run(self.configs[name], *self._paths(name),
-                        steps=self.steps, binding=binding)
+    def _read(self, name):
+        return read_run(
+            self.configs[name], *self._paths(name), steps=self.steps,
+        )
 
-    def _invoke(self, stage, name, binding):
+    def _invoke(self, stage, name):
         config_path, run_dir = self._paths(name)
         try:
             if stage == "train" and not config_path.exists():
                 config_path.parent.mkdir(parents=True, exist_ok=True)
                 write_once(config_path, self.configs[name].model_dump())
             print(f"{stage} {name}…", flush=True)
-            options = {} if self.protocol is None else {
-                "steps": self.steps, "experiment_plan": self.protocol.path,
-            }
+            options = (
+                {"steps": self.steps} if stage == FIXED_CHECKPOINTS else {}
+            )
             _invoke_campaign(self.repo, stage, config_path, run_dir, **options)
         except OSError as error:
             raise RuntimeError(
                 f"{name} {stage} ({run_dir}): {error}"
             ) from error
-        result = self._read(name, binding)
+        result = self._read(name)
         if stage not in result:
             raise ValueError(
                 f"{name} {stage}: missing evidence after campaign at {run_dir}"

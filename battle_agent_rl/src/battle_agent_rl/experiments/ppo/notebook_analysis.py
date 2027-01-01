@@ -14,6 +14,37 @@ _RETURNS = {
 }
 _ROLLING_METRICS = ("win", "length", "return")
 _COMPLETED_OUTCOMES = {"win", "loss", "draw"}
+_PROVENANCE_FIELDS = (
+    "git_commit", "git_dirty", "architecture", "versions", "dependencies",
+    "torch_build", "torch_threads", "torch_interop_threads",
+    "torch_deterministic", "environment",
+)
+
+
+def provenance_diagnostics(records):
+    """Describe saved source/runtime differences without gating analysis."""
+    reference_run, reference = next(
+        ((name, records[name]["train"]) for name in sorted(records)
+         if isinstance(records[name].get("train"), dict)),
+        (None, None),
+    )
+    stages = []
+    for name, run in records.items():
+        for stage, runtime in run.items():
+            available = isinstance(runtime, dict)
+            runtime = runtime if available else {}
+            changes = [
+                key for key in _PROVENANCE_FIELDS
+                if runtime.get(key) != reference.get(key)
+            ] if available and reference is not None else []
+            stages.append({
+                "run": name, "stage": stage,
+                "source revision": runtime.get("git_commit"),
+                "working tree modified": runtime.get("git_dirty"),
+                "provenance available": available,
+                "differences": changes,
+            })
+    return {"reference_run": reference_run, "stages": stages}
 
 
 def _completed_episodes(training):

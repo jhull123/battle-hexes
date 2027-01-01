@@ -191,9 +191,10 @@ existing selection/replay behavior.
 **Specification:** [04 — Objective-control weight experiment](04-objective-control-weight-experiment.md).
 
 **Delivered:** The [weight-comparison notebook](../../battle_agent_rl/notebooks/objective-control-weight-comparison.ipynb)
-derives its runs and paired contrasts from one configuration cell. It binds
-the campaign source and runtime before training and keeps fixed and
-validation-selected held-out results separate.
+derives its runs and paired contrasts from one configuration cell. It keeps
+fixed and validation-selected held-out results separate. Run All follows
+the pilot: it trains or reuses results by default, with a load-only option.
+Source and runtime differences are reported alongside the results.
 
 **Evidence:** [Full design inspection, bounded notebook smoke and load-only checks](evidence/04-objective-control-weight-experiment.md).
 The smoke completed six runs and regenerated their results from saved evidence;
@@ -231,8 +232,9 @@ shaping improves on terminal-only training, whether weight 0.75 improves on
 - Retain training/reward diagnostics, checkpoint validation, playing-strength
   and objective-control analysis, and uncertainty reporting. Support local
   JupyterLab and SageMaker Studio with configurable artifact storage and
-  run-or-load/load-only modes. No managed training jobs, new reward shaping,
-  broad hyperparameter search or checkpoint promotion.
+  the same run-or-load and load-only workflow as the pilot. No managed
+  training jobs, new reward shaping, broad hyperparameter search or checkpoint
+  promotion.
 
 **Dependencies:** 01–03.
 

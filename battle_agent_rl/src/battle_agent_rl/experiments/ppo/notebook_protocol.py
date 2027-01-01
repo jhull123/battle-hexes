@@ -1,40 +1,38 @@
-"""Keep a notebook comparison bound to its predeclared campaign protocol."""
+"""Save and verify a notebook comparison's predeclared protocol."""
 
-from .runtime import (
-    pinned_runtime_binding, require_runtime_binding, verify_runtime_record,
-)
 from .store import read_json, write_once
 
 
 class NotebookProtocol:
     def __init__(self, root, design):
         self.path = root / "experiment.json"
-        self.record = {"version": 1, **design.protocol()}
+        self.record = design.protocol()
 
-    def read(self, *, has_evidence):
+    def verify(self, *, has_evidence):
         if self.path.is_symlink():
             raise ValueError(f"Unexpected experiment plan link: {self.path}")
         if not self.path.exists():
             if has_evidence:
-                raise ValueError(f"Missing experiment binding: {self.path}")
-            return None
+                raise ValueError(f"Missing experiment protocol: {self.path}")
+            return False
         try:
             record = read_json(self.path)
-            runtime = record.pop("runtime")
+            if not isinstance(record, dict):
+                raise ValueError("Expected a notebook experiment record")
+            version = record.pop("version")
+            if type(version) is not int or version not in (1, 2, 3):
+                raise ValueError("Unsupported notebook experiment version")
+            if version in (1, 2):
+                record.pop("runtime", None)
             if record != self.record:
                 raise ValueError("Saved experiment protocol differs")
-            verify_runtime_record(runtime)
-            return pinned_runtime_binding(runtime)
-        except (AttributeError, OSError, KeyError, TypeError,
-                ValueError) as error:
+            return True
+        except (OSError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"{self.path}: {error}") from error
 
-    def bind(self, runtime):
-        verify_runtime_record(runtime)
-        expected = pinned_runtime_binding(runtime)
+    def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            write_once(self.path, dict(self.record, runtime=runtime))
+            write_once(self.path, dict(self.record, version=3))
         except FileExistsError:
-            require_runtime_binding(runtime, self.read(has_evidence=True))
-        return expected
+            self.verify(has_evidence=True)

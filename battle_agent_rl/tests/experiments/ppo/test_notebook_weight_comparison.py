@@ -7,7 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from battle_agent_rl.experiments.ppo import (
-    cli, notebook_evidence, notebook_runs,
+    notebook_evidence, notebook_runs,
+)
+from battle_agent_rl.experiments.ppo.notebook_analysis import (
+    provenance_diagnostics,
 )
 from battle_agent_rl.experiments.ppo.notebook_comparison import (
     fixed_replicates, weight_contrasts,
@@ -17,9 +20,6 @@ from battle_agent_rl.experiments.ppo.notebook_design import (
 )
 from battle_agent_rl.experiments.ppo.notebook_runs import (
     NotebookCampaigns, read_archived_json,
-)
-from battle_agent_rl.experiments.ppo.runtime import (
-    pinned_runtime_binding, runtime_record,
 )
 from battle_agent_rl.experiments.ppo.store import read_json
 from battle_agent_rl.ppo.artifacts import write_json
@@ -158,40 +158,37 @@ def test_grouped_equal_step_and_budget_effects():
 @pytest.fixture
 def runtime():
     return {
-        **runtime_record(["fixture"], include_revision=False),
         "git_commit": "a" * 40, "git_dirty": False, "architecture": "x86_64",
-        "torch_threads": 1, "torch_interop_threads": 1,
-        "torch_deterministic": True,
+        "versions": {"python": "3.12.16", "torch": "2.5.1+cpu"},
+        "dependencies": {},
     }
 
 
 @pytest.fixture
-def workflow(tmp_path, monkeypatch, runtime):
+def workflow(tmp_path, monkeypatch):
+    monkeypatch.delenv("BATTLE_HEXES_NOTEBOOK_MODE", raising=False)
     design = design_for_test()
-    runs = NotebookCampaigns(
-        ROOT, tmp_path, design=design, mode="run-or-load",
-    )
+    runs = NotebookCampaigns(ROOT, tmp_path, design=design)
     stages = {name: {} for name in runs.configs}
     calls = []
 
-    def invoke(_, stage, config, directory, *, steps, experiment_plan):
+    def invoke(_, stage, config, directory, *, steps=()):
         calls.append(stage)
         assert config.is_file()
-        assert read_json(experiment_plan)["runtime"] == runtime
-        assert steps == design.steps
+        assert runs.protocol.verify(has_evidence=True)
+        assert steps == (design.steps if stage == "fixed-checkpoints" else ())
         if stage == "train":
             stages[directory.name][stage] = {"initial_policy_sha256": "same"}
         else:
             stages[directory.name][stage] = {}
 
-    monkeypatch.setattr(notebook_runs, "_campaign_runtime", lambda _: runtime)
     monkeypatch.setattr(notebook_runs, "_invoke_campaign", invoke)
     monkeypatch.setattr(NotebookCampaigns, "_read",
-                        lambda _, name, binding: stages[name])
+                        lambda _, name: stages[name])
     return design, runs, stages, calls
 
 
-def test_binding_resume_and_stage_separation(workflow):
+def test_default_runs_missing_stages_and_keeps_results_separate(workflow):
     _, runs, stages, calls = workflow
     assert len(runs.run_stage("train")) == 6
     name = next(iter(stages))
@@ -209,49 +206,58 @@ def test_binding_resume_and_stage_separation(workflow):
                      + ["fixed-checkpoints"] * 6 + ["held-out"] * 6)
 
 
-@pytest.mark.parametrize("change", [
-    {"git_dirty": True}, {"git_commit": "b" * 40},
-    {"environment": {"PYTHONHASHSEED": "1", "OMP_NUM_THREADS": "1",
-                     "MKL_NUM_THREADS": "1"}},
-])
-def test_resume_rejects_changed_checkout_or_runtime(
-        workflow, monkeypatch, runtime, change):
-    _, runs, _, calls = workflow
+def test_resume_reports_mixed_provenance(workflow, runtime):
+    _, runs, stages, calls = workflow
     runs.run_stage("train")
     original = runs.protocol.path.read_bytes()
-    monkeypatch.setattr(notebook_runs, "_campaign_runtime",
-                        lambda _: {**runtime, **change})
-    with pytest.raises(ValueError, match="clean source|runtime differs"):
-        runs.run_stage("validate")
-    assert calls == ["train"] * 6
+    reference, other = sorted(stages)[:2]
+    stages[reference]["provenance"] = {"train": runtime}
+    stages[other]["provenance"] = {
+        "train": dict(runtime, git_commit="b" * 40, git_dirty=True,
+                      dependencies={"pydantic": "2.14.2"}),
+        "validate": None,
+    }
+    assert len(runs.run_stage("validate")) == 6
+    assert calls == ["train"] * 6 + ["validate"] * 6
     assert runs.protocol.path.read_bytes() == original
+    diagnostics = provenance_diagnostics(runs.provenance)
+    assert diagnostics["reference_run"] == reference
+    by_stage = {(row["run"], row["stage"]): row
+                for row in diagnostics["stages"]}
+    assert by_stage[reference, "train"]["differences"] == []
+    assert by_stage[other, "train"]["differences"] == [
+        "git_commit", "git_dirty", "dependencies",
+    ]
+    assert by_stage[other, "validate"]["provenance available"] is False
 
 
-def test_load_only_does_not_probe_or_create_binding(
-        tmp_path, workflow, monkeypatch, runtime):
+@pytest.mark.parametrize("version", [1, 2])
+def test_original_experiment_records_still_load(workflow, runtime, version):
+    _, runs, _, _ = workflow
+    record = dict(runs.protocol.record, version=version, runtime=runtime)
+    write_json(runs.protocol.path, record)
+    assert runs.protocol.verify(has_evidence=True)
+    assert len(runs.run_stage("train")) == 6
+    assert read_json(runs.protocol.path) == record
+
+
+def test_load_only_environment_does_not_launch_or_write(
+        tmp_path, workflow, monkeypatch):
     design, _, stages, calls = workflow
-    reader = NotebookCampaigns(
-        ROOT, tmp_path, design=design, mode="load-only",
-    )
-    probes = []
-
-    def changed_source(_):
-        probes.append(True)
-        return {**runtime, "git_commit": "b" * 40}
-
-    monkeypatch.setattr(notebook_runs, "_campaign_runtime", changed_source)
+    monkeypatch.setenv("BATTLE_HEXES_NOTEBOOK_MODE", "load-only")
+    reader = NotebookCampaigns(ROOT, tmp_path, design=design)
     assert reader.run_stage("train") == {}
     assert not list(tmp_path.iterdir())
-    reader.protocol.bind(runtime)
+    reader.protocol.save()
     original = reader.protocol.path.read_bytes()
     name = next(iter(stages))
     stages[name]["train"] = {"initial_policy_sha256": "same"}
     assert set(reader.run_stage("train")) == {name}
-    assert not probes and not calls
+    assert not calls
     assert reader.protocol.path.read_bytes() == original
 
 
-def test_bound_fixed_evidence_cannot_outlive_all_freezes(workflow):
+def test_fixed_evidence_requires_all_freezes(workflow):
     _, runs, stages, calls = workflow
     runs.run_stage("train")
     name = next(iter(stages))
@@ -272,7 +278,7 @@ def test_resume_requires_saved_protocol(workflow):
         ).run_stage("train")
     assert runs.protocol.path.read_bytes() == original
     runs.protocol.path.unlink()
-    with pytest.raises(ValueError, match="Missing experiment binding"):
+    with pytest.raises(ValueError, match="Missing experiment protocol"):
         runs.run_stage("validate")
     assert calls == ["train"] * 6
     assert not runs.protocol.path.exists()
@@ -294,15 +300,7 @@ def test_openings_match_across_fixed_and_selected_stages(workflow):
     assert calls == ["train"] * 6 + ["validate"] * 6
 
 
-@pytest.mark.parametrize(("stage", "record"), [
-    ("train", "plan.json"),
-    ("validate", "validation/report.json"),
-    ("held-out", "held-out/started.json"),
-    ("fixed-checkpoints", "fixed-checkpoints/started.json"),
-])
-@pytest.mark.parametrize("missing", [True, False])
-def test_reader_rejects_missing_or_mismatched_stage_runtime(
-        tmp_path, monkeypatch, runtime, stage, record, missing):
+def test_reader_keeps_stage_provenance(tmp_path, monkeypatch, runtime):
     config = next(iter(design_for_test().configs.values()))
     run = tmp_path / "run"
     for folder in ("validation", "held-out", "fixed-checkpoints"):
@@ -318,39 +316,22 @@ def test_reader_rejects_missing_or_mismatched_stage_runtime(
                         lambda *_args, **_kwargs: {})
     monkeypatch.setattr(notebook_evidence, "check_checkpoint_resets",
                         lambda *_: None)
+    monkeypatch.setattr(notebook_evidence, "_read_games", lambda *_: [])
     monkeypatch.setattr(
         notebook_evidence, "read_fixed_checkpoints",
         lambda *_args, **_kwargs: {
             "evaluation": read_json(run / "fixed-checkpoints/started.json"),
         },
     )
-    for path in ("plan.json", "validation/report.json",
-                 "held-out/started.json", "fixed-checkpoints/started.json"):
-        write_json(run / path, {"runtime": runtime})
-    write_json(run / "held-out/report.json", {})
-    # Earlier stages need only supply already-verified records for this test.
-    if stage == "fixed-checkpoints":
-        monkeypatch.setattr(notebook_evidence, "_read_games",
-                            lambda *_args, **_kwargs: [])
-    write_json(run / record, {} if missing else {
-        "runtime": {**runtime, "git_commit": "b" * 40},
-    })
-    with pytest.raises(ValueError, match=rf"run {stage} .*runtime"):
-        notebook_evidence.read_run(
-            config, tmp_path / "input.json", run, steps=(8,),
-            binding=pinned_runtime_binding(runtime),
-        )
-
-
-def test_campaign_process_checks_actual_runtime_before_training(
-        tmp_path, monkeypatch, runtime):
-    plan = tmp_path / "experiment.json"
-    write_json(plan, {"runtime": runtime})
-    monkeypatch.setattr(cli, "configure_cpu", lambda: None)
-    monkeypatch.setattr(cli, "runtime_record", lambda *_args, **_kwargs: {
-        **runtime, "git_commit": "b" * 40,
-    })
-    with pytest.raises(ValueError, match="runtime differs"):
-        cli._run(SimpleNamespace(run_dir=tmp_path / "run",
-                                 experiment_plan=plan, stage="train"), [])
-    assert not (tmp_path / "run").exists()
+    changed = dict(runtime, git_commit="b" * 40)
+    write_json(run / "plan.json", {"runtime": runtime})
+    write_json(run / "validation/report.json", {"runtime": changed})
+    write_json(run / "held-out/started.json", {})
+    write_json(run / "fixed-checkpoints/started.json", {"runtime": changed})
+    evidence = notebook_evidence.read_run(
+        config, tmp_path / "input.json", run, steps=(8,),
+    )
+    assert evidence["provenance"] == {
+        "train": runtime, "validate": changed, "held-out": None,
+        "fixed-checkpoints": changed,
+    }

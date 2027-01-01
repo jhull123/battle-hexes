@@ -8,12 +8,9 @@ from battle_agent_rl.ppo.scenario_controllers import SCRIPTED_LIVE
 
 from .evaluation import held_out_campaign, validate_campaign
 from .fixed_checkpoints import FIXED_CHECKPOINTS, evaluate_fixed_checkpoints
-from .runtime import (
-    configure_cpu, pinned_runtime_binding, require_runtime_binding,
-    runtime_record,
-)
+from .runtime import configure_cpu, runtime_record
 from .scripted_evaluation import evaluate_scripted_campaign
-from .store import CampaignRun, non_serving_path, read_json
+from .store import CampaignRun, non_serving_path
 from .training import train_campaign
 
 
@@ -29,8 +26,6 @@ def main(argv=None):
                         help="use only PPO versus live scripted play")
     parser.add_argument("--step", type=int, action="append",
                         help="recorded checkpoint step (repeatable)")
-    parser.add_argument("--experiment-plan", type=Path,
-                        help="require the notebook experiment runtime binding")
     args = parser.parse_args(argv)
     if args.replay_audit and args.stage != "held-out":
         parser.error("--replay-audit is only supported in held-out")
@@ -51,17 +46,9 @@ def main(argv=None):
 def _run(args, argv):
     configure_cpu()
     root = non_serving_path(args.run_dir)
-    command = [
+    runtime = runtime_record([
         sys.executable, "-m", "battle_agent_rl.experiments.ppo.cli", *argv,
-    ]
-    runtime = runtime_record(
-        command, require_checkout=args.experiment_plan is not None,
-    )
-    if args.experiment_plan is not None:
-        expected = pinned_runtime_binding(
-            read_json(args.experiment_plan)["runtime"],
-        )
-        require_runtime_binding(runtime, expected)
+    ])
     if args.stage == "train":
         run = CampaignRun.start(root, args.config, runtime)
         result = train_campaign(run)

@@ -36,7 +36,7 @@ promotion.
 - **REQ-001 — Keep a scientific record.** Put one clearly labeled configuration
   cell near the start. Specify the experiment ID, weights, model seeds, ordered
   game-seed splits, training budget, checkpoint cadence, comparison steps
-  and contrast settings, storage location and execution mode. Derive run IDs,
+  and contrast settings, and storage location. Derive run IDs,
   paths, matrices and standard analysis groups from it. Show the resolved
   protocol and retain it with the campaign evidence before running; reopening
   the same record must verify that it matches. Keep research questions, plots,
@@ -68,10 +68,13 @@ promotion.
   include Increment 03's fixed-checkpoint command and reader. Before starting
   missing work, check all configured runs for conflicting or orphaned evidence,
   including fixed results without all required freezes for this experiment.
-  Run-or-load reuses complete matching records and runs only wholly absent
-  eligible stages; both modes reject partial, corrupt or mismatched records
-  with run/stage context. Load-only never invokes a campaign command, trains,
-  plays or replays games, or writes experiment evidence. Show available
+  Match the original `18-` notebook: **Run All** reuses complete matching
+  records and runs only wholly absent eligible stages by default. Read
+  `BATTLE_HEXES_NOTEBOOK_MODE` in the shared runner: unset or `pilot` means
+  run or load, and `load-only` means read only. The same cell execution
+  works interactively and unattended. Both paths reject partial, corrupt or
+  mismatched records with run/stage context. Load-only never invokes a
+  campaign command, trains, plays or replays games, or writes evidence. Show available
   diagnostics when stages are pending and explain any omitted contrasts.
   Keep evidence outside the checkout and serving paths, under existing path,
   artifact, version and replay checks.
@@ -102,21 +105,16 @@ promotion.
   outcomes for playing-strength claims. Plot cycle-start summaries
   conditional on reaching each cycle, with contributing counts. Show actual
   terminal samples separately, including early endings.
-- **REQ-007 — Bind source and runtime for the whole experiment.** Before
-  training, save a binding to the full clean source commit and effective
-  campaign runtime: CPU architecture, Python and campaign dependency versions,
-  Torch build, deterministic operations, thread counts and hash/thread
-  environment settings. Reuse existing campaign runtime records and the
-  Increment 18 binding approach; command arguments and executable paths do
-  not determine compatibility. Before starting or resuming any stage that
-  plays games, check the effective campaign environment and all retained
-  stage provenance against the binding. Verify new stage records before reuse
-  or analysis. Reject missing or incompatible bindings or evidence without
-  starting more games, combining results or rewriting the binding. Load-only
-  checks retained provenance against the saved binding, without requiring the
-  current analysis checkout to match the experiment revision. Preserve
-  historical pilot and archive analysis under their existing read-only
-  contracts and artifact checks.
+- **REQ-007 — Report source and runtime differences.** Use existing campaign
+  records to show the revision and working-tree status for each available
+  stage and flag differences in recorded source and runtime between runs or
+  stages. Explain that uncommitted source changes cannot be identified by the
+  commit alone and software differences may affect comparisons. Do not
+  require a clean checkout or a single source revision or runtime across
+  runs. Reuse and continuation still verify the saved experiment protocol,
+  campaign evidence, and artifact compatibility. Read older notebook
+  experiment records without rewriting them. Preserve the official benchmark
+  provenance checks, exact replay contracts and archived evidence.
 
 ## 4. Interfaces & Data Contracts
 
@@ -147,33 +145,34 @@ replicate to the existing paired analysis.
   alone to set up a bounded seeded CPU experiment in a separate root:
   at least two weights, two model seeds, two recorded steps, a small validation
   split and at least two held-out seeds. Use weights and steps different from
-  the defaults and declare an explicit arm contrast. A fresh-kernel run
-  binds the source and runtime before training, freezes all winners before
+  the defaults and declare an explicit arm contrast. Run All in a fresh
+  kernel with default mode, including from a modified checkout, trains and
+  freezes all winners before
   either held-out stage, completes both evaluation matrices and renders
   training, validation, strength, paired and objective analyses with the
   configured contrasts.
-  A second run-or-load pass reuses the same evidence without launching stages.
+  A second Run All reuses the evidence without launching stages.
 - **AC-003 — Regenerate results read-only.** A fresh load-only kernel reading
   the smoke evidence reproduces the tables, plot data and paired estimates
   without commands, game play or evidence changes. A wholly absent stage is
   reported as pending; a partial or mismatched stage stops execution. A
   compatible analysis environment at a different source revision can read
-  consistently bound evidence.
-- **AC-004 — Reject incompatible continuation and analysis.** With work
-  pending, a dirty checkout, changed commit or incompatible campaign runtime
-  blocks continuation before stage invocation. If one run or evaluation
-  stage records incompatible provenance, both modes reject the evidence
-  before combining results. The original binding remains unchanged.
+  saved evidence.
+- **AC-004 — Continue and flag provenance changes.** Resume a pending stage
+  with changed software while preserving the experiment protocol and
+  artifact compatibility. The notebook displays the recorded differences and
+  does not rewrite completed stages. A changed protocol or mismatched
+  evidence still stops before starting work.
 
 ## 6. Test Automation Strategy
 
 Add and update Python unit tests around the shared notebook entry points:
 matrix derivation, overlapping seed pools, invalid fixed steps, freeze
 ordering across runs, fixed vs. selected evidence isolation, pending vs.
-invalid evidence, and zero invocations and writes in load-only mode. Cover
-binding creation before training, matching resume, rejection of missing or
-mismatched source/runtime records from training, validation and either held-out
-stage, and read-only loading from a different revision. Test default and
+invalid evidence, and zero invocations and writes when Run All uses
+load-only. Cover protocol creation before training, matching resume, reporting
+changed or unavailable provenance, and reading earlier experiment records.
+Test default and
 changed arm and step sets (including more than two steps), explicit contrasts
 and invalid references. Use small saved-game fixtures to verify equal-step
 and within-run grouping and rejection of missing pairs or mismatched openings.

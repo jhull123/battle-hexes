@@ -22,10 +22,12 @@ declarations); none intersected the new held-out set. The repository's PPO
 specifications and workflow notes were also searched for prior tuning uses.
 This check covers the retained and documented experiments.
 
-## Bounded notebook smoke configuration
+## Original bounded notebook smoke configuration
 
 Use a separate artifact root and change only the notebook's configuration
-cell. The verification used Python 3.12.16, Torch `2.5.1+cpu`, NumPy `2.5.4`,
+cell. The current notebook uses the pilot default with
+`BATTLE_HEXES_NOTEBOOK_MODE` unset rather than the historical `MODE` shown
+below. The verification used Python 3.12.16, Torch `2.5.1+cpu`, NumPy `2.5.4`,
 Gymnasium `1.2.3`, and Stable-Baselines3/SB3-Contrib `2.8.0` with the
 notebook dependencies. The game-playing pass used a disposable clean Git
 checkout of the implementation snapshot.
@@ -82,3 +84,26 @@ Studio instance was not part of the smoke.
 - `./server-side-checks.sh` passed (235 core, 662 agent and 326 API tests;
   11 DynamoDB integration skips), including inspection and lint checks. The
   final focused run passed all 27 weight-comparison tests.
+
+## Pilot workflow and informational provenance
+
+- The notebook uses the original pilot's `BATTLE_HEXES_NOTEBOOK_MODE`
+  setting rather than a widget. An unset value runs missing work; setting
+  `load-only` opens existing results without invoking the campaign.
+- With the mode unset, a fresh unattended kernel ran six campaigns from a
+  modified checkout using the bounded configuration above. It completed
+  12 validation, 24 fixed held-out and 12 selected held-out games and
+  rendered the analysis. A second default Run All reused the evidence with
+  campaign invocations disabled.
+- A scratch copy with one held-out stage absent resumed under a different
+  core revision and Python environment. A fresh load-only kernel flagged
+  both differences and regenerated the results without launching commands.
+  The saved protocol and all previously completed records were unchanged.
+- Fresh load-only kernels reopened both version 1 and version 2 notebook
+  evidence, regenerated the comparisons and displayed each stage's
+  provenance without changing the original plan records. The original pilot
+  reopened nine runs and 576 games without campaign commands.
+- The retained 09c bundle replayed all 36 audit games exactly. The focused
+  notebook comparison and weight-experiment unit checks passed (50 tests).
+  `./server-side-checks.sh` passed: 235 core, 656 agent and 326 API tests,
+  with 11 DynamoDB integration skips.

@@ -485,13 +485,14 @@ in local JupyterLab or SageMaker Studio. Its default design trains weights
 checkpoints at 8,192 and 16,384 accepted orders on fresh shared held-out
 seeds; the validation-selected results are reported separately.
 
-The configuration cell controls the experiment and its contrasts. Run All
-defaults to `load-only`. Select `run-or-load` to start or resume; it freezes
-every validation winner before either held-out evaluation and reuses verified
-stages. The notebook binds the clean source commit and deterministic campaign
-runtime in `experiment.json` before training. Keep that file with `configs/`
-and `runs/` in the experiment directory outside the checkout. The PPO kernel
-and storage setup are documented in the notebook. See the
+The configuration cell controls the experiment and its contrasts. Like the
+pilot, **Run All** runs missing stages and reuses verified results, including
+when the notebook runs unattended. Set `BATTLE_HEXES_NOTEBOOK_MODE=load-only`
+to inspect the design or saved results without playing games. All validation
+winners freeze before either held-out evaluation. `experiment.json` records
+the resolved configuration; keep it with `configs/` and `runs/` outside the
+checkout. The notebook shows source and runtime changes from saved campaign
+records so you can account for them when interpreting comparisons. See the
 [bounded verification](../specs/ppo-notebooks/evidence/04-objective-control-weight-experiment.md)
 for what was tested; the full research experiment has not been run.
 

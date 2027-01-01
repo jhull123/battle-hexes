@@ -99,14 +99,6 @@ def pinned_runtime_binding(runtime):
     return {key: runtime[key] for key in _BINDING_KEYS}
 
 
-def require_runtime_binding(runtime, expected):
-    verify_runtime_record(runtime)
-    if pinned_runtime_binding(runtime) != expected:
-        raise ValueError(
-            "Source commit or runtime differs from the experiment"
-        )
-
-
 def verify_runtime_record(record):
     """Validate recorded provenance without comparing environments."""
     if not isinstance(record, dict):
