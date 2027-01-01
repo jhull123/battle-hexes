@@ -1,5 +1,6 @@
 """Read-only training, validation and held-out diagnostics for experiments."""
 
+from bisect import bisect_left
 from statistics import mean
 
 from .metrics import (
@@ -99,6 +100,42 @@ def training_diagnostics(training, *, window):
         "candidate_steps": [row["steps"] for row in training["candidates"]],
         "rolling": rolling,
     }
+
+
+def _interpolated_window(curve, end_orders, order):
+    right = bisect_left(end_orders, order)
+    if order == end_orders[right]:
+        return curve[right]
+    left = right - 1
+    span = end_orders[right] - end_orders[left]
+    fraction = (order - end_orders[left]) / span
+    return {
+        metric: (curve[left][metric] + fraction
+                 * (curve[right][metric] - curve[left][metric]))
+        if None not in (curve[left][metric], curve[right][metric]) else None
+        for metric in _ROLLING_METRICS
+    }
+
+
+def mean_training_curve(curves, *, orders):
+    """Average rolling windows equally across seeds on a shared order grid."""
+    if not curves or any(not curve for curve in curves):
+        return []
+    end_orders = [[row["end_order"] for row in curve] for curve in curves]
+    start = max(points[0] for points in end_orders)
+    stop = min(points[-1] for points in end_orders)
+    result = []
+    for order in orders:
+        if not start <= order <= stop:
+            continue
+        windows = [_interpolated_window(curve, points, order)
+                   for curve, points in zip(curves, end_orders, strict=True)]
+        result.append({
+            "end_order": order,
+            **{metric: _episode_mean(windows, metric)
+               for metric in _ROLLING_METRICS},
+        })
+    return result
 
 
 def validation_diagnostics(freezes, *, opponent):

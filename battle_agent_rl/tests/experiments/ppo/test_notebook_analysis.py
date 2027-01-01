@@ -5,8 +5,8 @@ from copy import deepcopy
 import pytest
 
 from battle_agent_rl.experiments.ppo.notebook_analysis import (
-    held_out_diagnostics, objective_diagnostics, training_diagnostics,
-    validation_diagnostics,
+    held_out_diagnostics, mean_training_curve, objective_diagnostics,
+    training_diagnostics, validation_diagnostics,
 )
 
 
@@ -68,6 +68,21 @@ def test_no_completed_episodes_have_no_means():
     }
     with pytest.raises(ValueError, match="positive"):
         training_diagnostics(training, window=0)
+
+
+def test_mean_training_curve_aligns_orders_and_weights_seeds_equally():
+    curves = [
+        [{"end_order": 10, "win": 0.0, "length": 10, "return": -1},
+         {"end_order": 30, "win": 1.0, "length": 30, "return": 1}],
+        [{"end_order": 20, "win": 0.0, "length": 60, "return": None},
+         {"end_order": 25, "win": 1.0, "length": 70, "return": None},
+         {"end_order": 40, "win": 1.0, "length": 90, "return": None}],
+    ]
+    assert mean_training_curve(curves, orders=(10, 20, 25, 40)) == [
+        {"end_order": 20, "win": 0.25, "length": 40, "return": None},
+        {"end_order": 25, "win": 0.875, "length": 47.5, "return": None},
+    ]
+    assert mean_training_curve([*curves, []], orders=(20, 25)) == []
 
 
 def test_validation_uses_frozen_identity_and_preserves_match_points():
