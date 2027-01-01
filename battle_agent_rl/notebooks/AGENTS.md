@@ -5,8 +5,10 @@
 All plots and tables must have a clear, descriptive title. Give each figure a
 figure-level title; when it contains multiple panels with different metrics,
 title each panel as well. Put a visible title immediately before every displayed
-table, including tables rendered from pandas DataFrames. Leave a blank line
-before the title so it is visually separated from preceding text or output.
+table, including tables rendered from pandas DataFrames. If any output precedes
+the title in the same cell (for example, printed text, another table, or a
+plot), put exactly one `<br>` before the title. If the title is the first output
+in its cell, do not add a break.
 
 ## Rule 2 — Notebook organization
 
